@@ -464,6 +464,18 @@ class AeroPaywall_Shortcodes {
 
 		$user_id = get_current_user_id();
 		$user    = get_userdata( $user_id );
+
+		$settings     = get_option( 'aeropaywall_settings', array() );
+		$b2c_currency = isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD';
+		$b2c_symbol   = ( $b2c_currency === 'EUR' ) ? '&euro;' : ( ( $b2c_currency === 'GBP' ) ? '&pound;' : '$' );
+		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
+		$b2b_cycle    = isset( $settings['b2b_plan_cycle'] ) ? $settings['b2b_plan_cycle'] : 'monthly';
+		$stripe_pub   = isset( $settings['stripe_publishable_key'] ) ? trim( $settings['stripe_publishable_key'] ) : '';
+		$paypal_cid   = isset( $settings['paypal_client_id'] ) ? trim( $settings['paypal_client_id'] ) : '';
+		$paystack_pub = isset( $settings['paystack_public_key'] ) ? trim( $settings['paystack_public_key'] ) : '';
+		$paystack_on  = isset( $settings['paystack_enabled'] ) ? (int) $settings['paystack_enabled'] : 0;
+		$flw_pub      = isset( $settings['flutterwave_public_key'] ) ? trim( $settings['flutterwave_public_key'] ) : '';
+		$flw_on       = isset( $settings['flutterwave_enabled'] ) ? (int) $settings['flutterwave_enabled'] : 0;
 		$error   = isset( $_GET['ap_error'] ) ? sanitize_text_field( $_GET['ap_error'] ) : '';
 		$msg     = isset( $_GET['ap_msg'] ) ? sanitize_text_field( $_GET['ap_msg'] ) : '';
 
@@ -563,9 +575,15 @@ class AeroPaywall_Shortcodes {
 								<span class="tab-icon">🔒</span> Security & Password
 							</li>
 							<?php if ( ! $force_change ) : ?>
-								<li data-tab="subscribe">
-									<span class="tab-icon">💳</span> Subscribe
-								</li>
+								<?php if ( empty( $b2b_role ) && empty( $b2b_parent ) ) : ?>
+									<li data-tab="upgrade-account">
+										<span class="tab-icon">🚀</span> Upgrade Account
+									</li>
+								<?php else : ?>
+									<li data-tab="subscribe">
+										<span class="tab-icon">💳</span> Subscribe
+									</li>
+								<?php endif; ?>
 								<li data-tab="history">
 									<span class="tab-icon">📜</span> Subscription History
 								</li>
@@ -793,13 +811,15 @@ class AeroPaywall_Shortcodes {
 										</div>
 									</div>
 
-									<div class="pref-toggle-item">
-										<input type="checkbox" name="pref_invites" id="pref_invites" value="1" <?php checked( isset( $prefs['b2b_invites'] ) ? $prefs['b2b_invites'] : 1 ); ?>>
-										<div class="pref-label">
-											<label for="pref_invites">B2B Team Invitations</label>
-											<span>Invites generated when corporations add you to their wholesale plans.</span>
+									<?php if ( ! ( empty( $b2b_role ) && empty( $b2b_parent ) ) ) : ?>
+										<div class="pref-toggle-item">
+											<input type="checkbox" name="pref_invites" id="pref_invites" value="1" <?php checked( isset( $prefs['b2b_invites'] ) ? $prefs['b2b_invites'] : 1 ); ?>>
+											<div class="pref-label">
+												<label for="pref_invites">B2B Team Invitations</label>
+												<span>Invites generated when corporations add you to their wholesale plans.</span>
+											</div>
 										</div>
-									</div>
+									<?php endif; ?>
 								</div>
 
 								<button type="submit" class="aeropaywall-btn aeropaywall-btn-secondary" style="margin-top: 20px;">Save Preferences</button>
@@ -856,15 +876,454 @@ class AeroPaywall_Shortcodes {
 						</div>
 					</div>
 
-					<!-- TAB 5: SUBSCRIBE / PRICING PLANS -->
+					<!-- TAB 5: SUBSCRIBE / PRICING PLANS OR UPGRADE ACCOUNT -->
 					<?php if ( ! $force_change ) : ?>
-					<div id="ap-tab-subscribe" class="ap-profile-tab-panel">
-						<div class="aeropaywall-profile-card">
-							<h3>Pricing Plans</h3>
-							<p class="section-desc">Choose a billing tier below to upgrade your plan and get unlimited bypass access.</p>
-							<?php echo $this->render_pricing_shortcode( array( 'type' => 'b2c' ) ); ?>
-						</div>
-					</div>
+						<?php if ( empty( $b2b_role ) && empty( $b2b_parent ) ) : ?>
+							<!-- B2C Upgrade Account Tab -->
+							<div id="ap-tab-upgrade-account" class="ap-profile-tab-panel">
+								<!-- Sub-navigation Toggle Pills -->
+								<div class="ap-upgrade-toggle-container" style="text-align: center; margin-bottom: 30px;">
+									<div class="ap-upgrade-toggle-pills" style="display: inline-flex; background: #e2e8f0; padding: 4px; border-radius: 30px; border: 1px solid #cbd5e1;">
+										<button type="button" class="ap-upgrade-toggle-btn active" data-target="individual" style="padding: 10px 24px; border: none; background: #6366f1; color: #fff; border-radius: 30px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 14px;">B2C Individual Plan</button>
+										<button type="button" class="ap-upgrade-toggle-btn" data-target="corporate" style="padding: 10px 24px; border: none; background: transparent; color: #475569; border-radius: 30px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 14px; margin-left: 4px;">B2B Corporate Plan</button>
+									</div>
+								</div>
+
+								<!-- Section 1: Individual Upgrades -->
+								<div id="ap-upgrade-section-individual" class="ap-upgrade-section-panel">
+									<div class="aeropaywall-profile-card" style="margin: 0; box-shadow: none; border: 1px solid #e2e8f0;">
+										<h3 style="margin-top: 0;">Individual Plan Upgrade</h3>
+										<p class="section-desc" style="margin-bottom: 25px;">Select a plan tier below to extend or upgrade your individual reader subscription.</p>
+										<?php echo $this->render_pricing_shortcode( array( 'type' => 'b2c' ) ); ?>
+									</div>
+								</div>
+
+								<!-- Section 2: B2B Corporate Upgrade -->
+								<div id="ap-upgrade-section-corporate" class="ap-upgrade-section-panel" style="display: none;">
+									<div class="aeropaywall-profile-card profile-checkout-card ap-pricing-card b2b-pricing-card" style="margin: 0 auto; max-width: 650px; box-shadow: none; border: 1px solid #e2e8f0; text-align: left; padding: 30px;">
+										<div class="ap-card-badge" style="background: rgba(99, 102, 241, 0.08); color: #6366f1; border-color: rgba(99, 102, 241, 0.15); display: inline-block; margin-bottom: 15px;">B2B Upgrade</div>
+										<h3 style="margin-top: 0; margin-bottom: 8px;">Transition to Corporate Plan</h3>
+										<p class="section-desc" style="margin-bottom: 20px;">Establish a corporate group account to purchase wholesale seats for your organization and whitelist your domains.</p>
+										
+										<div class="checkout-pricing-box" style="background: rgba(99, 102, 241, 0.04); border-color: rgba(99, 102, 241, 0.25); margin: 20px 0; padding: 15px; border-radius: 12px; border: 1px solid;">
+											<span class="price-amount" id="upgrade-b2b-price-amount" style="color: #6366f1; font-size: 28px; font-weight: 800;" data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>" data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"><?php echo $b2c_symbol . number_format( $b2b_price, 2 ); ?></span>
+											<span class="price-cycle" style="font-size: 14px; color: #64748b;">/ <?php echo ucfirst( $b2b_cycle ); ?> per seat</span>
+										</div>
+
+										<div class="aeropaywall-upgrade-b2b-fields" style="text-align: left; margin-bottom: 25px; display: grid; gap: 20px;">
+											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
+												<label for="ap_upgrade_company" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Company / Organization Name</label>
+												<input type="text" id="ap_upgrade_company" placeholder="e.g. Acme Corp" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+											</div>
+											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
+												<label for="ap_upgrade_b2b_domains" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Whitelisted Email Domain(s)</label>
+												<input type="text" id="ap_upgrade_b2b_domains" placeholder="e.g. acme.com" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+												<p class="ap-field-hint" style="font-size: 12px; color: #64748b; margin-top: 6px; line-height: 1.4;">Comma-separated domains (e.g. company.com, team.org) for automatic employee linkage.</p>
+											</div>
+											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
+												<label for="ap_b2b_upgrade_seats" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Number of Seats (Users)</label>
+												<input type="number" id="ap_b2b_upgrade_seats" value="10" min="1" step="1" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+												<p class="ap-field-hint" style="font-size: 12px; color: #64748b; margin-top: 6px; line-height: 1.4;">Define the total employee allocations capacity.</p>
+											</div>
+										</div>
+
+										<!-- B2B Upgrade Config values for JS calculator -->
+										<div id="b2b-upgrade-calc-config" style="display: none;"
+											data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>"
+											data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"
+											data-threshold="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>"
+											data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>"
+											data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>">
+										</div>
+
+										<!-- Calculator display card -->
+										<div class="b2b-calculator-card" style="margin-top: 15px; margin-bottom: 25px; text-align: left; padding: 20px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 14px;">
+											<h4 style="margin-top: 0; margin-bottom: 12px; font-size: 15px; font-weight: 700; color: #0f172a;">Corporate Pricing Calculator</h4>
+											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 8px; color: #475569;">
+												<span>Base Price Per Seat:</span>
+												<span id="upgrade-calc-base-price" class="calc-val" style="font-weight: 600;">$49.99</span>
+											</div>
+											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 8px; color: #475569;">
+												<span>Number of Seats:</span>
+												<span class="calc-val" id="upgrade-calc-seats" style="font-weight: 600;">10</span>
+											</div>
+											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 8px; color: #475569;">
+												<span>Subtotal:</span>
+												<span id="upgrade-calc-subtotal" class="calc-val" style="font-weight: 600;">$499.90</span>
+											</div>
+											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 12px; color: #475569;">
+												<span>Volume Discount (<span id="upgrade-calc-discount-percent">10</span>%):</span>
+												<span id="upgrade-calc-discount-val" class="calc-val" style="font-weight: 600; color: #10b981;">-$49.99</span>
+											</div>
+											<div class="b2b-calc-row total-row" style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; font-size: 16px;">
+												<span>Corporate Annual Total:</span>
+												<span id="upgrade-calc-total" class="calc-val" style="color: #6366f1;">$449.91</span>
+											</div>
+										</div>
+
+										<div class="checkout-gateways-container" style="margin-top: 20px; display: grid; gap: 12px;">
+											<?php if ( ! empty( $stripe_pub ) ) : ?>
+												<form action="" method="post" id="upgrade-b2b-stripe-form" style="margin-bottom: 0;">
+													<?php wp_nonce_field( 'ap_stripe_nonce', 'ap_nonce' ); ?>
+													<input type="hidden" name="ap_action" value="stripe_checkout">
+													<input type="hidden" name="ap_plan_tier" value="b2b">
+													<input type="hidden" class="ap-form-selected-currency" name="ap_currency" value="USD">
+													<input type="hidden" name="ap_company" class="b2b-up-company-hid">
+													<input type="hidden" name="ap_b2b_domains" class="b2b-up-domains-hid">
+													<input type="hidden" name="ap_b2b_seats" class="b2b-up-seats-hid" value="10">
+													<button type="submit" class="aeropaywall-btn aeropaywall-btn-primary aeropaywall-btn-block" style="background: linear-gradient(135deg, #6366f1, #4f46e5) !important; padding: 14px; font-weight: 600; font-size: 15px; border-radius: 8px;">Upgrade via Stripe (Card)</button>
+												</form>
+											<?php endif; ?>
+
+											<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) ) : ?>
+												<form action="" method="post" id="upgrade-b2b-mock-form" style="margin-bottom: 0;">
+													<?php wp_nonce_field( 'ap_mock_upgrade_nonce', 'ap_nonce' ); ?>
+													<input type="hidden" name="ap_action" value="mock_upgrade">
+													<input type="hidden" name="ap_plan_tier" value="b2b">
+													<input type="hidden" class="ap-form-selected-currency" name="ap_currency" value="USD">
+													<input type="hidden" name="ap_company" class="b2b-up-company-hid">
+													<input type="hidden" name="ap_b2b_domains" class="b2b-up-domains-hid">
+													<input type="hidden" name="ap_b2b_seats" class="b2b-up-seats-hid" value="10">
+													<button type="submit" class="aeropaywall-btn aeropaywall-btn-primary aeropaywall-btn-block" style="background: linear-gradient(135deg, #6366f1, #4f46e5) !important; padding: 14px; font-weight: 600; font-size: 15px; border-radius: 8px;">Upgrade via Mock Checkout</button>
+												</form>
+											<?php endif; ?>
+
+											<?php if ( ! empty( $paypal_cid ) ) : ?>
+												<div id="aeropaywall-b2b-upgrade-paypal-container" style="margin-top: 5px;"></div>
+											<?php endif; ?>
+
+											<?php if ( ! empty( $paystack_pub ) && $paystack_on ) : ?>
+												<div>
+													<button type="button" id="aeropaywall-b2b-upgrade-paystack-btn" class="aeropaywall-btn aeropaywall-btn-primary aeropaywall-btn-block" style="background: #09a5db !important; color: #fff; border: none; font-weight: 600; padding: 14px; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-size: 15px; width: 100%;">Upgrade via Paystack</button>
+												</div>
+											<?php endif; ?>
+
+											<?php if ( ! empty( $flw_pub ) && $flw_on ) : ?>
+												<div>
+													<button type="button" id="aeropaywall-b2b-upgrade-flutterwave-btn" class="aeropaywall-btn aeropaywall-btn-primary aeropaywall-btn-block" style="background: #f5a623 !important; color: #fff; border: none; font-weight: 600; padding: 14px; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-size: 15px; width: 100%;">Upgrade via Flutterwave</button>
+												</div>
+											<?php endif; ?>
+										</div>
+									</div>
+								</div>
+
+								<!-- Dynamic Upgrade Calculator Script -->
+								<script>
+									(function() {
+										function initUpgrade() {
+											var $ = jQuery;
+
+											function updateUpgradeCalculator() {
+												var $config = $('#b2b-upgrade-calc-config');
+												if ($config.length === 0) return;
+												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												var isNgn = currency === 'NGN';
+												var pricePerSeat = isNgn ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
+												var threshold = parseInt($config.data('threshold')) || 10;
+												var discLow = parseFloat($config.data('disc-low')) || 5.0;
+												var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+												var seats = parseInt($('#ap_b2b_upgrade_seats').val()) || 1;
+												if (seats < 1) seats = 1;
+												var subtotal = pricePerSeat * seats;
+												var discountPercent = seats >= threshold ? discHigh : discLow;
+												var discountAmount = subtotal * (discountPercent / 100);
+												var total = subtotal - discountAmount;
+												var symbol = isNgn ? '₦' : '$';
+												
+												$('#upgrade-calc-base-price').text(symbol + pricePerSeat.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
+												$('#upgrade-calc-seats').text(seats);
+												$('#upgrade-calc-subtotal').text(symbol + subtotal.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
+												$('#upgrade-calc-discount-percent').text(discountPercent);
+												$('#upgrade-calc-discount-val').text(symbol + discountAmount.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
+												$('#upgrade-calc-total').text(symbol + total.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
+												
+												// Update pricing display amount
+												$('#upgrade-b2b-price-amount').text(symbol + total.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
+											}
+
+											// Sub-tab toggling logic for Upgrade Account tab using global jQuery event delegation
+											$(document).on('click', '.ap-upgrade-toggle-btn', function(e) {
+												e.preventDefault();
+												$('.ap-upgrade-toggle-btn').removeClass('active').css({
+													'background': 'transparent',
+													'color': '#475569'
+												});
+												$(this).addClass('active').css({
+													'background': '#6366f1',
+													'color': '#fff'
+												});
+												
+												var target = $(this).attr('data-target');
+												$('.ap-upgrade-section-panel').hide();
+												$('#ap-upgrade-section-' + target).show();
+											});
+
+											$(document).on('input keyup change', '#ap_b2b_upgrade_seats', function() {
+												updateUpgradeCalculator();
+											});
+
+											$(document).on('change', '#ap_pricing_currency_select', function() {
+												updateUpgradeCalculator();
+											});
+
+											$(document).on('submit', '#upgrade-b2b-stripe-form, #upgrade-b2b-mock-form', function() {
+												var company = $('#ap_upgrade_company').val();
+												if (!company) {
+													alert('Please specify your Company / Organization name.');
+													return false;
+												}
+												var domains = $('#ap_upgrade_b2b_domains').val();
+												var seats = $('#ap_b2b_upgrade_seats').val();
+												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												
+												$(this).find('.b2b-up-company-hid').val(company);
+												$(this).find('.b2b-up-domains-hid').val(domains);
+												$(this).find('.b2b-up-seats-hid').val(seats);
+												$(this).find('.ap-form-selected-currency').val(currency);
+												return true;
+											});
+
+											// Inline Paystack / Flutterwave / PayPal JS upgrades
+											$(document).on('click', '#aeropaywall-b2b-upgrade-paystack-btn', function(e) {
+												e.preventDefault();
+												var company = $('#ap_upgrade_company').val();
+												if (!company) {
+													alert('Please specify your Company / Organization name.');
+													return;
+												}
+												var domains = $('#ap_upgrade_b2b_domains').val();
+												var seats = $('#ap_b2b_upgrade_seats').val();
+												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												
+												var $config = $('#b2b-upgrade-calc-config');
+												var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
+												var threshold = parseInt($config.data('threshold')) || 10;
+												var discLow = parseFloat($config.data('disc-low')) || 5.0;
+												var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+												var discountPercent = parseInt(seats) >= threshold ? discHigh : discLow;
+												var subtotal = pricePerSeat * parseInt(seats);
+												var discountAmount = subtotal * (discountPercent / 100);
+												var totalPrice = subtotal - discountAmount;
+												
+												$.ajax({
+													url: aeropaywall_vars.ajax_url,
+													type: 'POST',
+													data: {
+														action: 'aeropaywall_save_b2b_upgrade_meta',
+														ap_company: company,
+														ap_b2b_domains: domains,
+														ap_b2b_seats: seats,
+														ap_currency: currency,
+														nonce: aeropaywall_vars.nonce
+													},
+													success: function(response) {
+														if (response.success) {
+															var userEmail = '<?php echo esc_js( wp_get_current_user() ? wp_get_current_user()->user_email : "" ); ?>';
+															var amountInKobo = Math.round(totalPrice * 100);
+
+															var handler = PaystackPop.setup({
+																key: '<?php echo esc_js( $paystack_pub ); ?>',
+																email: userEmail,
+																amount: amountInKobo,
+																currency: currency,
+																ref: 'AP_PAY_' + Math.floor((Math.random() * 1000000000) + 1),
+																callback: function(res) {
+																	$.ajax({
+																		url: aeropaywall_vars.ajax_url,
+																		type: 'POST',
+																		data: {
+																			action: 'aeropaywall_paystack_complete',
+																			reference: res.reference,
+																			plan_tier: 'b2b',
+																			nonce: aeropaywall_vars.nonce
+																		},
+																		success: function(completeRes) {
+																			if (completeRes.success) {
+																				window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
+																			} else {
+																				alert('Upgrade verification failed: ' + completeRes.data.message);
+																			}
+																		}
+																	});
+																}
+															});
+															handler.openIframe();
+														} else {
+															alert('Failed to save B2B details: ' + response.data.message);
+														}
+													}
+												});
+											});
+
+											$(document).on('click', '#aeropaywall-b2b-upgrade-flutterwave-btn', function(e) {
+												e.preventDefault();
+												var company = $('#ap_upgrade_company').val();
+												if (!company) {
+													alert('Please specify your Company / Organization name.');
+													return;
+												}
+												var domains = $('#ap_upgrade_b2b_domains').val();
+												var seats = $('#ap_b2b_upgrade_seats').val();
+												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												
+												var $config = $('#b2b-upgrade-calc-config');
+												var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
+												var threshold = parseInt($config.data('threshold')) || 10;
+												var discLow = parseFloat($config.data('disc-low')) || 5.0;
+												var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+												var discountPercent = parseInt(seats) >= threshold ? discHigh : discLow;
+												var subtotal = pricePerSeat * parseInt(seats);
+												var discountAmount = subtotal * (discountPercent / 100);
+												var totalPrice = subtotal - discountAmount;
+												
+												$.ajax({
+													url: aeropaywall_vars.ajax_url,
+													type: 'POST',
+													data: {
+														action: 'aeropaywall_save_b2b_upgrade_meta',
+														ap_company: company,
+														ap_b2b_domains: domains,
+														ap_b2b_seats: seats,
+														ap_currency: currency,
+														nonce: aeropaywall_vars.nonce
+													},
+													success: function(response) {
+														if (response.success) {
+															var userEmail = '<?php echo esc_js( wp_get_current_user() ? wp_get_current_user()->user_email : "" ); ?>';
+															var userName = '<?php echo esc_js( wp_get_current_user() ? wp_get_current_user()->display_name : "" ); ?>';
+
+															FlutterwaveCheckout({
+																public_key: '<?php echo esc_js( $flw_pub ); ?>',
+																tx_ref: 'AP_FW_' + Math.floor((Math.random() * 1000000000) + 1),
+																amount: totalPrice,
+																currency: currency,
+																payment_options: 'card, banktransfer, ussd',
+																customer: {
+																	email: userEmail,
+																	name: userName
+																},
+																callback: function(res) {
+																	$.ajax({
+																		url: aeropaywall_vars.ajax_url,
+																		type: 'POST',
+																		data: {
+																			action: 'aeropaywall_flutterwave_complete',
+																			transaction_id: res.transaction_id || res.tx_ref,
+																			plan_tier: 'b2b',
+																			nonce: aeropaywall_vars.nonce
+																		},
+																		success: function(completeRes) {
+																			if (completeRes.success) {
+																				window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
+																			} else {
+																				alert('Upgrade verification failed: ' + completeRes.data.message);
+																			}
+																		}
+																	});
+																}
+															});
+														} else {
+															alert('Failed to save B2B details: ' + response.data.message);
+														}
+													}
+												});
+											});
+
+											// Initialize PayPal when SDK is loaded
+											function initUpgradePayPal() {
+												if (typeof paypal !== 'undefined' && $('#aeropaywall-b2b-upgrade-paypal-container').length > 0) {
+													paypal.Buttons({
+														createOrder: function(data, actions) {
+															var company = $('#ap_upgrade_company').val();
+															if (!company) {
+																alert('Please specify your Company / Organization name.');
+																return false;
+															}
+															var domains = $('#ap_upgrade_b2b_domains').val();
+															var seats = $('#ap_b2b_upgrade_seats').val();
+															var currency = $('#ap_pricing_currency_select').val() || 'USD';
+															
+															var $config = $('#b2b-upgrade-calc-config');
+															var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
+															var threshold = parseInt($config.data('threshold')) || 10;
+															var discLow = parseFloat($config.data('disc-low')) || 5.0;
+															var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+															var discountPercent = parseInt(seats) >= threshold ? discHigh : discLow;
+															var subtotal = pricePerSeat * parseInt(seats);
+															var discountAmount = subtotal * (discountPercent / 100);
+															var totalPrice = subtotal - discountAmount;
+															
+															$.ajax({
+																url: aeropaywall_vars.ajax_url,
+																type: 'POST',
+																async: false,
+																data: {
+																	action: 'aeropaywall_save_b2b_upgrade_meta',
+																	ap_company: company,
+																	ap_b2b_domains: domains,
+																	ap_b2b_seats: seats,
+																	ap_currency: currency,
+																	nonce: aeropaywall_vars.nonce
+																}
+															});
+
+															return actions.order.create({
+																purchase_units: [{
+																	amount: {
+																		value: totalPrice.toFixed(2)
+																	}
+																}]
+															});
+														},
+														onApprove: function(data, actions) {
+															return actions.order.capture().then(function(details) {
+																$.ajax({
+																	url: aeropaywall_vars.ajax_url,
+																	type: 'POST',
+																	data: {
+																		action: 'aeropaywall_paypal_complete',
+																		order_id: data.orderID,
+																		plan_tier: 'b2b',
+																		nonce: aeropaywall_vars.nonce
+																	},
+																	success: function(response) {
+																		if (response.success) {
+																			window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
+																		} else {
+																			alert('Upgrade verification failed: ' + response.data.message);
+																		}
+																	}
+																});
+															});
+														}
+													}).render('#aeropaywall-b2b-upgrade-paypal-container');
+												}
+											}
+
+											updateUpgradeCalculator();
+											initUpgradePayPal();
+										}
+
+										// Safe polling check for jQuery
+										var checkExist = setInterval(function() {
+											if (typeof jQuery !== 'undefined') {
+												clearInterval(checkExist);
+												initUpgrade();
+											}
+										}, 50);
+									})();
+								</script>
+							</div>
+						<?php else : ?>
+							<!-- B2B/Corporate Admin Subscribe Tab -->
+							<div id="ap-tab-subscribe" class="ap-profile-tab-panel">
+								<div class="aeropaywall-profile-card">
+									<h3>Pricing Plans</h3>
+									<p class="section-desc">Choose a billing tier below to upgrade your plan and get unlimited bypass access.</p>
+									<?php echo $this->render_pricing_shortcode( array( 'type' => 'b2c' ) ); ?>
+								</div>
+							</div>
+						<?php endif; ?>
 					<?php endif; ?>
 
 					<!-- TAB 6: SUBSCRIPTION HISTORY -->
@@ -1492,11 +1951,34 @@ class AeroPaywall_Shortcodes {
 				update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
 			}
 
+			if ( $plan_tier === 'b2b' ) {
+				$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
+				$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
+				$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
+				if ( $seats < 1 ) {
+					$seats = 1;
+				}
+
+				update_user_meta( $user_id, '_aeropaywall_company', $company );
+				update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
+				
+				$domains = array();
+				if ( ! empty( $raw_domains ) ) {
+					$exploded = explode( ',', $raw_domains );
+					foreach ( $exploded as $domain ) {
+						$domains[] = strtolower( trim( $domain ) );
+					}
+				}
+				$b2b = new AeroPaywall_B2B();
+				$b2b->setup_b2b_admin( $user_id, $domains );
+			}
+
 			$gateways = new AeroPaywall_Gateways();
 			$url      = $gateways->process_stripe_checkout( $user_id, $plan_tier );
 
 			if ( is_wp_error( $url ) ) {
-				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $url->get_error_message() ) ) . '#subscribe' );
+				$tab = ( empty( $b2b_role ) && empty( $b2b_parent ) ) ? 'upgrade-account' : 'subscribe';
+				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $url->get_error_message() ) ) . '#' . $tab );
 				exit;
 			}
 		}
@@ -1520,7 +2002,41 @@ class AeroPaywall_Shortcodes {
 			$duration = 30;
 			$price    = 9.99;
 
-			if ( strpos( $plan_tier, 'custom_' ) === 0 ) {
+			if ( $plan_tier === 'b2b' ) {
+				$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
+				$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
+				$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
+				if ( $seats < 1 ) {
+					$seats = 1;
+				}
+
+				update_user_meta( $user_id, '_aeropaywall_company', $company );
+				update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
+				
+				$domains = array();
+				if ( ! empty( $raw_domains ) ) {
+					$exploded = explode( ',', $raw_domains );
+					foreach ( $exploded as $domain ) {
+						$domains[] = strtolower( trim( $domain ) );
+					}
+				}
+				$b2b = new AeroPaywall_B2B();
+				$b2b->setup_b2b_admin( $user_id, $domains );
+
+				$b2b_price = $is_ngn 
+					? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
+					: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
+				
+				$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
+				$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
+				$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
+
+				$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
+				$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
+				$price            = $price_per_seat * $seats;
+				
+				$duration = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
+			} elseif ( strpos( $plan_tier, 'custom_' ) === 0 ) {
 				$custom_idx = (int) str_replace( 'custom_', '', $plan_tier );
 				$custom_plans = isset( $settings['custom_plans'] ) ? $settings['custom_plans'] : array();
 				if ( isset( $custom_plans[ $custom_idx ] ) ) {
@@ -1566,6 +2082,7 @@ class AeroPaywall_Shortcodes {
 			}
 
 			$expire_time = time() + ( $duration * DAY_IN_SECONDS );
+			update_user_meta( $user_id, '_aeropaywall_plan_tier', $plan_tier );
 			AeroPaywall_Gateways::activate_subscriber( $user_id, $expire_time, 'mock', 'mock_sub_' . uniqid(), $price );
 
 			wp_safe_redirect( add_query_arg( 'ap_msg', rawurlencode( 'Your account has been successfully upgraded!' ) ) . '#overview' );

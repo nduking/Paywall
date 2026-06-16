@@ -382,7 +382,7 @@ jQuery(document).ready(function($) {
 			initialTab = localStorage.getItem('ap_active_profile_tab');
 		}
 		
-		var validTabs = ['overview', 'personal', 'notifications', 'security', 'subscribe', 'history'];
+		var validTabs = ['overview', 'personal', 'notifications', 'security', 'subscribe', 'history', 'upgrade-account'];
 		if (initialTab && validTabs.indexOf(initialTab) !== -1) {
 			activateTab(initialTab);
 		} else {

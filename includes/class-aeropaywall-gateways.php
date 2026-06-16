@@ -21,6 +21,7 @@ class AeroPaywall_Gateways {
 		add_action( 'wp_ajax_aeropaywall_paypal_complete', array( $this, 'ajax_paypal_complete' ) );
 		add_action( 'wp_ajax_aeropaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
 		add_action( 'wp_ajax_aeropaywall_flutterwave_complete', array( $this, 'ajax_flutterwave_complete' ) );
+		add_action( 'wp_ajax_aeropaywall_save_b2b_upgrade_meta', array( $this, 'ajax_save_b2b_upgrade_meta' ) );
 
 		// AJAX hooks for coupon validation
 		add_action( 'wp_ajax_aeropaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
@@ -762,6 +763,23 @@ class AeroPaywall_Gateways {
 						$price     = isset( $settings['b2c_price_lifetime'] ) ? (float) $settings['b2c_price_lifetime'] : 199.99;
 						$expire_ts = 9999999999; // Year 2286
 						break;
+					case 'b2b':
+						$b2b_price = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
+						$seats = (int) get_user_meta( $user_id, '_aeropaywall_b2b_seats', true );
+						if ( $seats < 1 ) {
+							$seats = 1;
+						}
+						$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
+						$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
+						$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
+
+						$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
+						$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
+						$price            = $price_per_seat * $seats;
+						
+						$duration  = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
+						$expire_ts = time() + ( $duration * DAY_IN_SECONDS );
+						break;
 					case 'monthly':
 					default:
 						$price     = isset( $settings['b2c_price_monthly'] ) ? (float) $settings['b2c_price_monthly'] : 9.99;
@@ -897,6 +915,25 @@ class AeroPaywall_Gateways {
 							: ( isset( $settings['b2c_price_lifetime'] ) ? (float) $settings['b2c_price_lifetime'] : 199.99 );
 						$expire_ts = 9999999999;
 						break;
+					case 'b2b':
+						$b2b_price = $is_ngn 
+							? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
+							: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
+						$seats = (int) get_user_meta( $user_id, '_aeropaywall_b2b_seats', true );
+						if ( $seats < 1 ) {
+							$seats = 1;
+						}
+						$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
+						$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
+						$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
+
+						$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
+						$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
+						$price            = $price_per_seat * $seats;
+						
+						$duration  = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
+						$expire_ts = time() + ( $duration * DAY_IN_SECONDS );
+						break;
 				}
 			}
 
@@ -1026,6 +1063,25 @@ class AeroPaywall_Gateways {
 							: ( isset( $settings['b2c_price_lifetime'] ) ? (float) $settings['b2c_price_lifetime'] : 199.99 );
 						$expire_ts = 9999999999;
 						break;
+					case 'b2b':
+						$b2b_price = $is_ngn 
+							? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
+							: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
+						$seats = (int) get_user_meta( $user_id, '_aeropaywall_b2b_seats', true );
+						if ( $seats < 1 ) {
+							$seats = 1;
+						}
+						$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
+						$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
+						$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
+
+						$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
+						$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
+						$price            = $price_per_seat * $seats;
+						
+						$duration  = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
+						$expire_ts = time() + ( $duration * DAY_IN_SECONDS );
+						break;
 				}
 			}
 
@@ -1046,6 +1102,46 @@ class AeroPaywall_Gateways {
 		}
 
 		wp_send_json_error( array( 'message' => 'Flutterwave transaction verification failed.' ) );
+	}
+
+	/**
+	 * Save B2B metadata for a B2C user upgrading to Corporate.
+	 */
+	public function ajax_save_b2b_upgrade_meta() {
+		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Authentication required.' ) );
+		}
+
+		$user_id = get_current_user_id();
+		$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
+		$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
+		$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
+		if ( $seats < 1 ) {
+			$seats = 1;
+		}
+
+		update_user_meta( $user_id, '_aeropaywall_company', $company );
+		update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
+		
+		$domains = array();
+		if ( ! empty( $raw_domains ) ) {
+			$exploded = explode( ',', $raw_domains );
+			foreach ( $exploded as $domain ) {
+				$domains[] = strtolower( trim( $domain ) );
+			}
+		}
+		
+		update_user_meta( $user_id, '_aeropaywall_b2b_domains', $domains );
+		update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
+		update_user_meta( $user_id, '_aeropaywall_b2b_invites', array() );
+		update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
+
+		$currency = isset( $_POST['ap_currency'] ) ? strtoupper( sanitize_key( $_POST['ap_currency'] ) ) : 'USD';
+		update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
+
+		wp_send_json_success( array( 'message' => 'B2B upgrade settings saved.' ) );
 	}
 
 	/**
