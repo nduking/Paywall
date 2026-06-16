@@ -96,13 +96,13 @@ class AeroPaywall_Paywall {
 			// Check if this post is actually subject to paywall based on scope/categories
 			$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 			$is_subject = true;
-			if ( $paywall_scope !== 'global_lock' ) {
+			if ( $paywall_scope === 'restricted_only' ) {
 				$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
 				if ( ! empty( $paywall_cats ) ) {
 					$post_cats = wp_get_post_categories( $post_id );
 					$intersect = array_intersect( $post_cats, $paywall_cats );
 					if ( empty( $intersect ) ) {
-						$is_subject = false; // Post is free, bypass
+						$is_subject = false; // Post is free and scope is restricted_only, bypass high traffic wrapping
 					}
 				}
 			}
@@ -233,6 +233,22 @@ class AeroPaywall_Paywall {
 		// If B2B subscriber or active subscriber, no metering needed, bypass
 		if ( $this->is_active_subscriber() ) {
 			return;
+		}
+
+		$settings      = get_option( 'aeropaywall_settings', array() );
+		$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
+		
+		// If scope is restricted_only, check if this post is actually restricted before tracking
+		if ( $paywall_scope === 'restricted_only' ) {
+			$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
+			if ( ! empty( $paywall_cats ) ) {
+				$post_cats = wp_get_post_categories( $post_id );
+				$intersect = array_intersect( $post_cats, $paywall_cats );
+				if ( empty( $intersect ) ) {
+					// Post is free, and we are in restricted_only mode - do NOT count/meter this view
+					return;
+				}
+			}
 		}
 
 		// Log the view in our custom reads table for history and user journeys
