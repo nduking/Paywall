@@ -1779,6 +1779,8 @@ class AeroPaywall_Admin {
 
 		// Category locks & Registration fields
 		$paywall_cats        = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
+		$high_traffic_mode   = isset( $settings['high_traffic_mode'] ) ? (int) $settings['high_traffic_mode'] : 0;
+		$paywall_scope       = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 		$reg_collect_name    = isset( $settings['reg_collect_name'] ) ? (int) $settings['reg_collect_name'] : 1;
 		$reg_collect_company = isset( $settings['reg_collect_company'] ) ? (int) $settings['reg_collect_company'] : 1;
 		$reg_collect_job     = isset( $settings['reg_collect_job'] ) ? (int) $settings['reg_collect_job'] : 1;
@@ -1889,6 +1891,32 @@ class AeroPaywall_Admin {
 										?>
 									</div>
 									<p class="description">Select which post categories are subject to the paywall. **Leave all unchecked** to automatically apply the paywall locks to all post categories across the entire site (free access to posts outside unchecked selections).</p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">Meter Scope & Lock Mode</th>
+								<td>
+									<select name="aeropaywall_settings[paywall_scope]" id="paywall_scope">
+										<option value="restricted_only" <?php selected( $paywall_scope, 'restricted_only' ); ?>>Lock Restricted Categories Only (Ignore Free Content)</option>
+										<option value="hybrid_meter" <?php selected( $paywall_scope, 'hybrid_meter' ); ?>>Count All Views, But Lock Restricted Categories Only</option>
+										<option value="global_lock" <?php selected( $paywall_scope, 'global_lock' ); ?>>Count All Views, and Lock All Content Globally</option>
+									</select>
+									<p class="description">Determine how the Metered Paywall interacts with Free vs. Restricted content:
+										<br>• <strong>Lock Restricted Only:</strong> The meter only counts views on restricted categories, and only locks those categories.
+										<br>• <strong>Count All, Lock Restricted:</strong> Views on both free and restricted posts increment the meter, but only restricted posts are locked once the limit is reached.
+										<br>• <strong>Global Lock:</strong> Views on all posts increment the meter. Once the limit is reached, all posts (both free and restricted categories) are locked.
+									</p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">High-Traffic Cache-Safe Mode</th>
+								<td>
+									<input name="aeropaywall_settings[high_traffic_mode]" type="checkbox" id="high_traffic_mode" value="1" <?php checked( $high_traffic_mode, 1 ); ?>>
+									<label for="high_traffic_mode"><strong>Enable High-Traffic Cache-Safe Hybrid Paywall</strong></label>
+									<p class="description">Recommended for websites with high volume and server traffic using Page Caching (Cloudflare, Nginx, Varnish, Redis, or WP Super Cache).
+										<br>• <strong>How it works:</strong> Instead of executing full content checks server-side (which gets cached incorrectly), the server output is rendered in a cache-safe, obfuscated format. Fast client-side JavaScript then performs access verification.
+										<br>• <strong>Zero Server Load:</strong> For logged-in active subscribers, access is validated instantly in the browser via a secure local check (no database queries or AJAX requests needed).
+									</p>
 								</td>
 							</tr>
 						</table>

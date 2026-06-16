@@ -142,7 +142,7 @@ jQuery(document).ready(function($) {
 	});
 
 	// Close alert notifications smoothly
-	$('.aeropaywall-alert').on('click', function() {
+	$(document).on('click', '.aeropaywall-alert', function() {
 		$(this).fadeOut(300);
 	});
 
@@ -462,4 +462,63 @@ jQuery(document).ready(function($) {
 			$('#ap_pricing_currency_select').trigger('change');
 		}
 	}
+
+	// 8. High-Traffic Cache-Safe Paywall Client-side Decryption & AJAX Checks
+	function getCookie(name) {
+		var value = "; " + document.cookie;
+		var parts = value.split("; " + name + "=");
+		if (parts.length === 2) return parts.pop().split(";").shift();
+	}
+
+	function decodeBase64Utf8(str) {
+		try {
+			return decodeURIComponent(escape(atob(str)));
+		} catch (e) {
+			console.error("AeroPaywall: Base64 decode failed", e);
+			try {
+				return atob(str);
+			} catch (err) {
+				return '';
+			}
+		}
+	}
+
+	$('.aeropaywall-high-traffic-container').each(function() {
+		var $container = $(this);
+		var postId = $container.data('post-id');
+		var obfuscated = $container.data('obfuscated');
+		
+		if (!postId || !obfuscated) return;
+		
+		if (getCookie('ap_sub_active') === '1') {
+			// Subscriber bypass: decode instantly with zero server load
+			var content = decodeBase64Utf8(obfuscated);
+			$container.html(content);
+		} else {
+			// Check access via AJAX
+			$.ajax({
+				url: aeropaywall_vars.ajax_url,
+				type: 'POST',
+				dataType: 'json',
+				data: {
+					action: 'aeropaywall_check_high_traffic_access',
+					post_id: postId,
+					nonce: aeropaywall_vars.nonce
+				},
+				success: function(response) {
+					if (response.success && response.data) {
+						if (response.data.allowed) {
+							var content = decodeBase64Utf8(obfuscated);
+							$container.html(content);
+						} else {
+							$container.find('.aeropaywall-lock-placeholder').html(response.data.paywall_html);
+						}
+					}
+				},
+				error: function(xhr, status, error) {
+					console.error("AeroPaywall: AJAX check failed", error);
+				}
+			});
+		}
+	});
 });
