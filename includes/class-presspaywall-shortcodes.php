@@ -9,12 +9,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_Shortcodes {
+class PressPaywall_Shortcodes {
 
 	/**
 	 * Initialize hooks and shortcodes.
 	 */
 	public function init() {
+		// Modern PressPaywall Shortcodes
+		add_shortcode( 'presspaywall_login', array( $this, 'render_login_shortcode' ) );
+		add_shortcode( 'presspaywall_signup', array( $this, 'render_signup_shortcode' ) );
+		add_shortcode( 'presspaywall_profile', array( $this, 'render_profile_shortcode' ) );
+		add_shortcode( 'presspaywall_b2b', array( $this, 'render_b2b_shortcode' ) );
+		add_shortcode( 'presspaywall_pricing', array( $this, 'render_pricing_shortcode' ) );
+
+		// Legacy Shortcodes (Backward Compatibility)
 		add_shortcode( 'aeropaywall_login', array( $this, 'render_login_shortcode' ) );
 		add_shortcode( 'aeropaywall_signup', array( $this, 'render_signup_shortcode' ) );
 		add_shortcode( 'aeropaywall_profile', array( $this, 'render_profile_shortcode' ) );
@@ -3104,5 +3112,9 @@ class AeroPaywall_Shortcodes {
 		exit;
 	}
 
+}
 
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_Shortcodes' ) ) {
+	class_alias( 'PressPaywall_Shortcodes', 'AeroPaywall_Shortcodes' );
 }

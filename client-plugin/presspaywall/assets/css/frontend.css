@@ -1,0 +1,1255 @@
+/**
+ * AeroPaywall Frontend Styles
+ * Premium, glassmorphic styling, responsive layout, subtle gradients, and sleek micro-animations.
+ */
+
+/* Import Outfit or Inter Font for premium modern typography */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+.aeropaywall-truncated-wrapper {
+	position: relative;
+	max-height: 250px;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 30%, rgba(0,0,0,0) 100%);
+	mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 30%, rgba(0,0,0,0) 100%);
+	pointer-events: none;
+	user-select: none;
+	opacity: 0.85;
+}
+
+/* Paywall Lock Container styling */
+.aeropaywall-lock-container {
+	font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	position: relative;
+	margin-top: -60px;
+	padding: 50px 30px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	z-index: 10;
+}
+
+.aeropaywall-lock-overlay {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background: rgba(var(--ap-bg-rgb, 15, 23, 42), var(--ap-opacity, 0.95));
+	z-index: -1;
+	border-radius: 24px;
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+}
+
+.aeropaywall-lock-box {
+	background: rgba(255, 255, 255, 0.85);
+	backdrop-filter: blur(18px);
+	-webkit-backdrop-filter: blur(18px);
+	border: 1px solid rgba(255, 255, 255, 0.4);
+	box-shadow: 0 20px 40px rgba(15, 23, 42, 0.08);
+	border-radius: 24px;
+	max-width: 540px;
+	width: 100%;
+	padding: 45px 40px;
+	text-align: center;
+	animation: apFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.aeropaywall-lock-icon {
+	width: 68px;
+	height: 68px;
+	background: var(--ap-accent-color, linear-gradient(135deg, #3b82f6, #2563eb));
+	color: #ffffff;
+	border-radius: 50%;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	margin: 0 auto 24px;
+	box-shadow: 0 10px 20px rgba(37, 99, 235, 0.2);
+}
+
+.aeropaywall-lock-icon svg {
+	width: 30px;
+	height: 30px;
+	animation: apPulse 2s infinite;
+}
+
+.aeropaywall-lock-title {
+	font-size: 24px;
+	font-weight: 700;
+	color: #0f172a;
+	margin: 0 0 12px 0 !important;
+	letter-spacing: -0.5px;
+	line-height: 1.3;
+}
+
+.aeropaywall-lock-message {
+	font-size: 15px;
+	color: #475569;
+	margin: 0 0 30px 0 !important;
+	line-height: 1.6;
+}
+
+.aeropaywall-lock-actions {
+	display: flex;
+	gap: 16px;
+	justify-content: center;
+	margin-bottom: 25px;
+}
+
+/* Button UI */
+.aeropaywall-btn {
+	font-family: 'Outfit', sans-serif;
+	font-size: 14px;
+	font-weight: 600;
+	padding: 12px 28px;
+	border-radius: 10px;
+	text-decoration: none !important;
+	display: inline-flex;
+	justify-content: center;
+	align-items: center;
+	cursor: pointer;
+	border: none;
+	transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.aeropaywall-btn-block {
+	display: flex;
+	width: 100%;
+}
+
+.aeropaywall-btn-primary {
+	background: var(--ap-accent-color, linear-gradient(135deg, #0f172a, #1e293b)) !important;
+	color: var(--ap-btn-text-color, #ffffff) !important;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+}
+
+.aeropaywall-btn-primary:hover {
+	filter: brightness(0.92);
+	transform: translateY(-2px);
+	box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
+}
+
+.aeropaywall-btn-secondary {
+	background: #ffffff;
+	color: #475569 !important;
+	border: 1px solid #cbd5e1;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+.aeropaywall-btn-secondary:hover {
+	background: #f8fafc;
+	color: #0f172a !important;
+	transform: translateY(-2px);
+	border-color: #94a3b8;
+}
+
+.aeropaywall-lock-b2b {
+	border-top: 1px solid rgba(0, 0, 0, 0.08);
+	padding-top: 20px;
+	font-size: 13px;
+	color: #64748b;
+}
+
+.aeropaywall-lock-b2b span {
+	display: block;
+	margin-bottom: 6px;
+}
+
+.aeropaywall-link-b2b {
+	color: #2563eb !important;
+	text-decoration: none !important;
+	font-weight: 600;
+	transition: color 0.2s;
+}
+
+.aeropaywall-link-b2b:hover {
+	color: #1d4ed8 !important;
+	text-decoration: underline !important;
+}
+
+/* Glassmorphism Auth Forms */
+.aeropaywall-auth-container {
+	font-family: 'Outfit', sans-serif;
+	max-width: 440px;
+	margin: 40px auto;
+	padding: 40px;
+	background: rgba(255, 255, 255, 0.85);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	border: 1px solid rgba(255, 255, 255, 0.5);
+	border-radius: 20px;
+	box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
+}
+
+.aeropaywall-form-title {
+	font-size: 24px;
+	font-weight: 700;
+	color: #0f172a;
+	margin: 0 0 6px 0 !important;
+	letter-spacing: -0.5px;
+}
+
+.aeropaywall-form-subtitle {
+	font-size: 14px;
+	color: #64748b;
+	margin: 0 0 28px 0 !important;
+	line-height: 1.5;
+}
+
+.aeropaywall-field-group {
+	margin-bottom: 20px;
+	text-align: left;
+}
+
+.aeropaywall-field-group label {
+	display: block;
+	font-size: 13px;
+	font-weight: 600;
+	color: #475569;
+	margin-bottom: 6px;
+}
+
+.aeropaywall-field-group input[type="text"],
+.aeropaywall-field-group input[type="email"],
+.aeropaywall-field-group input[type="password"],
+.aeropaywall-field-group input[type="tel"],
+.aeropaywall-field-group input[type="number"],
+.b2b-input-inline {
+	width: 100%;
+	padding: 12px 14px;
+	border-radius: 8px;
+	border: 1px solid #cbd5e1;
+	background: #ffffff;
+	font-size: 14px;
+	color: #0f172a;
+	box-sizing: border-box;
+	transition: all 0.2s ease;
+}
+
+.aeropaywall-field-group input:focus,
+.b2b-input-inline:focus {
+	outline: none;
+	border-color: #3b82f6;
+	box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.aeropaywall-label-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.aeropaywall-forgot-link {
+	font-size: 12px;
+	color: #2563eb !important;
+	text-decoration: none !important;
+}
+
+.aeropaywall-checkbox-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.aeropaywall-checkbox-group input {
+	margin: 0;
+	width: 16px;
+	height: 16px;
+}
+
+.aeropaywall-checkbox-group label {
+	margin: 0;
+	font-weight: 500;
+}
+
+.aeropaywall-form-footer {
+	text-align: center;
+	margin-top: 25px;
+	font-size: 13px;
+	color: #64748b;
+}
+
+.aeropaywall-form-footer a {
+	color: #2563eb !important;
+	text-decoration: none !important;
+	font-weight: 600;
+	margin-left: 5px;
+}
+
+.aeropaywall-form-footer a:hover {
+	text-decoration: underline !important;
+}
+
+/* Radio Choice Cards */
+.aeropaywall-radio-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 8px;
+}
+
+.aeropaywall-radio-card {
+	display: flex !important;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 14px;
+	border: 1px solid #cbd5e1;
+	border-radius: 10px;
+	cursor: pointer;
+	background: #ffffff;
+	transition: all 0.2s ease;
+}
+
+.aeropaywall-radio-card input {
+	margin-top: 3px;
+}
+
+.aeropaywall-radio-card.active {
+	border-color: #2563eb;
+	background: rgba(37, 99, 235, 0.02);
+	box-shadow: 0 0 0 1px #2563eb;
+}
+
+.radio-card-content {
+	display: flex;
+	flex-direction: column;
+	text-align: left;
+}
+
+.radio-card-content strong {
+	font-size: 13px;
+	color: #0f172a;
+}
+
+.radio-card-content span {
+	font-size: 11px;
+	color: #64748b;
+}
+
+.ap-field-hint {
+	font-size: 11px;
+	color: #64748b;
+	margin: 5px 0 0 0;
+}
+
+/* Alerts */
+.aeropaywall-alert {
+	padding: 12px 16px;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 500;
+	margin-bottom: 20px;
+	text-align: left;
+}
+
+.aeropaywall-alert-error {
+	background: #fef2f2;
+	color: #ef4444;
+	border: 1px solid #fee2e2;
+}
+
+.aeropaywall-alert-success {
+	background: #f0fdf4;
+	color: #22c55e;
+	border: 1px solid #dcfce7;
+}
+
+/* Profile Grid */
+.aeropaywall-profile-container,
+.aeropaywall-b2b-container {
+	font-family: 'Outfit', sans-serif;
+	max-width: 1000px;
+	margin: 40px auto;
+}
+
+.aeropaywall-profile-grid {
+	display: grid;
+	grid-template-columns: 1fr 2fr;
+	gap: 30px;
+	margin-top: 20px;
+}
+
+@media (max-width: 768px) {
+	.aeropaywall-profile-grid {
+		grid-template-columns: 1fr;
+	}
+	.aeropaywall-lock-actions {
+		flex-direction: column;
+	}
+}
+
+.aeropaywall-profile-card {
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 16px;
+	padding: 30px;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.02);
+	text-align: left;
+}
+
+.aeropaywall-profile-card h3,
+.aeropaywall-profile-card h4 {
+	font-size: 18px;
+	font-weight: 700;
+	color: #0f172a;
+	margin: 0 0 10px 0 !important;
+}
+
+.aeropaywall-profile-card h5 {
+	font-size: 14px;
+	font-weight: 700;
+	color: #334155;
+	margin: 25px 0 10px 0 !important;
+}
+
+.profile-avatar-row {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	border-bottom: 1px solid #f1f5f9;
+	padding-bottom: 20px;
+	margin-bottom: 20px;
+}
+
+.profile-initial {
+	width: 50px;
+	height: 50px;
+	background: linear-gradient(135deg, #6366f1, #4f46e5);
+	color: #ffffff;
+	border-radius: 50%;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.profile-user-meta {
+	display: flex;
+	flex-direction: column;
+}
+
+.profile-user-meta strong {
+	color: #0f172a;
+	font-size: 16px;
+}
+
+.profile-user-meta span {
+	color: #64748b;
+	font-size: 12px;
+}
+
+.profile-stats-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.stat-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: 13px;
+	color: #475569;
+}
+
+.stat-row span {
+	color: #64748b;
+}
+
+.stat-row strong {
+	color: #0f172a;
+}
+
+/* Badges for Segments */
+.badge {
+	padding: 4px 10px;
+	border-radius: 20px;
+	font-size: 11px;
+	font-weight: 600;
+	display: inline-block;
+}
+
+.badge-casual {
+	background: #eff6ff;
+	color: #2563eb;
+}
+
+.badge-engaged {
+	background: #fef3c7;
+	color: #d97706;
+}
+
+.badge-power {
+	background: #fef2f2;
+	color: #dc2626;
+}
+
+.expired-text {
+	color: #ef4444;
+}
+
+.active-text {
+	color: #22c55e;
+}
+
+.section-desc {
+	font-size: 12px;
+	color: #64748b;
+	margin: 0 0 20px 0 !important;
+}
+
+.profile-separator {
+	border: 0;
+	border-top: 1px solid #f1f5f9;
+	margin: 30px 0;
+}
+
+/* Notification Toggles */
+.pref-toggles {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	margin-bottom: 25px;
+}
+
+.pref-toggle-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.pref-toggle-item input {
+	margin-top: 3px;
+	width: 18px;
+	height: 18px;
+}
+
+.pref-label {
+	display: flex;
+	flex-direction: column;
+}
+
+.pref-label label {
+	font-size: 14px;
+	font-weight: 600;
+	color: #0f172a;
+	cursor: pointer;
+}
+
+.pref-label span {
+	font-size: 11px;
+	color: #64748b;
+}
+
+/* B2B Dashboard Header */
+.b2b-header-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	border-bottom: 1px solid #e2e8f0;
+	padding-bottom: 20px;
+	margin-bottom: 25px;
+	text-align: left;
+}
+
+.b2b-header-row h2 {
+	font-size: 24px;
+	font-weight: 700;
+	color: #0f172a;
+	margin: 0 0 6px 0 !important;
+}
+
+.b2b-header-row p {
+	font-size: 14px;
+	color: #64748b;
+	margin: 0 !important;
+}
+
+.b2b-input-inline {
+	flex-grow: 1;
+}
+
+.aeropaywall-form-embedded .aeropaywall-field-group {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+/* Lists */
+.b2b-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.b2b-list li {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 12px 16px;
+	background: #f8fafc;
+	border-radius: 8px;
+	border: 1px solid #e2e8f0;
+	font-size: 13px;
+	color: #334155;
+}
+
+.b2b-list-pending li {
+	background: #fffbeb;
+	border-color: #fde68a;
+	color: #b45309;
+}
+
+.member-info-col {
+	display: flex;
+	flex-direction: column;
+}
+
+.member-info-col strong {
+	color: #0f172a;
+}
+
+.member-info-col span {
+	font-size: 11px;
+	color: #64748b;
+}
+
+.btn-remove {
+	color: #94a3b8 !important;
+	font-size: 20px;
+	text-decoration: none !important;
+	font-weight: 500;
+	cursor: pointer;
+	line-height: 1;
+	transition: color 0.2s;
+}
+
+.btn-remove:hover {
+	color: #ef4444 !important;
+}
+
+.no-records-msg {
+	font-size: 12px;
+	color: #94a3b8;
+	font-style: italic;
+	margin: 15px 0 !important;
+}
+
+/* Animations */
+@keyframes apFadeUp {
+	from {
+		opacity: 0;
+		transform: translateY(20px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes apPulse {
+	0% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.05);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+/* Premium B2C Checkout Styles */
+.profile-checkout-card {
+	background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(248, 250, 252, 0.95)) !important;
+	border: 1.5px solid #e2e8f0 !important;
+	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05) !important;
+	margin-top: 25px;
+}
+
+.profile-checkout-card h4 {
+	font-size: 16px;
+	font-weight: 700;
+	color: #0f172a;
+	margin: 0 0 8px 0 !important;
+}
+
+.checkout-pricing-box {
+	display: flex;
+	align-items: baseline;
+	justify-content: center;
+	margin: 20px 0;
+	background: rgba(59, 130, 246, 0.04);
+	padding: 15px;
+	border-radius: 12px;
+	border: 1px dashed rgba(59, 130, 246, 0.25);
+}
+
+.price-amount {
+	font-size: 32px;
+	font-weight: 800;
+	color: #2563eb;
+	letter-spacing: -1px;
+}
+
+.price-cycle {
+	font-size: 14px;
+	font-weight: 600;
+	color: #64748b;
+	margin-left: 4px;
+}
+
+.checkout-gateways-container {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+#aeropaywall-paypal-button-container {
+	margin-top: 5px;
+	width: 100%;
+}
+
+/* Pricing Plan shortcode comparative layouts */
+.aeropaywall-pricing-grid-wrap {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 30px;
+	margin: 40px auto;
+	max-width: 900px;
+	width: 100%;
+}
+
+.aeropaywall-pricing-grid-wrap.type-b2c,
+.aeropaywall-pricing-grid-wrap.type-b2b {
+	grid-template-columns: 1fr;
+	max-width: 450px;
+}
+
+.ap-pricing-card {
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	background: #ffffff !important;
+	border: 1px solid #e2e8f0 !important;
+	box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05) !important;
+	padding: 40px 30px !important;
+	border-radius: 20px !important;
+	margin-top: 0 !important;
+	transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.ap-pricing-card:hover {
+	transform: translateY(-4px);
+	box-shadow: 0 20px 45px rgba(15, 23, 42, 0.1) !important;
+	border-color: #cbd5e1 !important;
+}
+
+.ap-card-badge {
+	position: absolute;
+	top: 18px;
+	right: 18px;
+	background: rgba(37, 99, 235, 0.08);
+	color: #2563eb;
+	font-size: 11px;
+	font-weight: 700;
+	padding: 4px 10px;
+	border-radius: 20px;
+	border: 1px solid rgba(37, 99, 235, 0.15);
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+}
+
+/* Promotional & Announcement Modal Widget styling */
+.ap-promo-modal-backdrop {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	background: rgba(15, 23, 42, 0.6);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	z-index: 999999;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ap-promo-modal-backdrop.show {
+	opacity: 1;
+	visibility: visible;
+}
+
+.ap-promo-modal-box {
+	background: #ffffff;
+	border-radius: 20px;
+	box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+	max-width: 500px;
+	width: 90%;
+	overflow: hidden;
+	position: relative;
+	transform: scale(0.9) translateY(10px);
+	transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+	display: flex;
+	flex-direction: column;
+	border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.ap-promo-modal-backdrop.show .ap-promo-modal-box {
+	transform: scale(1) translateY(0);
+}
+
+.ap-promo-modal-close {
+	position: absolute;
+	top: 15px;
+	right: 15px;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: rgba(15, 23, 42, 0.1);
+	border: none;
+	color: #0f172a;
+	font-size: 20px;
+	font-weight: bold;
+	line-height: 32px;
+	text-align: center;
+	cursor: pointer;
+	z-index: 10;
+	transition: background 0.2s ease, color 0.2s ease;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+
+.ap-promo-modal-close:hover {
+	background: rgba(15, 23, 42, 0.25);
+	color: #ef4444;
+}
+
+.ap-promo-modal-banner {
+	width: 100%;
+	max-height: 220px;
+	object-fit: cover;
+	display: block;
+}
+
+.ap-promo-modal-content {
+	padding: 30px;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+.ap-promo-modal-text {
+	font-family: 'Outfit', sans-serif;
+	font-size: 15px;
+	color: #475569;
+	line-height: 1.6;
+	margin: 0 !important;
+}
+
+.ap-promo-modal-cta-btn {
+	font-family: 'Outfit', sans-serif;
+	font-size: 15px;
+	font-weight: 600;
+	background: linear-gradient(135deg, #2563eb, #1d4ed8);
+	color: #ffffff !important;
+	padding: 12px 24px;
+	border-radius: 10px;
+	text-decoration: none !important;
+	display: inline-block;
+	transition: all 0.25s ease;
+	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+	border: none;
+	cursor: pointer;
+}
+
+.ap-promo-modal-cta-btn:hover {
+	background: linear-gradient(135deg, #1d4ed8, #1e40af);
+	transform: translateY(-2px);
+	box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+
+/* B2C Dynamic Plan Tier Selector */
+.ap-tier-selector-wrap {
+	border: 1px solid #e2e8f0;
+	box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.ap-tier-pill {
+	outline: none;
+}
+
+.ap-tier-pill.active {
+	background: #ffffff !important;
+	color: #2563eb !important;
+	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12), 0 2px 4px rgba(0, 0, 0, 0.04) !important;
+}
+
+.ap-tier-pill:hover:not(.active) {
+	background: rgba(255, 255, 255, 0.6) !important;
+	color: #0f172a !important;
+}
+
+/* Profile Cancel Button Hover */
+.profile-actions-wrapper .aeropaywall-btn:hover {
+	background: #fee2e2 !important;
+	color: #dc2626 !important;
+	transform: translateY(-1px);
+	box-shadow: 0 4px 12px rgba(239, 68, 68, 0.08);
+}
+
+/* My Account Tab Navigation */
+.aeropaywall-profile-menu {
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	border-radius: 16px;
+	padding: 15px;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.02);
+}
+
+.ap-profile-tabs {
+	list-style: none !important;
+	padding: 0 !important;
+	margin: 0 !important;
+}
+
+.ap-profile-tabs li {
+	display: flex;
+	align-items: center;
+	padding: 12px 16px;
+	color: #64748b;
+	font-weight: 600;
+	font-size: 14px;
+	border-radius: 10px;
+	cursor: pointer;
+	transition: all 0.2s ease;
+	margin-bottom: 5px;
+}
+
+.ap-profile-tabs li:last-child {
+	margin-bottom: 0;
+}
+
+.ap-profile-tabs li:hover {
+	background: #f8fafc;
+	color: #0f172a;
+}
+
+.ap-profile-tabs li.active {
+	background: #e0f2fe;
+	color: #0284c7;
+}
+
+.ap-profile-tabs li .tab-icon {
+	margin-right: 12px;
+	font-size: 16px;
+}
+
+/* Tab Panels */
+.ap-profile-tab-panel {
+	display: none;
+}
+
+.ap-profile-tab-panel.active {
+	display: block;
+	animation: fadeInTab 0.3s ease;
+}
+
+@keyframes fadeInTab {
+	from { opacity: 0; transform: translateY(5px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+/* Signup tab navigation switcher */
+.aeropaywall-signup-tabs {
+	display: flex;
+	background: #f1f5f9;
+	padding: 4px;
+	border-radius: 12px;
+	margin-bottom: 24px;
+	border: 1px solid #e2e8f0;
+}
+
+.signup-tab-btn {
+	flex: 1;
+	background: transparent;
+	border: none;
+	padding: 10px;
+	font-family: 'Outfit', sans-serif;
+	font-size: 14px;
+	font-weight: 600;
+	color: #64748b;
+	border-radius: 8px;
+	cursor: pointer;
+	transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+	outline: none;
+}
+
+.signup-tab-btn.active {
+	background: #ffffff;
+	color: #0f172a;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.ap-signup-tab-panel {
+	display: none;
+}
+
+.ap-signup-tab-panel.active {
+	display: block;
+	animation: fadeInTab 0.3s ease;
+}
+
+/* Currency selector styling */
+.aeropaywall-currency-switcher {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-bottom: 20px;
+	font-size: 13px;
+	color: #64748b;
+	font-weight: 500;
+}
+
+.aeropaywall-currency-switcher select {
+	padding: 6px 12px;
+	border-radius: 8px;
+	border: 1px solid #cbd5e1;
+	background: #ffffff;
+	font-weight: 600;
+	color: #0f172a;
+	outline: none;
+	cursor: pointer;
+	transition: border-color 0.2s;
+}
+
+.aeropaywall-currency-switcher select:focus {
+	border-color: #3b82f6;
+}
+
+/* Package select radio cards */
+.aeropaywall-radio-cards.b2c-package-selector {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin-bottom: 20px;
+}
+
+.aeropaywall-radio-cards.b2c-package-selector .aeropaywall-radio-card {
+	display: flex;
+	align-items: center;
+	padding: 16px;
+	border: 1px solid #cbd5e1;
+	border-radius: 12px;
+	background: #ffffff;
+	cursor: pointer;
+	transition: all 0.2s ease;
+	position: relative;
+}
+
+.aeropaywall-radio-cards.b2c-package-selector .aeropaywall-radio-card:hover {
+	border-color: #94a3b8;
+	background: #f8fafc;
+}
+
+.aeropaywall-radio-cards.b2c-package-selector .aeropaywall-radio-card.active {
+	border-color: #3b82f6;
+	background: #eff6ff;
+	box-shadow: 0 0 0 1px #3b82f6;
+}
+
+.aeropaywall-radio-cards.b2c-package-selector input[type="radio"] {
+	margin-right: 12px;
+	accent-color: #3b82f6;
+}
+
+.b2c-price-display {
+	float: right;
+	margin-left: auto;
+	font-weight: 700;
+	color: #0f172a;
+}
+
+/* B2B seats calculator styling */
+.b2b-calculator-card {
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	padding: 20px;
+	margin-top: 15px;
+	margin-bottom: 20px;
+}
+
+.b2b-calculator-card h4 {
+	margin: 0 0 15px 0 !important;
+	font-size: 15px;
+	font-weight: 700;
+	color: #0f172a;
+}
+
+.b2b-calc-row {
+	display: flex;
+	justify-content: space-between;
+	margin-bottom: 8px;
+	font-size: 13px;
+	color: #64748b;
+}
+
+.b2b-calc-row.total-row {
+	border-top: 1px dashed #cbd5e1;
+	padding-top: 12px;
+	margin-top: 12px;
+	font-weight: 700;
+	color: #0f172a;
+	font-size: 16px;
+}
+
+.b2b-calc-row.total-row .calc-val {
+	color: #2563eb;
+}
+
+.b2b-field-hint {
+	font-size: 12px;
+	color: #94a3b8;
+	margin-top: 4px;
+	margin-bottom: 0 !important;
+}
+
+/* Seats increment counter */
+.seats-counter-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.seats-counter-wrap input {
+	text-align: center;
+	font-weight: 700;
+	max-width: 80px !important;
+}
+
+/* Password Visibility Toggle */
+.ap-password-input-wrapper {
+	position: relative;
+	display: block;
+	width: 100%;
+}
+
+.ap-password-input-wrapper input[type="password"],
+.ap-password-input-wrapper input[type="text"] {
+	padding-right: 42px !important;
+}
+
+.ap-password-toggle-btn {
+	position: absolute;
+	right: 12px;
+	top: 50%;
+	transform: translateY(-50%);
+	background: none;
+	border: none;
+	cursor: pointer;
+	padding: 4px;
+	color: #64748b;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition: color 0.2s ease;
+	z-index: 10;
+}
+
+.ap-password-toggle-btn:hover {
+	color: #334155;
+}
+
+.ap-password-toggle-btn svg {
+	width: 20px;
+	height: 20px;
+	display: block;
+}
+
+/* ---------------------------------------------------- */
+/* SLIDE-IN COUNTDOWN NOTIFICATION BOX */
+/* ---------------------------------------------------- */
+.aeropaywall-slidein-box {
+	position: fixed;
+	bottom: 24px;
+	right: -360px;
+	width: 320px;
+	background: rgba(15, 23, 42, 0.95);
+	backdrop-filter: blur(8px);
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	border-radius: 12px;
+	padding: 16px 20px;
+	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+	z-index: 99999;
+	transition: right 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+	color: #f8fafc;
+	font-family: 'Outfit', sans-serif;
+}
+
+.aeropaywall-slidein-box.show {
+	right: 24px;
+}
+
+.aeropaywall-slidein-close {
+	position: absolute;
+	top: 10px;
+	right: 12px;
+	font-size: 18px;
+	color: #64748b;
+	cursor: pointer;
+	line-height: 1;
+	transition: color 0.2s ease;
+}
+
+.aeropaywall-slidein-close:hover {
+	color: #f8fafc;
+}
+
+.aeropaywall-slidein-content {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 4px;
+}
+
+.slidein-icon {
+	font-size: 24px;
+	flex-shrink: 0;
+	background: linear-gradient(135deg, #3b82f6, #2563eb);
+	width: 44px;
+	height: 44px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 8px;
+	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+
+.aeropaywall-slidein-content p {
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.5;
+	color: #cbd5e1;
+}
+
+.aeropaywall-slidein-content p strong {
+	color: #3b82f6;
+	font-weight: 600;
+}
+
+

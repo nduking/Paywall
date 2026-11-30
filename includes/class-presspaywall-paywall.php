@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_Paywall {
+class PressPaywall_Paywall {
 
 	/**
 	 * Initialize the Paywall hooks.
@@ -27,6 +27,8 @@ class AeroPaywall_Paywall {
 		add_action( 'wp_footer', array( $this, 'render_promo_modal' ) );
 
 		// Track promotional modal impressions and clicks
+		add_action( 'wp_ajax_presspaywall_track_promo', array( $this, 'track_promo' ) );
+		add_action( 'wp_ajax_nopriv_presspaywall_track_promo', array( $this, 'track_promo' ) );
 		add_action( 'wp_ajax_aeropaywall_track_promo', array( $this, 'track_promo' ) );
 		add_action( 'wp_ajax_nopriv_aeropaywall_track_promo', array( $this, 'track_promo' ) );
 
@@ -41,6 +43,12 @@ class AeroPaywall_Paywall {
 
 		// Set cookie for active subscribers to support zero-server-load cache bypass
 		add_action( 'init', array( $this, 'manage_subscriber_cookie' ) );
+
+		// Render the articles remaining slide-in notification box in footer
+		add_action( 'wp_footer', array( $this, 'render_slidein_notification_markup' ) );
+
+		// Setup Google Ads blocking for active premium subscribers on the front-end
+		add_action( 'template_redirect', array( $this, 'setup_ad_blocking' ), 5 );
 
 		// AJAX endpoint for High-Traffic Cache-Safe access checks
 		add_action( 'wp_ajax_aeropaywall_check_high_traffic_access', array( $this, 'ajax_check_high_traffic_access' ) );
@@ -93,18 +101,11 @@ class AeroPaywall_Paywall {
 		// If High-Traffic mode is enabled:
 		$high_traffic = isset( $settings['high_traffic_mode'] ) ? (int) $settings['high_traffic_mode'] : 0;
 		if ( $high_traffic ) {
-			// Check if this post is actually subject to paywall based on scope/categories
+			// Check if this post is actually subject to paywall based on scope/categories/tags
 			$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 			$is_subject = true;
 			if ( $paywall_scope === 'restricted_only' ) {
-				$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
-				if ( ! empty( $paywall_cats ) ) {
-					$post_cats = wp_get_post_categories( $post_id );
-					$intersect = array_intersect( $post_cats, $paywall_cats );
-					if ( empty( $intersect ) ) {
-						$is_subject = false; // Post is free and scope is restricted_only, bypass high traffic wrapping
-					}
-				}
+				$is_subject = $this->is_post_restricted( $post_id );
 			}
 
 			if ( $is_subject ) {
@@ -185,14 +186,9 @@ class AeroPaywall_Paywall {
 		
 		// If scope is restricted_only, check if this post is actually restricted before tracking
 		if ( $paywall_scope === 'restricted_only' ) {
-			$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
-			if ( ! empty( $paywall_cats ) ) {
-				$post_cats = wp_get_post_categories( $post_id );
-				$intersect = array_intersect( $post_cats, $paywall_cats );
-				if ( empty( $intersect ) ) {
-					// Post is free, and we are in restricted_only mode - do NOT count/meter this view
-					return;
-				}
+			if ( ! $this->is_post_restricted( $post_id ) ) {
+				// Post is free, and we are in restricted_only mode - do NOT count/meter this view
+				return;
 			}
 		}
 
@@ -208,9 +204,10 @@ class AeroPaywall_Paywall {
 
 		// Standard redirect to subscribe tab if views exceeded limit (Stage 4)
 		if ( is_user_logged_in() ) {
-			$user_id = get_current_user_id();
-			$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
-			if ( is_array( $views ) && count( $views ) >= 3 ) {
+			$user_id    = get_current_user_id();
+			$views      = get_user_meta( $user_id, '_aeropaywall_views', true );
+			$free_limit = isset( $settings['free_limit'] ) ? (int) $settings['free_limit'] : 3;
+			if ( is_array( $views ) && count( $views ) >= $free_limit ) {
 				$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
 				$redirect = $profile_page_id ? get_permalink( $profile_page_id ) : home_url( '/profile' );
 				$redirect = add_query_arg( 'registered_from_paywall', '1', $redirect );
@@ -240,14 +237,9 @@ class AeroPaywall_Paywall {
 		
 		// If scope is restricted_only, check if this post is actually restricted before tracking
 		if ( $paywall_scope === 'restricted_only' ) {
-			$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
-			if ( ! empty( $paywall_cats ) ) {
-				$post_cats = wp_get_post_categories( $post_id );
-				$intersect = array_intersect( $post_cats, $paywall_cats );
-				if ( empty( $intersect ) ) {
-					// Post is free, and we are in restricted_only mode - do NOT count/meter this view
-					return;
-				}
+			if ( ! $this->is_post_restricted( $post_id ) ) {
+				// Post is free, and we are in restricted_only mode - do NOT count/meter this view
+				return;
 			}
 		}
 
@@ -319,9 +311,54 @@ class AeroPaywall_Paywall {
 	}
 
 	/**
+	 * Check if a post is restricted by the configured paywall categories and tags.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool True if restricted by category/tag rules, false otherwise.
+	 */
+	public function is_post_restricted( $post_id ) {
+		$settings     = get_option( 'aeropaywall_settings', array() );
+		$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
+		$paywall_tags = isset( $settings['paywall_tags'] ) ? (array) $settings['paywall_tags'] : array();
+
+		// If neither categories nor tags are configured, all posts are restricted by default
+		if ( empty( $paywall_cats ) && empty( $paywall_tags ) ) {
+			return true;
+		}
+
+		// Check category match
+		if ( ! empty( $paywall_cats ) ) {
+			$post_cats = wp_get_post_categories( $post_id );
+			if ( ! empty( array_intersect( $post_cats, $paywall_cats ) ) ) {
+				return true;
+			}
+		}
+
+		// Check tag match
+		if ( ! empty( $paywall_tags ) ) {
+			$post_tags = wp_get_post_tags( $post_id, array( 'fields' => 'ids' ) );
+			if ( ! empty( $post_tags ) && ! is_wp_error( $post_tags ) ) {
+				if ( ! empty( array_intersect( $post_tags, $paywall_tags ) ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Determine if the current visitor can view a specific post.
 	 */
 	public function can_view_post( $post_id ) {
+		// If SaaS client license is invalid or expired, bypass paywall locks
+		if ( class_exists( 'AeroPaywall' ) ) {
+			$aeropaywall = AeroPaywall::get_instance();
+			if ( isset( $aeropaywall->saas_client ) && ! $aeropaywall->saas_client->is_license_valid() ) {
+				return true;
+			}
+		}
+
 		// Active premium subscribers bypass paywall completely
 		if ( $this->is_active_subscriber() ) {
 			return true;
@@ -333,16 +370,11 @@ class AeroPaywall_Paywall {
 			return true;
 		}
 
-		// Check if specific categories are paywalled
+		// Check if specific categories or tags are paywalled
 		$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 		if ( $paywall_scope !== 'global_lock' ) {
-			$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
-			if ( ! empty( $paywall_cats ) ) {
-				$post_cats = wp_get_post_categories( $post_id );
-				$intersect = array_intersect( $post_cats, $paywall_cats );
-				if ( empty( $intersect ) ) {
-					return true; // Post doesn't belong to any paywall-restricted categories - free bypass access!
-				}
+			if ( ! $this->is_post_restricted( $post_id ) ) {
+				return true; // Post doesn't match any paywall-restricted categories or tags - free bypass access!
 			}
 		}
 
@@ -693,6 +725,27 @@ class AeroPaywall_Paywall {
 			}
 		</style>
 		<?php
+		if ( $this->is_active_subscriber() ) :
+		?>
+		<style id="aeropaywall-adblock-styles">
+			.adsbygoogle, ins.adsbygoogle, div.google-ads, [class*="google-ad"], [id*="google-ad"] {
+				display: none !important;
+				visibility: hidden !important;
+				opacity: 0 !important;
+				height: 0 !important;
+				width: 0 !important;
+				pointer-events: none !important;
+			}
+		</style>
+		<script id="aeropaywall-adblock-js">
+			// Mock window.adsbygoogle early
+			window.adsbygoogle = window.adsbygoogle || [];
+			window.adsbygoogle.push = function() {
+				console.log('[AeroPaywall] Google Ad push intercepted (Premium subscriber active).');
+			};
+		</script>
+		<?php
+		endif;
 	}
 
 	/**
@@ -1029,10 +1082,7 @@ class AeroPaywall_Paywall {
 
 		// Set billing currency default based on timezone
 		$selected_currency = 'USD';
-		$tz = '';
-		try {
-			$tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		} catch( \Exception $e ) {}
+		$tz = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : get_option( 'timezone_string' );
 		if ( $tz === 'Africa/Lagos' ) {
 			$selected_currency = 'NGN';
 		}
@@ -1107,9 +1157,40 @@ class AeroPaywall_Paywall {
 	}
 
 	/**
+	 * Setup output buffer to strip Google Ads for active premium subscribers.
+	 */
+	public function setup_ad_blocking() {
+		if ( ! is_admin() && $this->is_active_subscriber() ) {
+			ob_start( array( $this, 'strip_google_ads' ) );
+		}
+	}
+
+	/**
+	 * Callback to strip Google Ads script tags and ins container blocks.
+	 */
+	public function strip_google_ads( $html ) {
+		if ( empty( $html ) || ! is_string( $html ) ) {
+			return $html;
+		}
+		// Strip Google Adsense script tag references
+		$html = preg_replace( '/<script\b[^>]*src=["\'][^"\']*pagead2\.googlesyndication\.com[^"\']*["\'][^>]*>.*?<\/script>/is', '', $html );
+		$html = preg_replace( '/<script\b[^>]*src=["\'][^"\']*googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^"\']*["\'][^>]*>.*?<\/script>/is', '', $html );
+		
+		// Strip inline push adsbygoogle script calls (handles empty, brackets, or other parameters)
+		$html = preg_replace( '/<script\b[^>]*>\s*\(?adsbygoogle\s*=\s*window\.adsbygoogle\s*\|\|\s*\[\]\)?\.push\([^)]*\);\s*<\/script>/is', '', $html );
+		
+		// Strip ins class="adsbygoogle" container elements
+		$html = preg_replace( '/<ins\b[^>]*class=["\'][^"\']*adsbygoogle[^"\']*["\'][^>]*>.*?<\/ins>/is', '<!-- AeroPaywall Blocked Ad -->', $html );
+		
+		return $html;
+	}
+
+	/**
 	 * AJAX endpoint to check post access in High-Traffic Cache-Safe Mode.
 	 */
 	public function ajax_check_high_traffic_access() {
+		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+
 		$post_id = isset( $_POST['post_id'] ) ? (int) $_POST['post_id'] : 0;
 		if ( ! $post_id ) {
 			wp_send_json_error( array( 'message' => 'Invalid Post ID.' ) );
@@ -1117,11 +1198,41 @@ class AeroPaywall_Paywall {
 
 		$allowed = $this->can_view_post( $post_id );
 
+		// Compute view count
+		$count = 0;
+		if ( is_user_logged_in() ) {
+			$user_id = get_current_user_id();
+			$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
+			if ( is_array( $views ) ) {
+				$views = $this->clean_expired_views( $views );
+				$count = count( $views );
+			}
+		} else {
+			$cookie_name = 'aeropaywall_g_views';
+			$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
+			$views       = array();
+			if ( ! empty( $cookie_val ) ) {
+				$parts = explode( '|', $cookie_val );
+				foreach ( $parts as $part ) {
+					$sub = explode( ':', $part );
+					if ( count( $sub ) === 2 ) {
+						$views[ (int) $sub[0] ] = (int) $sub[1];
+					}
+				}
+			}
+			$views = $this->clean_expired_views( $views );
+			$count = count( $views );
+		}
+
 		if ( $allowed ) {
 			// Record the post view (meter check)
 			$this->record_post_view( $post_id );
+			$count++; // Account for current recorded view
+
 			wp_send_json_success( array(
-				'allowed' => true
+				'allowed'     => true,
+				'views_count' => $count,
+				'is_logged'   => is_user_logged_in()
 			) );
 		} else {
 			// Re-increment blocked stat
@@ -1133,4 +1244,118 @@ class AeroPaywall_Paywall {
 		}
 	}
 
+	/**
+	 * Render the articles remaining slide-in notification markup.
+	 */
+	public function render_slidein_notification_markup() {
+		if ( ! is_singular( 'post' ) ) {
+			return;
+		}
+
+		// Bypass for admins
+		if ( current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		// Bypass for active premium subscribers
+		if ( $this->is_active_subscriber() ) {
+			return;
+		}
+
+		$settings     = get_option( 'aeropaywall_settings', array() );
+		$high_traffic = isset( $settings['high_traffic_mode'] ) ? (int) $settings['high_traffic_mode'] : 0;
+
+		?>
+		<div id="aeropaywall-slidein-notification" class="aeropaywall-slidein-box">
+			<span class="aeropaywall-slidein-close" onclick="document.getElementById('aeropaywall-slidein-notification').classList.remove('show')">×</span>
+			<div class="aeropaywall-slidein-content">
+				<span class="slidein-icon">📖</span>
+				<p id="aeropaywall-slidein-message">Remaining articles loading...</p>
+			</div>
+		</div>
+		<?php
+
+		if ( ! $high_traffic ) {
+			// In standard mode, calculate remaining count and slide it in on load
+			$post_id = get_the_ID();
+			if ( ! $this->can_view_post( $post_id ) ) {
+				return; // Blocked page: lock box handles it, do not show slide-in reminder
+			}
+
+			// Calculate count
+			$count = 0;
+			if ( is_user_logged_in() ) {
+				$user_id = get_current_user_id();
+				$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
+				if ( is_array( $views ) ) {
+					$views = $this->clean_expired_views( $views );
+					$count = count( $views );
+				}
+			} else {
+				$cookie_name = 'aeropaywall_g_views';
+				$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
+				$views       = array();
+				if ( ! empty( $cookie_val ) ) {
+					$parts = explode( '|', $cookie_val );
+					foreach ( $parts as $part ) {
+						$sub = explode( ':', $part );
+						if ( count( $sub ) === 2 ) {
+							$views[ (int) $sub[0] ] = (int) $sub[1];
+						}
+					}
+				}
+				$views = $this->clean_expired_views( $views );
+				$count = count( $views );
+			}
+
+			// Render inline script to slide in
+			$is_logged = is_user_logged_in() ? 'true' : 'false';
+			?>
+			<script type="text/javascript">
+				document.addEventListener('DOMContentLoaded', function() {
+					var count = <?php echo (int) $count; ?>;
+					var isLogged = <?php echo $is_logged; ?>;
+					var msg = '';
+					var remaining = 0;
+
+					if (!isLogged) {
+						remaining = 2 - count;
+						if (remaining === 1) {
+							msg = "You have <strong>1 free guest article</strong> remaining this month.";
+						} else if (remaining === 0) {
+							msg = "Last free guest article! Sign up to unlock more articles.";
+						} else {
+							msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
+						}
+					} else {
+						remaining = 4 - count;
+						if (remaining === 1) {
+							msg = "You have <strong>1 free article</strong> remaining this month.";
+						} else if (remaining === 0) {
+							msg = "Last free article remaining! Subscribe to unlock unlimited access.";
+						} else {
+							msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
+						}
+					}
+
+					if (remaining >= 0) {
+						setTimeout(function() {
+							var box = document.getElementById('aeropaywall-slidein-notification');
+							var msgEl = document.getElementById('aeropaywall-slidein-message');
+							if (box && msgEl) {
+								msgEl.innerHTML = msg;
+								box.classList.add('show');
+							}
+						}, 1500); // Premium delay slide-in
+					}
+				});
+			</script>
+			<?php
+		}
+	}
+}
+
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_Paywall' ) ) {
+	class_alias( 'PressPaywall_Paywall', 'AeroPaywall_Paywall' );
 }

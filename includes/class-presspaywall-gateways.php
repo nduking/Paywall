@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_Gateways {
+class PressPaywall_Gateways {
 
 	/**
 	 * Initialize gateways and REST endpoints.
@@ -17,13 +17,19 @@ class AeroPaywall_Gateways {
 		// Register webhook endpoint
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 
-		// AJAX hooks for PayPal client-side payments
+		// PressPaywall AJAX hooks
+		add_action( 'wp_ajax_presspaywall_paypal_complete', array( $this, 'ajax_paypal_complete' ) );
+		add_action( 'wp_ajax_presspaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
+		add_action( 'wp_ajax_presspaywall_flutterwave_complete', array( $this, 'ajax_flutterwave_complete' ) );
+		add_action( 'wp_ajax_presspaywall_save_b2b_upgrade_meta', array( $this, 'ajax_save_b2b_upgrade_meta' ) );
+		add_action( 'wp_ajax_presspaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
+		add_action( 'wp_ajax_nopriv_presspaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
+
+		// Legacy AJAX hooks (Backward Compatibility)
 		add_action( 'wp_ajax_aeropaywall_paypal_complete', array( $this, 'ajax_paypal_complete' ) );
 		add_action( 'wp_ajax_aeropaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
 		add_action( 'wp_ajax_aeropaywall_flutterwave_complete', array( $this, 'ajax_flutterwave_complete' ) );
 		add_action( 'wp_ajax_aeropaywall_save_b2b_upgrade_meta', array( $this, 'ajax_save_b2b_upgrade_meta' ) );
-
-		// AJAX hooks for coupon validation
 		add_action( 'wp_ajax_aeropaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
 		add_action( 'wp_ajax_nopriv_aeropaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
 	}
@@ -831,7 +837,7 @@ class AeroPaywall_Gateways {
 		}
 
 		$verified = false;
-		if ( $secret === 'mock' || strpos( $reference, 'AP_PAY_' ) === 0 ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && $secret === 'mock' ) {
 			$verified = true;
 		} else {
 			// Verify transaction via Paystack API
@@ -979,7 +985,7 @@ class AeroPaywall_Gateways {
 		}
 
 		$verified = false;
-		if ( $secret === 'mock' || strpos( $transaction_id, 'AP_FW_' ) === 0 ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && $secret === 'mock' ) {
 			$verified = true;
 		} else {
 			// Verify transaction via Flutterwave API
@@ -1149,10 +1155,17 @@ class AeroPaywall_Gateways {
 	 */
 	private function find_page_with_shortcode( $shortcode ) {
 		global $wpdb;
+		$alt = str_replace( 'presspaywall_', 'aeropaywall_', $shortcode );
 		$query = $wpdb->prepare(
-			"SELECT ID FROM $wpdb->posts WHERE post_content LIKE %s AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
-			'%' . $shortcode . '%'
+			"SELECT ID FROM $wpdb->posts WHERE (post_content LIKE %s OR post_content LIKE %s) AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
+			'%' . $shortcode . '%',
+			'%' . $alt . '%'
 		);
 		return (int) $wpdb->get_var( $query );
 	}
+}
+
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_Gateways' ) ) {
+	class_alias( 'PressPaywall_Gateways', 'AeroPaywall_Gateways' );
 }

@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_B2B {
+class PressPaywall_B2B {
 
 	/**
 	 * Initialize hooks.
@@ -213,9 +213,13 @@ class AeroPaywall_B2B {
 			return false;
 		}
 
-		// Delete the user from WordPress completely
-		require_once ABSPATH . 'wp-admin/includes/user.php';
-		return wp_delete_user( $member_id );
+		// Detach the user from the B2B team rather than permanently deleting the WordPress account
+		delete_user_meta( $member_id, '_aeropaywall_b2b_parent' );
+		delete_user_meta( $member_id, '_aeropaywall_b2b_role' );
+		delete_user_meta( $member_id, '_aeropaywall_expire_date' );
+		update_user_meta( $member_id, '_aeropaywall_subscription_status', 'inactive' );
+
+		return true;
 	}
 
 	/**
@@ -232,4 +236,9 @@ class AeroPaywall_B2B {
 			}
 		}
 	}
+}
+
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_B2B' ) ) {
+	class_alias( 'PressPaywall_B2B', 'AeroPaywall_B2B' );
 }
