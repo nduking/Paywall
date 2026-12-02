@@ -322,7 +322,7 @@ class PressPaywall_Shortcodes {
 				</div>
 
 				<!-- Tab Switcher Navigation -->
-				<?php if ( empty( $invite_email ) ) : ?>
+				<?php if ( empty( $invite_email ) && self::b2b_plans_visible() ) : ?>
 					<div class="aeropaywall-signup-tabs">
 						<button type="button" class="signup-tab-btn active" data-tab="individual">Individual</button>
 						<button type="button" class="signup-tab-btn" data-tab="corporate">Corporate</button>
@@ -889,6 +889,8 @@ class PressPaywall_Shortcodes {
 						<?php if ( empty( $b2b_role ) && empty( $b2b_parent ) ) : ?>
 							<!-- B2C Upgrade Account Tab -->
 							<div id="ap-tab-upgrade-account" class="ap-profile-tab-panel">
+								<?php $ap_show_b2b = self::b2b_plans_visible(); ?>
+								<?php if ( $ap_show_b2b ) : ?>
 								<!-- Sub-navigation Toggle Pills -->
 								<div class="ap-upgrade-toggle-container" style="text-align: center; margin-bottom: 30px;">
 									<div class="ap-upgrade-toggle-pills" style="display: inline-flex; background: #e2e8f0; padding: 4px; border-radius: 30px; border: 1px solid #cbd5e1;">
@@ -896,6 +898,7 @@ class PressPaywall_Shortcodes {
 										<button type="button" class="ap-upgrade-toggle-btn" data-target="corporate" style="padding: 10px 24px; border: none; background: transparent; color: #475569; border-radius: 30px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-size: 14px; margin-left: 4px;">B2B Corporate Plan</button>
 									</div>
 								</div>
+								<?php endif; ?>
 
 								<!-- Section 1: Individual Upgrades -->
 								<div id="ap-upgrade-section-individual" class="ap-upgrade-section-panel">
@@ -907,6 +910,7 @@ class PressPaywall_Shortcodes {
 								</div>
 
 								<!-- Section 2: B2B Corporate Upgrade -->
+								<?php if ( $ap_show_b2b ) : ?>
 								<div id="ap-upgrade-section-corporate" class="ap-upgrade-section-panel" style="display: none;">
 									<div class="aeropaywall-profile-card profile-checkout-card ap-pricing-card b2b-pricing-card" style="margin: 0 auto; max-width: 650px; box-shadow: none; border: 1px solid #e2e8f0; text-align: left; padding: 30px;">
 										<div class="ap-card-badge" style="background: rgba(99, 102, 241, 0.08); color: #6366f1; border-color: rgba(99, 102, 241, 0.15); display: inline-block; margin-bottom: 15px;">B2B Upgrade</div>
@@ -1019,6 +1023,7 @@ class PressPaywall_Shortcodes {
 										</div>
 									</div>
 								</div>
+								<?php endif; ?>
 
 								<!-- Dynamic Upgrade Calculator Script -->
 								<script>
@@ -2442,6 +2447,15 @@ class PressPaywall_Shortcodes {
 	 * RENDER: [aeropaywall_pricing]
 	 * Stunning, side-by-side or separate B2C and B2B pricing plan grid.
 	 */
+	/**
+	 * Whether corporate/B2B plans are offered on the frontend ("Show corporate / B2B plans" setting).
+	 * Hiding them only affects what new readers see; existing B2B accounts keep working.
+	 */
+	public static function b2b_plans_visible() {
+		$settings = get_option( 'aeropaywall_settings', array() );
+		return ! isset( $settings['show_b2b_plans'] ) || (int) $settings['show_b2b_plans'] === 1;
+	}
+
 	public function render_pricing_shortcode( $atts ) {
 		$args = shortcode_atts( array(
 			'type' => 'both', // b2c, b2b, both
@@ -2791,7 +2805,7 @@ class PressPaywall_Shortcodes {
 				</div>
 			<?php endif; ?>
 
-			<?php if ( $args['type'] === 'both' || $args['type'] === 'b2b' ) : ?>
+			<?php if ( ( $args['type'] === 'both' || $args['type'] === 'b2b' ) && self::b2b_plans_visible() ) : ?>
 				<!-- B2B Enterprise Pricing Plan Card -->
 				<div class="aeropaywall-profile-card profile-checkout-card ap-pricing-card b2b-pricing-card">
 					<div class="ap-card-badge" style="background: rgba(99, 102, 241, 0.08); color: #6366f1; border-color: rgba(99, 102, 241, 0.15);">B2B Teams</div>

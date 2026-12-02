@@ -414,23 +414,135 @@ class PressPaywall_Paywall {
 			return;
 		}
 
-		// Otherwise, run standard tracking
-		$this->record_post_view( $post_id );
+		// Only reads the reader is allowed to see count against the meter. Recording blocked attempts used to
+		// burn the allowance and stop readers re-opening articles they had already unlocked.
+		if ( $this->can_view_post( $post_id ) ) {
+			$this->record_post_view( $post_id );
+			return;
+		}
 
-		// Standard redirect to subscribe tab if views exceeded limit (Stage 4)
+		// Free allowance used up and nothing left to unlock (no registration/profile step): go to plans.
+		if ( is_user_logged_in() && 'subscribe' === $this->get_lock_stage( $post_id ) ) {
+			$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+			$redirect = $profile_page_id ? get_permalink( $profile_page_id ) : home_url( '/profile' );
+			$redirect = add_query_arg( 'registered_from_paywall', '1', $redirect );
+			$redirect .= '#subscribe';
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+	}
+
+	/**
+	 * Free-article allowances for the current reset period.
+	 * Guests get one article before being asked to register; registered readers get the
+	 * "Free Article Limit" setting in total (default 3).
+	 *
+	 * @return array { guest: int, member: int }
+	 */
+	public function get_free_limits() {
+		$settings = get_option( 'aeropaywall_settings', array() );
+		$member   = isset( $settings['free_limit'] ) ? max( 1, (int) $settings['free_limit'] ) : 3;
+		return array(
+			'guest'  => (int) apply_filters( 'aeropaywall_guest_free_limit', min( 1, $member ) ),
+			'member' => $member,
+		);
+	}
+
+	/**
+	 * From this article number onward, registered readers must complete their profile to keep reading free.
+	 */
+	const PROFILE_REQUIRED_FROM = 3;
+
+	/**
+	 * The current visitor's metered views in this reset period: array( post_id => timestamp ).
+	 */
+	public function get_meter_views() {
 		if ( is_user_logged_in() ) {
-			$user_id    = get_current_user_id();
-			$views      = get_user_meta( $user_id, '_aeropaywall_views', true );
-			$free_limit = isset( $settings['free_limit'] ) ? (int) $settings['free_limit'] : 3;
-			if ( is_array( $views ) && count( $views ) >= $free_limit ) {
-				$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
-				$redirect = $profile_page_id ? get_permalink( $profile_page_id ) : home_url( '/profile' );
-				$redirect = add_query_arg( 'registered_from_paywall', '1', $redirect );
-				$redirect .= '#subscribe';
-				wp_safe_redirect( $redirect );
-				exit;
+			$views = get_user_meta( get_current_user_id(), '_aeropaywall_views', true );
+			return $this->clean_expired_views( is_array( $views ) ? $views : array() );
+		}
+
+		$cookie_val = isset( $_COOKIE['aeropaywall_g_views'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['aeropaywall_g_views'] ) ) : '';
+		$views      = array();
+		if ( ! empty( $cookie_val ) ) {
+			foreach ( explode( '|', $cookie_val ) as $part ) {
+				$sub = explode( ':', $part );
+				if ( count( $sub ) === 2 ) {
+					$views[ (int) $sub[0] ] = (int) $sub[1];
+				}
 			}
 		}
+		return $this->clean_expired_views( $views );
+	}
+
+	/**
+	 * Whether the logged-in reader has filled in the details required at the profile stage.
+	 */
+	private function is_profile_complete() {
+		$user_id = get_current_user_id();
+		$user    = wp_get_current_user();
+		return ! empty( $user->last_name )
+			&& '' !== (string) get_user_meta( $user_id, '_aeropaywall_phone', true )
+			&& '' !== (string) get_user_meta( $user_id, '_aeropaywall_company', true );
+	}
+
+	/**
+	 * Metered decision for a post, independent of whether this view has been recorded yet
+	 * (standard mode records before rendering, high-traffic mode after; both must agree).
+	 *
+	 * @return string 'allow' | 'register' | 'profile' | 'subscribe'
+	 */
+	public function get_lock_stage( $post_id ) {
+		$views = $this->get_meter_views();
+
+		// Re-reading an article already unlocked in this period is always allowed.
+		if ( isset( $views[ (int) $post_id ] ) ) {
+			return 'allow';
+		}
+
+		$limits = $this->get_free_limits();
+		$nth    = count( $views ) + 1; // which free article this would be
+
+		if ( ! is_user_logged_in() ) {
+			return ( $nth <= $limits['guest'] ) ? 'allow' : 'register';
+		}
+
+		if ( $nth > $limits['member'] ) {
+			return 'subscribe';
+		}
+		if ( $nth >= self::PROFILE_REQUIRED_FROM && ! $this->is_profile_complete() ) {
+			return 'profile';
+		}
+		return 'allow';
+	}
+
+	/**
+	 * Free articles left after the views recorded so far.
+	 */
+	public function get_remaining_free_articles() {
+		$limits = $this->get_free_limits();
+		$limit  = is_user_logged_in() ? $limits['member'] : $limits['guest'];
+		return max( 0, $limit - count( $this->get_meter_views() ) );
+	}
+
+	/**
+	 * Slide-in reminder text for the number of free articles left (HTML, safe to inject).
+	 */
+	public function build_remaining_message( $remaining, $is_logged ) {
+		$settings = get_option( 'aeropaywall_settings', array() );
+		$periods  = array( 'daily' => 'today', 'weekly' => 'this week', 'monthly' => 'this month' );
+		$reset    = isset( $settings['reset_period'] ) ? $settings['reset_period'] : 'monthly';
+		$period   = isset( $periods[ $reset ] ) ? $periods[ $reset ] : 'this month';
+
+		if ( $remaining <= 0 ) {
+			return $is_logged
+				? 'This is your last free article ' . $period . '. Subscribe for unlimited access.'
+				: 'This is your free guest article. Sign up free to keep reading.';
+		}
+		if ( 1 === $remaining ) {
+			return 'You have <strong>1 free article</strong> left ' . $period . '.';
+		}
+		return 'You have <strong>' . (int) $remaining . ' free articles</strong> left ' . $period . '.';
 	}
 
 	/**
@@ -592,63 +704,7 @@ class PressPaywall_Paywall {
 			return false; // Instant subscription lock!
 		}
 
-		if ( is_user_logged_in() ) {
-			$user_id = get_current_user_id();
-			$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
-			if ( ! is_array( $views ) ) {
-				$views = array();
-			}
-			$views = $this->clean_expired_views( $views );
-
-			$count = count( $views );
-
-			// Stage 1 & 2 are automatically allowed for logged-in readers
-			if ( $count <= 2 ) {
-				return true;
-			}
-
-			// Stage 3 (attempting 3rd article): Check profile completeness (Last Name, Phone, Company)
-			if ( $count === 3 ) {
-				$phone     = get_user_meta( $user_id, '_aeropaywall_phone', true );
-				$company   = get_user_meta( $user_id, '_aeropaywall_company', true );
-				$user      = wp_get_current_user();
-				$last_name = $user ? $user->last_name : '';
-
-				if ( empty( $last_name ) || empty( $phone ) || empty( $company ) ) {
-					return false; // Block to request profile update details
-				}
-				return true;
-			}
-
-			// Stage 4 (4th or subsequent unique articles): Blocked
-			return false;
-		} else {
-			// Guest tracking via cookies
-			$cookie_name = 'aeropaywall_g_views';
-			$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
-			$views       = array();
-
-			if ( ! empty( $cookie_val ) ) {
-				$parts = explode( '|', $cookie_val );
-				foreach ( $parts as $part ) {
-					$sub = explode( ':', $part );
-					if ( count( $sub ) === 2 ) {
-						$views[ (int) $sub[0] ] = (int) $sub[1];
-					}
-				}
-			}
-
-			$views = $this->clean_expired_views( $views );
-			$count = count( $views );
-
-			// Stage 1 (1st unique article): Allowed
-			if ( $count <= 1 ) {
-				return true;
-			}
-
-			// Stage 2 (2nd or subsequent unique articles): Blocked
-			return false;
-		}
+		return 'allow' === $this->get_lock_stage( $post_id );
 	}
 
 	/**
@@ -757,9 +813,15 @@ class PressPaywall_Paywall {
 	/**
 	 * Build the dynamic, absolutely stunning frontend paywall lock container.
 	 */
-	private function render_paywall_lock() {
+	private function render_paywall_lock( $post_id = 0 ) {
 		$settings = get_option( 'aeropaywall_settings', array() );
-		$current_post_id = get_the_ID();
+		$current_post_id = $post_id ? (int) $post_id : get_the_ID();
+
+		// Which step the reader is blocked at. 'allow' only reaches here when metering is off (instant lock).
+		$stage = $this->get_lock_stage( $current_post_id );
+		if ( 'allow' === $stage ) {
+			$stage = is_user_logged_in() ? 'subscribe' : 'register';
+		}
 
 		$login_url = esc_url( wp_login_url() );
 		$login_page_id = $this->find_page_with_shortcode( 'aeropaywall_login' );
@@ -818,7 +880,7 @@ class PressPaywall_Paywall {
 						$user      = wp_get_current_user();
 						$last_name = $user ? $user->last_name : '';
 						
-						if ( empty( $last_name ) || empty( $phone ) || empty( $company ) ) :
+						if ( 'profile' === $stage ) :
 					?>
 						<!-- Stage 3: Profile Completion Modal -->
 						<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">📝</div>
@@ -1422,49 +1484,27 @@ class PressPaywall_Paywall {
 
 		$allowed = $this->can_view_post( $post_id );
 
-		// Compute view count
-		$count = 0;
-		if ( is_user_logged_in() ) {
-			$user_id = get_current_user_id();
-			$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
-			if ( is_array( $views ) ) {
-				$views = $this->clean_expired_views( $views );
-				$count = count( $views );
-			}
-		} else {
-			$cookie_name = 'aeropaywall_g_views';
-			$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
-			$views       = array();
-			if ( ! empty( $cookie_val ) ) {
-				$parts = explode( '|', $cookie_val );
-				foreach ( $parts as $part ) {
-					$sub = explode( ':', $part );
-					if ( count( $sub ) === 2 ) {
-						$views[ (int) $sub[0] ] = (int) $sub[1];
-					}
-				}
-			}
-			$views = $this->clean_expired_views( $views );
-			$count = count( $views );
-		}
-
 		if ( $allowed ) {
+			// Work out what's left before recording (guest cookies don't update within this request).
+			$is_new    = ! isset( $this->get_meter_views()[ $post_id ] );
+			$remaining = max( 0, $this->get_remaining_free_articles() - ( $is_new ? 1 : 0 ) );
+
 			// Record the post view (meter check)
 			$this->record_post_view( $post_id );
-			$count++; // Account for current recorded view
 
 			wp_send_json_success( array(
-				'allowed'     => true,
-				'views_count' => $count,
-				'is_logged'   => is_user_logged_in(),
-				'content'     => $this->render_full_content( $post ),
+				'allowed'         => true,
+				'remaining'       => $remaining,
+				'is_logged'       => is_user_logged_in(),
+				'slidein_message' => $this->build_remaining_message( $remaining, is_user_logged_in() ),
+				'content'         => $this->render_full_content( $post ),
 			) );
 		} else {
 			// Re-increment blocked stat
 			$this->increment_blocked_stat();
 			wp_send_json_success( array(
 				'allowed'      => false,
-				'paywall_html' => $this->render_paywall_lock()
+				'paywall_html' => $this->render_paywall_lock( $post_id ),
 			) );
 		}
 	}
@@ -1528,72 +1568,24 @@ class PressPaywall_Paywall {
 				return; // Blocked page: lock box handles it, do not show slide-in reminder
 			}
 
-			// Calculate count
-			$count = 0;
-			if ( is_user_logged_in() ) {
-				$user_id = get_current_user_id();
-				$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
-				if ( is_array( $views ) ) {
-					$views = $this->clean_expired_views( $views );
-					$count = count( $views );
-				}
-			} else {
-				$cookie_name = 'aeropaywall_g_views';
-				$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
-				$views       = array();
-				if ( ! empty( $cookie_val ) ) {
-					$parts = explode( '|', $cookie_val );
-					foreach ( $parts as $part ) {
-						$sub = explode( ':', $part );
-						if ( count( $sub ) === 2 ) {
-							$views[ (int) $sub[0] ] = (int) $sub[1];
-						}
-					}
-				}
-				$views = $this->clean_expired_views( $views );
-				$count = count( $views );
-			}
-
-			// Render inline script to slide in
-			$is_logged = is_user_logged_in() ? 'true' : 'false';
+			// Views are already recorded for logged-in readers; a guest's cookie only updates on the next request.
+			$views     = $this->get_meter_views();
+			$limits    = $this->get_free_limits();
+			$limit     = is_user_logged_in() ? $limits['member'] : $limits['guest'];
+			$remaining = max( 0, $limit - count( $views ) - ( isset( $views[ (int) $post_id ] ) ? 0 : 1 ) );
+			$message   = $this->build_remaining_message( $remaining, is_user_logged_in() );
 			?>
 			<script type="text/javascript">
 				document.addEventListener('DOMContentLoaded', function() {
-					var count = <?php echo (int) $count; ?>;
-					var isLogged = <?php echo $is_logged; ?>;
-					var msg = '';
-					var remaining = 0;
-
-					if (!isLogged) {
-						remaining = 2 - count;
-						if (remaining === 1) {
-							msg = "You have <strong>1 free guest article</strong> remaining this month.";
-						} else if (remaining === 0) {
-							msg = "Last free guest article! Sign up to unlock more articles.";
-						} else {
-							msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
+					var msg = <?php echo wp_json_encode( $message ); ?>;
+					setTimeout(function() {
+						var box = document.getElementById('aeropaywall-slidein-notification');
+						var msgEl = document.getElementById('aeropaywall-slidein-message');
+						if (box && msgEl) {
+							msgEl.innerHTML = msg;
+							box.classList.add('show');
 						}
-					} else {
-						remaining = 4 - count;
-						if (remaining === 1) {
-							msg = "You have <strong>1 free article</strong> remaining this month.";
-						} else if (remaining === 0) {
-							msg = "Last free article remaining! Subscribe to unlock unlimited access.";
-						} else {
-							msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
-						}
-					}
-
-					if (remaining >= 0) {
-						setTimeout(function() {
-							var box = document.getElementById('aeropaywall-slidein-notification');
-							var msgEl = document.getElementById('aeropaywall-slidein-message');
-							if (box && msgEl) {
-								msgEl.innerHTML = msg;
-								box.classList.add('show');
-							}
-						}, 1500); // Premium delay slide-in
-					}
+					}, 1500); // Premium delay slide-in
 				});
 			</script>
 			<?php

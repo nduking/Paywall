@@ -2245,6 +2245,17 @@ class PressPaywall_Admin {
 					<div class="settings-panel">
 						<h3>6. B2B Corporate Plan Builder</h3>
 						<table class="form-table">
+							<?php $show_b2b_plans = ! isset( $settings['show_b2b_plans'] ) || (int) $settings['show_b2b_plans'] === 1; ?>
+							<tr>
+								<th scope="row">Show Corporate / B2B Plans</th>
+								<td>
+									<!-- Hidden 0 so that unticking the box is actually saved -->
+									<input type="hidden" name="aeropaywall_settings[show_b2b_plans]" value="0">
+									<input name="aeropaywall_settings[show_b2b_plans]" type="checkbox" id="show_b2b_plans" value="1" <?php checked( $show_b2b_plans ); ?>>
+									<label for="show_b2b_plans"><strong>Display the corporate / B2B subscription plan on the frontend</strong></label>
+									<p class="description">Untick to hide the B2B plan from the pricing page, the "Corporate" option on the signup form and the B2B option in the reader's Upgrade Account tab. Existing corporate accounts and their teams keep working.</p>
+								</td>
+							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_plan_title">B2B Plan Title</label></th>
 								<td>

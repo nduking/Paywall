@@ -656,35 +656,10 @@ jQuery(document).ready(function($) {
 							// Subscribers and free posts are not metered: no "articles remaining" reminder
 							if (response.data.unmetered) return;
 
-							// Show slide-in remaining articles count notification
-							var count = response.data.views_count || 1;
-							var isLogged = response.data.is_logged || false;
-							var msg = '';
-							var remaining = 0;
-
-							if (!isLogged) {
-								remaining = 2 - count;
-								if (remaining === 1) {
-									msg = "You have <strong>1 free guest article</strong> remaining this month.";
-								} else if (remaining === 0) {
-									msg = "Last free guest article! Sign up to unlock more articles.";
-								} else {
-									msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
-								}
-							} else {
-								remaining = 4 - count;
-								if (remaining === 1) {
-									msg = "You have <strong>1 free article</strong> remaining this month.";
-								} else if (remaining === 0) {
-									msg = "Last free article remaining! Subscribe to unlock unlimited access.";
-								} else {
-									msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
-								}
-							}
-
-							if (remaining >= 0) {
+							// Show slide-in "free articles left" reminder (message built server-side from the real limit)
+							if (response.data.slidein_message) {
 								setTimeout(function() {
-									$('#aeropaywall-slidein-message').html(msg);
+									$('#aeropaywall-slidein-message').html(response.data.slidein_message);
 									$('#aeropaywall-slidein-notification').addClass('show');
 								}, 1500);
 							}
