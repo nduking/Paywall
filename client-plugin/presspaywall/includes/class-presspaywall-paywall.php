@@ -20,6 +20,10 @@ class PressPaywall_Paywall {
 		// Track views when singular post is loaded
 		add_action( 'template_redirect', array( $this, 'track_post_view' ) );
 
+		// Never let a page cache store the full article served to a crawler in high-traffic mode
+		add_action( 'template_redirect', array( $this, 'prevent_caching_bot_response' ), 1 );
+		add_action( 'template_redirect', array( $this, 'prevent_caching_metered_page' ), 1 );
+
 		// Inject dynamic styling values for theme customizations
 		add_action( 'wp_head', array( $this, 'inject_paywall_custom_styles' ) );
 
@@ -56,28 +60,248 @@ class PressPaywall_Paywall {
 	}
 
 	/**
-	 * Check if the current request is from a search engine crawler.
+	 * When true, filter_content() passes content through untouched.
+	 * Set only while the high-traffic AJAX endpoint renders content for a reader it has already authorised.
+	 *
+	 * @var bool
+	 */
+	private $bypass_content_filter = false;
+
+	/**
+	 * Known crawlers: user-agent token => hostname suffixes their reverse DNS must resolve to.
+	 */
+	private static $verified_bots = array(
+		'googlebot'   => array( '.googlebot.com', '.google.com', '.googleusercontent.com' ),
+		'bingbot'     => array( '.search.msn.com' ),
+		'slurp'       => array( '.crawl.yahoo.net' ),
+		'baiduspider' => array( '.crawl.baidu.com', '.crawl.baidu.jp' ),
+		'yandexbot'   => array( '.yandex.ru', '.yandex.net', '.yandex.com' ),
+	);
+
+	/**
+	 * Check if the current request is from a genuine search engine crawler.
+	 *
+	 * The User-Agent header alone is trivially spoofed, so a matching UA must also pass
+	 * forward-confirmed reverse DNS (IP -> hostname on the crawler's domain -> same IP).
+	 * Results are cached per IP for a day to keep DNS lookups off the hot path.
 	 */
 	public function is_search_bot() {
-		if ( empty( $_SERVER['HTTP_USER_AGENT'] ) ) {
+		if ( empty( $_SERVER['HTTP_USER_AGENT'] ) || empty( $_SERVER['REMOTE_ADDR'] ) ) {
 			return false;
 		}
-		$ua = strtolower( $_SERVER['HTTP_USER_AGENT'] );
-		$bots = array( 'googlebot', 'bingbot', 'slurp', 'duckduckbot', 'baiduspider', 'yandexbot' );
-		foreach ( $bots as $bot ) {
-			if ( strpos( $ua, $bot ) !== false ) {
-				return true;
+
+		$ua       = strtolower( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) );
+		$suffixes = null;
+		foreach ( self::$verified_bots as $token => $allowed_suffixes ) {
+			if ( strpos( $ua, $token ) !== false ) {
+				$suffixes = $allowed_suffixes;
+				break;
 			}
 		}
-		return false;
+		if ( null === $suffixes ) {
+			return false;
+		}
+
+		$ip = filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP );
+		if ( ! $ip ) {
+			return false;
+		}
+
+		$cache_key = 'ap_bot_' . md5( $ip );
+		$cached    = get_transient( $cache_key );
+		if ( false !== $cached ) {
+			return 'yes' === $cached;
+		}
+
+		$verified = $this->verify_crawler_ip( $ip, $suffixes );
+		set_transient( $cache_key, $verified ? 'yes' : 'no', DAY_IN_SECONDS );
+
+		return $verified;
+	}
+
+	/**
+	 * Forward-confirmed reverse DNS check for a crawler IP.
+	 */
+	private function verify_crawler_ip( $ip, $suffixes ) {
+		$host = gethostbyaddr( $ip );
+		if ( ! $host || $host === $ip ) {
+			return false;
+		}
+		$host = strtolower( rtrim( $host, '.' ) );
+
+		$suffix_ok = false;
+		foreach ( $suffixes as $suffix ) {
+			if ( substr( $host, -strlen( $suffix ) ) === $suffix ) {
+				$suffix_ok = true;
+				break;
+			}
+		}
+		if ( ! $suffix_ok ) {
+			return false;
+		}
+
+		// Forward-confirm: the hostname must resolve back to the same IP.
+		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+			$records = dns_get_record( $host, DNS_AAAA );
+			if ( is_array( $records ) ) {
+				foreach ( $records as $record ) {
+					if ( isset( $record['ipv6'] ) && inet_pton( $record['ipv6'] ) === inet_pton( $ip ) ) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		$forward = gethostbynamel( $host );
+		return is_array( $forward ) && in_array( $ip, $forward, true );
+	}
+
+	/**
+	 * Whether the current visitor may see the full post without consuming a metered view:
+	 * paywall off, privileged/editing user, verified crawler, unlicensed site, free post, or active subscriber.
+	 */
+	public function can_access_without_meter( $post_id ) {
+		$settings       = get_option( 'aeropaywall_settings', array() );
+		$global_enabled = isset( $settings['global_paywall_enabled'] ) ? (int) $settings['global_paywall_enabled'] : 1;
+		if ( ! $global_enabled ) {
+			return true;
+		}
+
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'edit_post', $post_id ) ) {
+			return true;
+		}
+
+		// Note: an invalid/expired SaaS licence deliberately does NOT open content to readers. Failing open let
+		// anyone who could disrupt licence validation (or deactivate the key) unlock every article.
+
+		$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
+		if ( $paywall_scope !== 'global_lock' && ! $this->is_post_restricted( $post_id ) ) {
+			return true;
+		}
+
+		if ( $this->is_active_subscriber() ) {
+			return true;
+		}
+
+		return $this->is_search_bot();
+	}
+
+	/**
+	 * Plain-text teaser used wherever the full post must not be exposed (REST API, feeds, archives).
+	 */
+	private function build_locked_teaser( $content, $post_id ) {
+		$teaser = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 55, '&hellip;' );
+		$link   = sprintf(
+			'<p class="aeropaywall-continue"><a href="%s">%s</a></p>',
+			esc_url( get_permalink( $post_id ) ),
+			esc_html__( 'Continue reading', 'presspaywall' )
+		);
+		return wpautop( $teaser ) . $link;
+	}
+
+	/**
+	 * Keep page caches from storing the full article served to a verified crawler in high-traffic mode,
+	 * which would otherwise be replayed to every visitor.
+	 */
+	public function prevent_caching_bot_response() {
+		if ( ! is_singular( 'post' ) ) {
+			return;
+		}
+		$settings = get_option( 'aeropaywall_settings', array() );
+		if ( empty( $settings['high_traffic_mode'] ) ) {
+			return;
+		}
+		if ( $this->is_search_bot() ) {
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			nocache_headers();
+		}
+	}
+
+	/**
+	 * Standard (non-high-traffic) mode renders a different article per visitor (meter, subscription),
+	 * so a page cache must never store it, or one reader's unlocked page is replayed to everyone.
+	 */
+	public function prevent_caching_metered_page() {
+		if ( ! is_singular( 'post' ) ) {
+			return;
+		}
+		$settings = get_option( 'aeropaywall_settings', array() );
+		if ( isset( $settings['global_paywall_enabled'] ) && ! (int) $settings['global_paywall_enabled'] ) {
+			return;
+		}
+		if ( ! empty( $settings['high_traffic_mode'] ) ) {
+			return; // Cache-safe by design: the page holds only the teaser
+		}
+
+		$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
+		if ( $paywall_scope !== 'global_lock' && ! $this->is_post_restricted( get_queried_object_id() ) ) {
+			return; // Free post: same for everyone, safe to cache
+		}
+
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		nocache_headers();
+	}
+
+	/**
+	 * Client IP for throttling.
+	 */
+	private static function throttle_ip() {
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : '';
+		return $ip ? $ip : 'unknown';
+	}
+
+	/**
+	 * Whether this IP has used up its allowance for $action.
+	 */
+	public static function throttle_exceeded( $action, $limit ) {
+		$limit = (int) apply_filters( 'aeropaywall_throttle_limit', $limit, $action );
+		if ( $limit <= 0 ) {
+			return false;
+		}
+		return (int) get_transient( 'ap_thr_' . $action . '_' . md5( self::throttle_ip() ) ) >= $limit;
+	}
+
+	/**
+	 * Count one use of $action for this IP within a rolling $window (seconds).
+	 */
+	public static function throttle_hit( $action, $window ) {
+		$key = 'ap_thr_' . $action . '_' . md5( self::throttle_ip() );
+		set_transient( $key, (int) get_transient( $key ) + 1, $window );
 	}
 
 	/**
 	 * Filter the post content to display the paywall if the user has reached their limit.
 	 */
 	public function filter_content( $content ) {
-		if ( ! is_singular( 'post' ) || is_feed() ) {
+		if ( $this->bypass_content_filter ) {
 			return $content;
+		}
+
+		$post = get_post();
+		if ( ! $post || 'post' !== $post->post_type ) {
+			return $content;
+		}
+
+		// wp-admin screens (not AJAX) are for editors; leave them alone.
+		if ( is_admin() && ! wp_doing_ajax() ) {
+			return $content;
+		}
+
+		$post_id = (int) $post->ID;
+
+		// Anything other than the post's own single page (REST API, feeds, archives, widgets, AJAX)
+		// gets no metered allowance: full content only for readers entitled to it outright.
+		$is_main_single = is_singular( 'post' ) && (int) get_queried_object_id() === $post_id && ! is_feed();
+		if ( ! $is_main_single ) {
+			if ( $this->can_access_without_meter( $post_id ) ) {
+				return $content;
+			}
+			return $this->build_locked_teaser( $content, $post_id );
 		}
 
 		$settings       = get_option( 'aeropaywall_settings', array() );
@@ -91,48 +315,39 @@ class PressPaywall_Paywall {
 			return $content;
 		}
 
-		// Bypass paywall for search bots to maintain SEO indexing
+		// Bypass paywall for verified search bots to maintain SEO indexing
 		if ( $this->is_search_bot() ) {
 			return $content;
 		}
 
-		$post_id = get_the_ID();
-		
 		// If High-Traffic mode is enabled:
 		$high_traffic = isset( $settings['high_traffic_mode'] ) ? (int) $settings['high_traffic_mode'] : 0;
 		if ( $high_traffic ) {
-			// Check if this post is actually subject to paywall based on scope/categories/tags
-			$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
-			$is_subject = true;
-			if ( $paywall_scope === 'restricted_only' ) {
-				$is_subject = $this->is_post_restricted( $post_id );
+			if ( $this->can_access_without_meter( $post_id ) ) {
+				return $content; // Free post or entitled reader
 			}
 
-			if ( $is_subject ) {
-				// Truncate preview elegantly
-				$word_limit = 120;
-				$words      = preg_split( '/(?<=\s)/', $content, $word_limit + 1 );
-				if ( count( $words ) > $word_limit ) {
-					array_pop( $words );
-					$truncated_content = implode( '', $words ) . '...';
-				} else {
-					$truncated_content = $content;
-				}
-
-				// Encode full content to Base64 to prevent clear-text source leakage but allow cache-safe client rendering
-				$encoded_content = base64_encode( $content );
-
-				ob_start();
-				?>
-				<div class="aeropaywall-high-traffic-container" data-post-id="<?php echo esc_attr( $post_id ); ?>" data-obfuscated="<?php echo esc_attr( $encoded_content ); ?>">
-					<div class="aeropaywall-truncated-wrapper"><?php echo $truncated_content; ?></div>
-					<div class="aeropaywall-lock-placeholder"></div>
-				</div>
-				<?php
-				return ob_get_clean();
+			// Truncate preview elegantly
+			$word_limit = 120;
+			$words      = preg_split( '/(?<=\s)/', $content, $word_limit + 1 );
+			if ( count( $words ) > $word_limit ) {
+				array_pop( $words );
+				$truncated_content = force_balance_tags( implode( '', $words ) ) . '...';
 			} else {
-				return $content; // Post is free, serve as is
+				$truncated_content = $content;
 			}
+
+			// The full article is NOT embedded in the page. The client asks the server for it
+			// (aeropaywall_check_high_traffic_access), which meters the view and returns the
+			// content only when the reader is allowed to see it.
+			ob_start();
+			?>
+			<div class="aeropaywall-high-traffic-container" data-post-id="<?php echo esc_attr( $post_id ); ?>">
+				<div class="aeropaywall-truncated-wrapper"><?php echo $truncated_content; ?></div>
+				<div class="aeropaywall-lock-placeholder"></div>
+			</div>
+			<?php
+			return ob_get_clean();
 		}
 
 		// Standard (Server-side) Mode (when high traffic is disabled)
@@ -351,13 +566,7 @@ class PressPaywall_Paywall {
 	 * Determine if the current visitor can view a specific post.
 	 */
 	public function can_view_post( $post_id ) {
-		// If SaaS client license is invalid or expired, bypass paywall locks
-		if ( class_exists( 'AeroPaywall' ) ) {
-			$aeropaywall = AeroPaywall::get_instance();
-			if ( isset( $aeropaywall->saas_client ) && ! $aeropaywall->saas_client->is_license_valid() ) {
-				return true;
-			}
-		}
+		// An invalid SaaS licence no longer bypasses the paywall (see can_access_without_meter()).
 
 		// Active premium subscribers bypass paywall completely
 		if ( $this->is_active_subscriber() ) {
@@ -450,20 +659,37 @@ class PressPaywall_Paywall {
 			return false;
 		}
 
-		$user_id = get_current_user_id();
+		return self::user_has_active_access( get_current_user_id() );
+	}
 
-		// Check if B2B admin or B2B team member
-		$b2b_role   = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
-		$b2b_parent = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+	/**
+	 * Whether a user currently has paid access.
+	 *
+	 * - Anyone (including a B2B admin) with their own unexpired subscription has access.
+	 * - A B2B team member has access only while their parent is still a B2B admin
+	 *   whose own subscription is unexpired. The role/parent flags alone grant nothing.
+	 */
+	public static function user_has_active_access( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return false;
+		}
 
-		if ( $b2b_role === 'admin' || ! empty( $b2b_parent ) ) {
+		$expire_date = (int) get_user_meta( $user_id, '_aeropaywall_expire_date', true );
+		if ( $expire_date > time() ) {
 			return true;
 		}
 
-		// Check expiration date
-		$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
-		if ( ! empty( $expire_date ) && (int) $expire_date > time() ) {
-			return true;
+		$b2b_parent = (int) get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+		if ( $b2b_parent > 0 && $b2b_parent !== $user_id ) {
+			$parent_role   = get_user_meta( $b2b_parent, '_aeropaywall_b2b_role', true );
+			$parent_expire = (int) get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
+			// The parent's current term must be a corporate one: a lapsed B2B admin who buys a personal
+			// plan gets access for themselves only, not for the whole team. (Empty = legacy accounts.)
+			$parent_tier   = (string) get_user_meta( $b2b_parent, '_aeropaywall_plan_tier', true );
+			if ( 'admin' === $parent_role && $parent_expire > time() && ( 'b2b' === $parent_tier || '' === $parent_tier ) ) {
+				return true;
+			}
 		}
 
 		return false;
@@ -568,6 +794,7 @@ class PressPaywall_Paywall {
 
 						<form action="" method="post" class="aeropaywall-form-embedded" style="text-align: left; width: 100%;">
 							<input type="hidden" name="ap_action" value="guest_register">
+							<?php wp_nonce_field( 'ap_guest_register', 'ap_guest_nonce' ); ?>
 							<div class="aeropaywall-field-group" style="margin-bottom: 15px;">
 								<label for="ap_first_name" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">First Name</label>
 								<input type="text" name="ap_first_name" id="ap_first_name" required placeholder="John" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
@@ -604,6 +831,7 @@ class PressPaywall_Paywall {
 
 						<form action="" method="post" class="aeropaywall-form-embedded" style="text-align: left; width: 100%;">
 							<input type="hidden" name="ap_action" value="update_profile_paywall">
+							<?php wp_nonce_field( 'ap_paywall_profile', 'ap_profile_nonce' ); ?>
 							<div class="aeropaywall-field-group" style="margin-bottom: 12px;">
 								<label for="ap_last_name" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Last Name</label>
 								<input type="text" name="ap_last_name" id="ap_last_name" required placeholder="Doe" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
@@ -655,42 +883,17 @@ class PressPaywall_Paywall {
 	 * Increment dynamic stats: total pageviews and unique sessions.
 	 */
 	private function increment_view_stat( $is_logged_in ) {
-		$stats = get_option( 'aeropaywall_stats', array() );
+		// Atomic increments: concurrent page views no longer overwrite each other's counts.
 		$today = date( 'Y-m-d' );
-
-		if ( ! isset( $stats[ $today ] ) ) {
-			$stats[ $today ] = array( 'views' => 0, 'blocked' => 0, 'members' => 0, 'guests' => 0 );
-		}
-
-		$stats[ $today ]['views']++;
-		if ( $is_logged_in ) {
-			$stats[ $today ]['members']++;
-		} else {
-			$stats[ $today ]['guests']++;
-		}
-
-		// Keep only the last 30 days of daily stats to avoid option bloat
-		if ( count( $stats ) > 30 ) {
-			ksort( $stats );
-			$stats = array_slice( $stats, -30, null, true );
-		}
-
-		update_option( 'aeropaywall_stats', $stats );
+		PressPaywall_Counters::increment( 'daily', $today, 'views' );
+		PressPaywall_Counters::increment( 'daily', $today, $is_logged_in ? 'members' : 'guests' );
 	}
 
 	/**
 	 * Increment blocked pageview stat.
 	 */
 	private function increment_blocked_stat() {
-		$stats = get_option( 'aeropaywall_stats', array() );
-		$today = date( 'Y-m-d' );
-
-		if ( ! isset( $stats[ $today ] ) ) {
-			$stats[ $today ] = array( 'views' => 0, 'blocked' => 0, 'members' => 0, 'guests' => 0 );
-		}
-
-		$stats[ $today ]['blocked']++;
-		update_option( 'aeropaywall_stats', $stats );
+		PressPaywall_Counters::increment( 'daily', date( 'Y-m-d' ), 'blocked' );
 	}
 
 	/**
@@ -866,31 +1069,12 @@ class PressPaywall_Paywall {
 		$valid_actions  = array( 'impression', 'click' );
 
 		if ( in_array( $segment, $valid_segments, true ) && in_array( $track_action, $valid_actions, true ) ) {
-			// Retrieve stats
-			$stats = get_option( 'aeropaywall_promo_stats', array() );
+			PressPaywall_Counters::increment( 'promo', $segment, 'impression' === $track_action ? 'impressions' : 'clicks' );
 
-			// Initialize segment structure if not exists
-			if ( ! isset( $stats[ $segment ] ) ) {
-				$stats[ $segment ] = array(
-					'impressions' => 0,
-					'clicks'      => 0,
-				);
-			}
-
-			// Increment count
-			if ( $track_action === 'impression' ) {
-				$stats[ $segment ]['impressions']++;
-			} elseif ( $track_action === 'click' ) {
-				$stats[ $segment ]['clicks']++;
-			}
-
-			// Save stats back to option
-			update_option( 'aeropaywall_promo_stats', $stats );
-
+			// Public endpoint: acknowledge without exposing the site's promo statistics.
 			wp_send_json_success( array(
 				'segment'      => $segment,
 				'track_action' => $track_action,
-				'stats'        => $stats[ $segment ]
 			) );
 		}
 
@@ -914,20 +1098,19 @@ class PressPaywall_Paywall {
 
 		if ( ! empty( $coupon ) ) {
 			$coupon = strtoupper( $coupon );
-			// 1. Increment clicks
-			$discount_stats = get_option( 'aeropaywall_discount_stats', array() );
-			if ( ! isset( $discount_stats[ $coupon ] ) ) {
-				$discount_stats[ $coupon ] = array(
-					'clicks'        => 0,
-					'registrations' => 0,
-					'subscriptions' => 0,
-				);
+
+			// Only track codes that actually exist. Previously any ?discount=XYZ value created a new
+			// stats entry, so anyone could grow the option without limit.
+			$discounts = get_option( 'aeropaywall_discounts', array() );
+			if ( ! is_array( $discounts ) || ! isset( $discounts[ $coupon ] ) ) {
+				return;
 			}
-			$discount_stats[ $coupon ]['clicks']++;
-			update_option( 'aeropaywall_discount_stats', $discount_stats );
+
+			// 1. Increment clicks
+			PressPaywall_Counters::increment( 'discount', $coupon, 'clicks' );
 
 			// 2. Set cookie valid for 30 days
-			setcookie( 'ap_discount_code', $coupon, time() + ( 30 * DAY_IN_SECONDS ), COOKIEPATH, COOKIE_DOMAIN );
+			setcookie( 'ap_discount_code', $coupon, time() + ( 30 * DAY_IN_SECONDS ), COOKIEPATH, COOKIE_DOMAIN, is_ssl(), true );
 		}
 	}
 
@@ -1012,6 +1195,21 @@ class PressPaywall_Paywall {
 			$redirect = home_url();
 		}
 
+		if ( empty( $_POST['ap_guest_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ap_guest_nonce'] ) ), 'ap_guest_register' ) ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Your session expired. Please reload the page and try again.' ), $redirect ) );
+			exit;
+		}
+
+		// Throttle account creation per IP so the free-article allowance can't be farmed with throwaway accounts.
+		$ip            = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$throttle_key  = 'ap_greg_' . md5( $ip );
+		$recent_count  = (int) get_transient( $throttle_key );
+		$hourly_limit  = (int) apply_filters( 'aeropaywall_guest_register_hourly_limit', 5 );
+		if ( $hourly_limit > 0 && $recent_count >= $hourly_limit ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Too many new accounts from your network. Please try again later or sign in.' ), $redirect ) );
+			exit;
+		}
+
 		if ( empty( $first_name ) || empty( $email ) ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Please fill in both fields.' ), $redirect ) );
 			exit;
@@ -1022,8 +1220,15 @@ class PressPaywall_Paywall {
 			exit;
 		}
 
+		// Every attempt counts (not just successes), so the form can't be used to probe which emails have accounts.
+		if ( self::throttle_exceeded( 'register_attempt', 20 ) ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Too many attempts. Please try again later.' ), $redirect ) );
+			exit;
+		}
+		self::throttle_hit( 'register_attempt', HOUR_IN_SECONDS );
+
 		if ( email_exists( $email ) ) {
-			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Email already registered. Please log in.' ), $redirect ) );
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'We couldn\'t create a new account with that email. If you already have one, please sign in.' ), $redirect ) );
 			exit;
 		}
 
@@ -1044,6 +1249,8 @@ class PressPaywall_Paywall {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $user_id->get_error_message() ), $redirect ) );
 			exit;
 		}
+
+		set_transient( $throttle_key, $recent_count + 1, HOUR_IN_SECONDS );
 
 		// Update First Name
 		wp_update_user( array(
@@ -1120,6 +1327,11 @@ class PressPaywall_Paywall {
 			$redirect = home_url();
 		}
 
+		if ( empty( $_POST['ap_profile_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ap_profile_nonce'] ) ), 'ap_paywall_profile' ) ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Your session expired. Please reload the page and try again.' ), $redirect ) );
+			exit;
+		}
+
 		if ( empty( $last_name ) || empty( $phone ) || empty( $company ) ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Please complete all required fields.' ), $redirect ) );
 			exit;
@@ -1192,8 +1404,20 @@ class PressPaywall_Paywall {
 		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
 
 		$post_id = isset( $_POST['post_id'] ) ? (int) $_POST['post_id'] : 0;
-		if ( ! $post_id ) {
+		$post    = $post_id ? get_post( $post_id ) : null;
+
+		// Only published, non-password-protected posts may be served through this endpoint.
+		if ( ! $post || 'post' !== $post->post_type || 'publish' !== $post->post_status || post_password_required( $post ) ) {
 			wp_send_json_error( array( 'message' => 'Invalid Post ID.' ) );
+		}
+
+		// Readers entitled to the full article (subscribers, free posts, etc.) are not metered.
+		if ( $this->can_access_without_meter( $post_id ) ) {
+			wp_send_json_success( array(
+				'allowed'   => true,
+				'unmetered' => true,
+				'content'   => $this->render_full_content( $post ),
+			) );
 		}
 
 		$allowed = $this->can_view_post( $post_id );
@@ -1232,7 +1456,8 @@ class PressPaywall_Paywall {
 			wp_send_json_success( array(
 				'allowed'     => true,
 				'views_count' => $count,
-				'is_logged'   => is_user_logged_in()
+				'is_logged'   => is_user_logged_in(),
+				'content'     => $this->render_full_content( $post ),
 			) );
 		} else {
 			// Re-increment blocked stat
@@ -1242,6 +1467,27 @@ class PressPaywall_Paywall {
 				'paywall_html' => $this->render_paywall_lock()
 			) );
 		}
+	}
+
+	/**
+	 * Render a post's full content for a reader who has already been authorised.
+	 */
+	private function render_full_content( $post ) {
+		$previous_post = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
+		$GLOBALS['post'] = $post;
+		setup_postdata( $post );
+
+		$this->bypass_content_filter = true;
+		$html = apply_filters( 'the_content', $post->post_content );
+		$html = str_replace( ']]>', ']]&gt;', $html );
+		$this->bypass_content_filter = false;
+
+		$GLOBALS['post'] = $previous_post;
+		if ( $previous_post ) {
+			setup_postdata( $previous_post );
+		}
+
+		return $html;
 	}
 
 	/**

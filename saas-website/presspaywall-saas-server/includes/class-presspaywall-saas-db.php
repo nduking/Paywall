@@ -45,6 +45,7 @@ class PressPaywall_SaaS_DB {
 			created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			expire_date datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			last_validated datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+			activation_secret varchar(64) NOT NULL DEFAULT '',
 			PRIMARY KEY  (id),
 			UNIQUE KEY license_key (license_key),
 			KEY client_domain (client_domain(191))
@@ -68,6 +69,30 @@ class PressPaywall_SaaS_DB {
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql_licenses );
 		dbDelta( $sql_tickets );
+
+		update_option( 'presspaywall_saas_db_version', self::DB_VERSION );
+	}
+
+	/**
+	 * Schema version; bump when create_tables() changes so existing installs are upgraded.
+	 */
+	const DB_VERSION = '2';
+
+	/**
+	 * Run create_tables() when the stored schema is older than the code (activation hooks don't run on updates).
+	 */
+	public static function maybe_upgrade() {
+		if ( get_option( 'presspaywall_saas_db_version' ) !== self::DB_VERSION ) {
+			self::create_tables();
+		}
+	}
+
+	/**
+	 * Generate a license key: AP-XXXX-XXXX-XXXX-XXXX from a CSPRNG (64 bits).
+	 */
+	public static function generate_license_key() {
+		$groups = str_split( strtoupper( bin2hex( random_bytes( 8 ) ) ), 4 );
+		return 'AP-' . implode( '-', $groups );
 	}
 
 	/**
@@ -129,25 +154,30 @@ class PressPaywall_SaaS_DB {
 			return new WP_Error( 'domain_mismatch', 'This license key is already active on another domain: ' . esc_html( $license->client_domain ) );
 		}
 
+		// Fresh secret on every activation. Only the activating site receives it, and it is required to
+		// deactivate, so knowing a key and its (public) domain is no longer enough to unbind someone's license.
+		$secret = bin2hex( random_bytes( 32 ) );
+
 		$updated = $wpdb->update(
 			$table,
 			array(
-				'client_domain'  => $clean_domain,
-				'status'         => 'active',
-				'last_validated' => current_time( 'mysql' ),
+				'client_domain'     => $clean_domain,
+				'status'            => 'active',
+				'last_validated'    => current_time( 'mysql' ),
+				'activation_secret' => hash( 'sha256', $secret ),
 			),
 			array( 'license_key' => $license->license_key ),
-			array( '%s', '%s', '%s' ),
+			array( '%s', '%s', '%s', '%s' ),
 			array( '%s' )
 		);
 
-		return ( $updated !== false );
+		return ( $updated !== false ) ? $secret : false;
 	}
 
 	/**
 	 * Deactivate/Unbind a license.
 	 */
-	public static function deactivate_license( $license_key, $domain ) {
+	public static function deactivate_license( $license_key, $domain, $activation_secret = '' ) {
 		global $wpdb;
 		$table   = self::get_table_name();
 		$license = self::get_license( $license_key );
@@ -161,14 +191,23 @@ class PressPaywall_SaaS_DB {
 			return new WP_Error( 'domain_mismatch', 'Domain mismatch. Key is not registered to this site.' );
 		}
 
+		// Activations made since secrets were introduced must present the secret issued to that site.
+		// (Older activations have none; they gain one the next time the site re-activates.)
+		if ( ! empty( $license->activation_secret ) ) {
+			if ( empty( $activation_secret ) || ! hash_equals( $license->activation_secret, hash( 'sha256', (string) $activation_secret ) ) ) {
+				return new WP_Error( 'forbidden', 'This site is not authorised to deactivate the license.' );
+			}
+		}
+
 		$updated = $wpdb->update(
 			$table,
 			array(
-				'client_domain' => '',
-				'status'        => 'inactive',
+				'client_domain'     => '',
+				'status'            => 'inactive',
+				'activation_secret' => '',
 			),
 			array( 'license_key' => $license->license_key ),
-			array( '%s', '%s' ),
+			array( '%s', '%s', '%s' ),
 			array( '%s' )
 		);
 

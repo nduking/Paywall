@@ -13,6 +13,7 @@ class PressPaywall {
 	/**
 	 * Main modules.
 	 */
+	public $counters;
 	public $paywall;
 	public $b2b;
 	public $emails;
@@ -50,6 +51,7 @@ class PressPaywall {
 	 * Load all sub-modules.
 	 */
 	private function load_dependencies() {
+		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-counters.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-paywall.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-b2b.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-emails.php';
@@ -58,6 +60,7 @@ class PressPaywall {
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-gateways.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-saas-client.php';
 
+		$this->counters    = new PressPaywall_Counters();
 		$this->paywall     = new PressPaywall_Paywall();
 		$this->b2b         = new PressPaywall_B2B();
 		$this->emails      = new PressPaywall_Emails();
@@ -72,6 +75,7 @@ class PressPaywall {
 	 */
 	public function run() {
 		// Initialize each module
+		$this->counters->init();
 		$this->paywall->init();
 		$this->b2b->init();
 		$this->emails->init();
@@ -534,7 +538,7 @@ class PressPaywall {
 				<p>
 					<strong>PressPaywall Warning:</strong> Your plugin license is currently inactive or expired. 
 					Please visit the <a href="<?php echo esc_url( admin_url( 'admin.php?page=aeropaywall-settings' ) ); ?>">Settings panel</a> 
-					to enter a valid activation key. Paywall locks are currently bypassed.
+					to enter a valid activation key. Your content stays protected, but please renew to stay licensed and supported.
 				</p>
 			</div>
 			<?php

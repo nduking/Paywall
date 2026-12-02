@@ -64,6 +64,35 @@ class PressPaywall_SaaS_Admin {
 				</div>
 			</div>
 
+			<!-- Dashboard admin token: the standalone dashboard sends it as a Bearer token for admin-only APIs -->
+			<?php
+			$new_token = get_transient( 'presspaywall_saas_new_admin_token_' . get_current_user_id() );
+			if ( $new_token ) {
+				delete_transient( 'presspaywall_saas_new_admin_token_' . get_current_user_id() );
+			}
+			$has_token = (bool) get_option( PressPaywall_SaaS_Server::ADMIN_TOKEN_OPTION );
+			?>
+			<div style="background:#fff; border:1px solid #e2e8f0; padding:20px; border-radius:12px; margin-bottom:30px;">
+				<h2 style="margin-top:0;">Dashboard Admin Token</h2>
+				<p style="color:#475569; max-width:760px;">
+					The standalone dashboard needs this token to list all tickets and post support replies.
+					Paste it into the dashboard's "SaaS Access Token" field. It is shown once; generating a new one revokes the old one.
+				</p>
+				<?php if ( $new_token ) : ?>
+					<p><code style="font-size:14px; padding:6px 10px; display:inline-block; user-select:all;"><?php echo esc_html( $new_token ); ?></code></p>
+					<p style="color:#b45309;"><strong>Copy it now.</strong> It won't be shown again.</p>
+				<?php elseif ( $has_token ) : ?>
+					<p style="color:#16a34a;">A token is active.</p>
+				<?php else : ?>
+					<p style="color:#b45309;">No token yet: the dashboard can't post replies until you generate one.</p>
+				<?php endif; ?>
+				<form method="post" style="margin:0;">
+					<?php wp_nonce_field( 'saas_token_nonce' ); ?>
+					<input type="hidden" name="saas_action" value="regenerate_admin_token">
+					<button type="submit" class="button" onclick="return <?php echo $has_token ? "confirm('This revokes the current token. Continue?')" : 'true'; ?>;"><?php echo $has_token ? 'Regenerate token' : 'Generate token'; ?></button>
+				</form>
+			</div>
+
 			<div style="display:grid; grid-template-columns: 2fr 1fr; gap:30px;">
 				
 				<!-- Left Column: Licenses Directory List -->
@@ -174,23 +203,29 @@ class PressPaywall_SaaS_Admin {
 			$duration = isset( $_POST['new_duration'] ) ? (int) $_POST['new_duration'] : 365;
 
 			if ( empty( $email ) ) {
-				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'Owner email is required.' ) ), admin_url( 'admin.php?page=aeropaywall-saas' ) ) );
+				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'Owner email is required.' ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 				exit;
 			}
 
-			// Generate Key format AP-XXXX-XXXX-XXXX-XXXX
-			$randHex = function() {
-				return str_toUpperCase( substr( md5( uniqid( rand(), true ) ), 0, 4 ) );
-			};
-			$key = "AP-{$randHex()}-{$randHex()}-{$randHex()}-{$randHex()}";
+			// Generate Key format AP-XXXX-XXXX-XXXX-XXXX (CSPRNG)
+			$key = AeroPaywall_SaaS_DB::generate_license_key();
 
 			$result = AeroPaywall_SaaS_DB::add_license( $key, $email, $plan, $duration );
 
 			if ( $result ) {
-				wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'License key generated successfully: ' . $key ) ), admin_url( 'admin.php?page=aeropaywall-saas' ) ) );
+				wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'License key generated successfully: ' . $key ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			} else {
-				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'Database insertion failed.' ) ), admin_url( 'admin.php?page=aeropaywall-saas' ) ) );
+				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'Database insertion failed.' ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			}
+			exit;
+		}
+
+		// 1b. Regenerate the dashboard admin token (plaintext shown once via a short-lived per-user transient)
+		if ( $action === 'regenerate_admin_token' ) {
+			check_admin_referer( 'saas_token_nonce' );
+			$token = PressPaywall_SaaS_Server::regenerate_admin_token();
+			set_transient( 'presspaywall_saas_new_admin_token_' . get_current_user_id(), $token, 5 * MINUTE_IN_SECONDS );
+			wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'New dashboard admin token generated.' ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			exit;
 		}
 
@@ -207,9 +242,9 @@ class PressPaywall_SaaS_Admin {
 			if ( $license ) {
 				$new_status = $license->status === 'suspended' ? ( $license->client_domain ? 'active' : 'inactive' ) : 'suspended';
 				$wpdb->update( $table, array( 'status' => $new_status ), array( 'id' => $id ) );
-				wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'License status updated to: ' . $new_status ) ), admin_url( 'admin.php?page=aeropaywall-saas' ) ) );
+				wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'License status updated to: ' . $new_status ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			} else {
-				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'License not found.' ) ), admin_url( 'admin.php?page=aeropaywall-saas' ) ) );
+				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'License not found.' ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			}
 			exit;
 		}

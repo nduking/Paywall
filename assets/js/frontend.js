@@ -631,40 +631,15 @@ jQuery(document).ready(function($) {
 		}
 	}
 
-	// 8. High-Traffic Cache-Safe Paywall Client-side Decryption & AJAX Checks
-	function getCookie(name) {
-		var value = "; " + document.cookie;
-		var parts = value.split("; " + name + "=");
-		if (parts.length === 2) return parts.pop().split(";").shift();
-	}
-
-	function decodeBase64Utf8(str) {
-		try {
-			return decodeURIComponent(escape(atob(str)));
-		} catch (e) {
-			console.error("AeroPaywall: Base64 decode failed", e);
-			try {
-				return atob(str);
-			} catch (err) {
-				return '';
-			}
-		}
-	}
-
+	// 8. High-Traffic Cache-Safe Paywall: the cached page only holds a teaser.
+	// The server meters the view and returns the full article only if this reader is allowed to see it.
 	$('.aeropaywall-high-traffic-container').each(function() {
 		var $container = $(this);
 		var postId = $container.data('post-id');
-		var obfuscated = $container.data('obfuscated');
-		
-		if (!postId || !obfuscated) return;
-		
-		if (getCookie('ap_sub_active') === '1') {
-			// Subscriber bypass: decode instantly with zero server load
-			var content = decodeBase64Utf8(obfuscated);
-			$container.html(content);
-		} else {
-			// Check access via AJAX
-			$.ajax({
+
+		if (!postId) return;
+
+		$.ajax({
 				url: aeropaywall_vars.ajax_url,
 				type: 'POST',
 				dataType: 'json',
@@ -676,8 +651,10 @@ jQuery(document).ready(function($) {
 				success: function(response) {
 					if (response.success && response.data) {
 						if (response.data.allowed) {
-							var content = decodeBase64Utf8(obfuscated);
-							$container.html(content);
+							$container.html(response.data.content || '');
+
+							// Subscribers and free posts are not metered: no "articles remaining" reminder
+							if (response.data.unmetered) return;
 
 							// Show slide-in remaining articles count notification
 							var count = response.data.views_count || 1;
@@ -720,6 +697,5 @@ jQuery(document).ready(function($) {
 					console.error("AeroPaywall: AJAX check failed", error);
 				}
 			});
-		}
 	});
 });

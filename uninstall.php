@@ -40,6 +40,9 @@ $options_to_delete = array(
 	'aeropaywall_license_status',
 	'aeropaywall_license_cached_data',
 	'aeropaywall_license_grace_start',
+	'aeropaywall_saas_activation_secret',
+	'aeropaywall_payment_review',
+	'aeropaywall_counters_db_version',
 );
 
 foreach ( $options_to_delete as $option ) {
@@ -49,6 +52,7 @@ foreach ( $options_to_delete as $option ) {
 // 3. Drop custom database tables
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}presspaywall_article_reads" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}aeropaywall_article_reads" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}aeropaywall_counters" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 // 4. Delete user metadata created by the plugin
 $wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE '_presspaywall_%' OR meta_key LIKE '_aeropaywall_%'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared

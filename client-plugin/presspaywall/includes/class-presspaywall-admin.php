@@ -1320,6 +1320,12 @@ class PressPaywall_Admin {
 				$value  = (float) $_POST['discount_value'];
 				$expiry = sanitize_text_field( $_POST['discount_expiry'] );
 				$status = sanitize_text_field( $_POST['discount_status'] );
+				$type   = ( 'fixed' === $type ) ? 'fixed' : 'percentage';
+				// Fixed-amount coupons only apply to purchases in this currency
+				$currency = AeroPaywall_Gateways::normalize_currency( isset( $_POST['discount_currency'] ) ? $_POST['discount_currency'] : '' );
+				if ( 'percentage' === $type ) {
+					$value = min( 100.0, $value );
+				}
 
 				if ( empty( $code ) || $value <= 0 ) {
 					echo '<div class="notice notice-error is-dismissible" style="margin-top: 15px;"><p>Please enter a valid coupon code and positive discount value.</p></div>';
@@ -1332,17 +1338,15 @@ class PressPaywall_Admin {
 						'expiry' => $expiry,
 						'status' => $status,
 					);
+					if ( 'fixed' === $type ) {
+						$discounts[ $code ]['currency'] = $currency ? $currency : 'USD';
+					}
 					update_option( 'aeropaywall_discounts', $discounts );
 					
 					// Initialize stats tracking for this code
-					$discount_stats = get_option( 'aeropaywall_discount_stats', array() );
-					if ( ! isset( $discount_stats[ $code ] ) ) {
-						$discount_stats[ $code ] = array(
-							'clicks'        => 0,
-							'registrations' => 0,
-							'subscriptions' => 0,
-						);
-						update_option( 'aeropaywall_discount_stats', $discount_stats );
+					// (adding 0 creates the rows so the code shows up in the tracking table straight away)
+					foreach ( array( 'clicks', 'registrations', 'subscriptions' ) as $ap_metric ) {
+						PressPaywall_Counters::increment( 'discount', $code, $ap_metric, 0 );
 					}
 
 					echo '<div class="notice notice-success is-dismissible" style="margin-top: 15px;"><p>Discount coupon <strong>' . esc_html( $code ) . '</strong> created successfully!</p></div>';
@@ -1402,8 +1406,17 @@ class PressPaywall_Admin {
 							<label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Discount Type</label>
 							<select name="discount_type" style="width: 100%;">
 								<option value="percentage">Percentage (%)</option>
-								<option value="fixed">Fixed Amount ($)</option>
+								<option value="fixed">Fixed Amount</option>
 							</select>
+						</div>
+
+						<div style="margin-bottom: 15px;">
+							<label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Currency (Fixed Amount only)</label>
+							<select name="discount_currency" style="width: 100%;">
+								<option value="USD">USD ($)</option>
+								<option value="NGN">NGN (&#8358;)</option>
+							</select>
+							<p class="description" style="font-size: 11px;">A fixed-amount coupon only applies when the reader pays in this currency.</p>
 						</div>
 
 						<div style="margin-bottom: 15px;">
@@ -1453,7 +1466,7 @@ class PressPaywall_Admin {
 							</thead>
 							<tbody>
 								<?php foreach ( $discounts as $code => $disc ) : 
-									$type_lbl = $disc['type'] === 'percentage' ? '%' : '$';
+									$type_lbl = $disc['type'] === 'percentage' ? '%' : ' ' . AeroPaywall_Gateways::get_coupon_currency( $disc );
 									$expiry_lbl = ! empty( $disc['expiry'] ) ? date( 'Y-m-d', strtotime( $disc['expiry'] ) ) : 'Never';
 									$is_expired = ! empty( $disc['expiry'] ) && time() > strtotime( $disc['expiry'] . ' 23:59:59' );
 									
@@ -3313,6 +3326,7 @@ class PressPaywall_Admin {
 
 							if ( $role === 'b2b_admin' || $role === 'b2b' ) {
 								update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
+								update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
 								$expire_ts = time() + ( 365 * DAY_IN_SECONDS );
 							} else {
 								$expire_ts = time() + ( $exp_days * DAY_IN_SECONDS );
@@ -4315,6 +4329,7 @@ class PressPaywall_Admin {
 
 							if ( $role === 'b2b_admin' || $role === 'b2b' ) {
 								update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
+								update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
 							}
 
 							// Force password change check

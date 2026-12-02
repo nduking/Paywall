@@ -1,4 +1,9 @@
 <?php
+// Developer test script: command line only. Never reachable from the web.
+if ( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit;
+}
 /**
  * Automated Verification Suite for AeroPaywall SaaS Licensing Server & Client.
  * Run in command line to test database states, key registrations, and API hooks.

@@ -918,19 +918,24 @@ class PressPaywall_Shortcodes {
 											<span class="price-cycle" style="font-size: 14px; color: #64748b;">/ <?php echo ucfirst( $b2b_cycle ); ?> per seat</span>
 										</div>
 
+										<?php
+										// Prefill from a corporate request saved at signup (not yet paid)
+										$ap_pending_b2b = get_user_meta( $user_id, '_aeropaywall_b2b_pending', true );
+										$ap_pending_b2b = is_array( $ap_pending_b2b ) ? $ap_pending_b2b : array();
+										?>
 										<div class="aeropaywall-upgrade-b2b-fields" style="text-align: left; margin-bottom: 25px; display: grid; gap: 20px;">
 											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
 												<label for="ap_upgrade_company" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Company / Organization Name</label>
-												<input type="text" id="ap_upgrade_company" placeholder="e.g. Acme Corp" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+												<input type="text" id="ap_upgrade_company" value="<?php echo esc_attr( isset( $ap_pending_b2b['company'] ) ? $ap_pending_b2b['company'] : '' ); ?>" placeholder="e.g. Acme Corp" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
 											</div>
 											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
 												<label for="ap_upgrade_b2b_domains" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Whitelisted Email Domain(s)</label>
-												<input type="text" id="ap_upgrade_b2b_domains" placeholder="e.g. acme.com" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+												<input type="text" id="ap_upgrade_b2b_domains" value="<?php echo esc_attr( ! empty( $ap_pending_b2b['domains'] ) ? implode( ', ', $ap_pending_b2b['domains'] ) : '' ); ?>" placeholder="e.g. acme.com" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
 												<p class="ap-field-hint" style="font-size: 12px; color: #64748b; margin-top: 6px; line-height: 1.4;">Comma-separated domains (e.g. company.com, team.org) for automatic employee linkage.</p>
 											</div>
 											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
 												<label for="ap_b2b_upgrade_seats" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Number of Seats (Users)</label>
-												<input type="number" id="ap_b2b_upgrade_seats" value="10" min="1" step="1" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+												<input type="number" id="ap_b2b_upgrade_seats" value="<?php echo esc_attr( ! empty( $ap_pending_b2b['seats'] ) ? (int) $ap_pending_b2b['seats'] : 10 ); ?>" min="1" step="1" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
 												<p class="ap-field-hint" style="font-size: 12px; color: #64748b; margin-top: 6px; line-height: 1.4;">Define the total employee allocations capacity.</p>
 											</div>
 										</div>
@@ -983,7 +988,7 @@ class PressPaywall_Shortcodes {
 												</form>
 											<?php endif; ?>
 
-											<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) ) : ?>
+											<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) && AeroPaywall_Gateways::mock_payments_enabled() ) : ?>
 												<form action="" method="post" id="upgrade-b2b-mock-form" style="margin-bottom: 0;">
 													<?php wp_nonce_field( 'ap_mock_upgrade_nonce', 'ap_nonce' ); ?>
 													<input type="hidden" name="ap_action" value="mock_upgrade">
@@ -1592,6 +1597,12 @@ class PressPaywall_Shortcodes {
 		if ( $_POST['ap_action'] === 'login' ) {
 			check_admin_referer( 'ap_login_nonce', 'ap_nonce' );
 
+			// Slow down password guessing: 10 failed sign-ins per IP per 15 minutes.
+			if ( PressPaywall_Paywall::throttle_exceeded( 'login_fail', 10 ) ) {
+				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Too many failed sign-in attempts. Please wait 15 minutes and try again.' ) ) );
+				exit;
+			}
+
 			$info                  = array();
 			$info['user_login']    = sanitize_text_field( $_POST['ap_log'] );
 			$info['user_password'] = $_POST['ap_pwd'];
@@ -1600,8 +1611,18 @@ class PressPaywall_Shortcodes {
 			$user_signon = wp_signon( $info, false );
 
 			if ( is_wp_error( $user_signon ) ) {
-				$err_msg = rawurlencode( $user_signon->get_error_message() );
-				wp_safe_redirect( add_query_arg( 'ap_error', $err_msg ) );
+				PressPaywall_Paywall::throttle_hit( 'login_fail', 15 * MINUTE_IN_SECONDS );
+
+				// Don't reveal whether the username/email exists: one message for every credential failure.
+				$code = $user_signon->get_error_code();
+				if ( in_array( $code, array( 'empty_username', 'empty_password' ), true ) ) {
+					$message = 'Please enter your username or email and your password.';
+				} elseif ( in_array( $code, array( 'invalid_username', 'invalid_email', 'incorrect_password', 'authentication_failed' ), true ) ) {
+					$message = 'The username/email or password is incorrect.';
+				} else {
+					$message = wp_strip_all_tags( $user_signon->get_error_message() );
+				}
+				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $message ) ) );
 				exit;
 			} else {
 				// Login successful, redirect to profile or home
@@ -1622,16 +1643,19 @@ class PressPaywall_Shortcodes {
 				exit;
 			}
 
-			// Generate reset key and send native WP core reset email
-			$errors = retrieve_password( $login );
-
-			if ( is_wp_error( $errors ) ) {
-				wp_safe_redirect( add_query_arg( array( 'action' => 'forgot', 'ap_error' => rawurlencode( $errors->get_error_message() ) ) ) );
-				exit;
-			} else {
-				wp_safe_redirect( add_query_arg( array( 'ap_msg' => rawurlencode( 'We have sent a reset password link to your email address.' ) ) ) );
+			// Limit reset emails per IP (stops the form being used to spam inboxes or probe accounts).
+			if ( PressPaywall_Paywall::throttle_exceeded( 'password_reset', 5 ) ) {
+				wp_safe_redirect( add_query_arg( array( 'action' => 'forgot', 'ap_error' => rawurlencode( 'Too many reset requests. Please try again later.' ) ) ) );
 				exit;
 			}
+			PressPaywall_Paywall::throttle_hit( 'password_reset', HOUR_IN_SECONDS );
+
+			// Generate reset key and send native WP core reset email
+			retrieve_password( $login );
+
+			// Same response whether or not the account exists, so this form can't be used to discover accounts.
+			wp_safe_redirect( add_query_arg( array( 'ap_msg' => rawurlencode( 'If an account matches that username or email, we have sent a password reset link to its email address.' ) ) ) );
+			exit;
 		}
 
 		// 3. Process actual password resets
@@ -1724,11 +1748,21 @@ class PressPaywall_Shortcodes {
 			}
 		}
 
+		// Throttle signup attempts per IP, so the form can't be used at scale to probe which emails have accounts.
+		if ( PressPaywall_Paywall::throttle_exceeded( 'register_attempt', 20 ) ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Too many attempts. Please try again later.' ) ) );
+			exit;
+		}
+		PressPaywall_Paywall::throttle_hit( 'register_attempt', HOUR_IN_SECONDS );
+
 		// Create user
 		$user_id = wp_create_user( $username, $pass, $email );
 
 		if ( is_wp_error( $user_id ) ) {
-			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $user_id->get_error_message() ) ) );
+			$message = ( 'existing_user_email' === $user_id->get_error_code() )
+				? 'We couldn\'t create a new account with that email. If you already have one, please sign in.'
+				: wp_strip_all_tags( $user_id->get_error_message() );
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $message ) ) );
 			exit;
 		}
 
@@ -1778,10 +1812,9 @@ class PressPaywall_Shortcodes {
 			$coupon = isset( $_COOKIE['ap_discount_code'] ) ? sanitize_text_field( $_COOKIE['ap_discount_code'] ) : '';
 			if ( ! empty( $coupon ) ) {
 				update_user_meta( $user_id, '_aeropaywall_discount_code', $coupon );
-				$discount_stats = get_option( 'aeropaywall_discount_stats', array() );
-				if ( isset( $discount_stats[ $coupon ] ) ) {
-					$discount_stats[ $coupon ]['registrations']++;
-					update_option( 'aeropaywall_discount_stats', $discount_stats );
+				$ap_discounts = get_option( 'aeropaywall_discounts', array() );
+				if ( is_array( $ap_discounts ) && isset( $ap_discounts[ strtoupper( $coupon ) ] ) ) {
+					PressPaywall_Counters::increment( 'discount', strtoupper( $coupon ), 'registrations' );
 				}
 			}
 
@@ -1811,30 +1844,15 @@ class PressPaywall_Shortcodes {
 			update_user_meta( $user_id, '_aeropaywall_job_title', $job_title );
 
 			$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
-			$domains     = array();
+			$seats       = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
 
-			if ( ! empty( $raw_domains ) ) {
-				$exploded = explode( ',', $raw_domains );
-				foreach ( $exploded as $domain ) {
-					$domains[] = strtolower( trim( $domain ) );
-				}
-			}
-
-			// Call B2B system
-			$b2b = new AeroPaywall_B2B();
-			$b2b->setup_b2b_admin( $user_id, $domains );
-
-			// Save seats limit
-			$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
-			if ( $seats < 1 ) {
-				$seats = 1;
-			}
-			update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
-			update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
+			// Record the corporate request only. B2B admin rights, seats and access are granted
+			// after a verified payment from the "Upgrade Account" tab.
+			AeroPaywall_Gateways::save_pending_b2b( $user_id, $company, $raw_domains, $seats );
 
 			// Save selected currency
-			$selected_currency = isset( $_POST['ap_currency'] ) ? sanitize_text_field( $_POST['ap_currency'] ) : 'USD';
-			update_user_meta( $user_id, '_aeropaywall_billing_currency', $selected_currency );
+			$selected_currency = AeroPaywall_Gateways::normalize_currency( isset( $_POST['ap_currency'] ) ? $_POST['ap_currency'] : '' );
+			update_user_meta( $user_id, '_aeropaywall_billing_currency', $selected_currency ? $selected_currency : 'USD' );
 
 			// Track conversion source post
 			$src_post_id = isset( $_POST['ap_src'] ) ? (int) $_POST['ap_src'] : 0;
@@ -1857,10 +1875,9 @@ class PressPaywall_Shortcodes {
 			$coupon = isset( $_COOKIE['ap_discount_code'] ) ? sanitize_text_field( $_COOKIE['ap_discount_code'] ) : '';
 			if ( ! empty( $coupon ) ) {
 				update_user_meta( $user_id, '_aeropaywall_discount_code', $coupon );
-				$discount_stats = get_option( 'aeropaywall_discount_stats', array() );
-				if ( isset( $discount_stats[ $coupon ] ) ) {
-					$discount_stats[ $coupon ]['registrations']++;
-					update_option( 'aeropaywall_discount_stats', $discount_stats );
+				$ap_discounts = get_option( 'aeropaywall_discounts', array() );
+				if ( is_array( $ap_discounts ) && isset( $ap_discounts[ strtoupper( $coupon ) ] ) ) {
+					PressPaywall_Counters::increment( 'discount', strtoupper( $coupon ), 'registrations' );
 				}
 			}
 
@@ -1959,139 +1976,72 @@ class PressPaywall_Shortcodes {
 				update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
 			}
 
-			if ( $plan_tier === 'b2b' ) {
-				$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
-				$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
-				$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
-				if ( $seats < 1 ) {
-					$seats = 1;
-				}
+			// Coupon from the checkout form, falling back to a tracked discount link
+			$coupon = isset( $_POST['ap_coupon_code'] ) ? sanitize_text_field( $_POST['ap_coupon_code'] ) : '';
+			if ( '' === $coupon && isset( $_COOKIE['ap_discount_code'] ) ) {
+				$coupon = sanitize_text_field( $_COOKIE['ap_discount_code'] );
+			}
 
-				update_user_meta( $user_id, '_aeropaywall_company', $company );
-				update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
-				
-				$domains = array();
-				if ( ! empty( $raw_domains ) ) {
-					$exploded = explode( ',', $raw_domains );
-					foreach ( $exploded as $domain ) {
-						$domains[] = strtolower( trim( $domain ) );
-					}
-				}
-				$b2b = new AeroPaywall_B2B();
-				$b2b->setup_b2b_admin( $user_id, $domains );
+			if ( $plan_tier === 'b2b' ) {
+				// Pending request only: admin rights and seats are granted by the verified Stripe webhook.
+				AeroPaywall_Gateways::save_pending_b2b(
+					$user_id,
+					isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '',
+					isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '',
+					isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1
+				);
 			}
 
 			$gateways = new AeroPaywall_Gateways();
-			$url      = $gateways->process_stripe_checkout( $user_id, $plan_tier );
+			$url      = $gateways->process_stripe_checkout( $user_id, $plan_tier, $coupon );
 
 			if ( is_wp_error( $url ) ) {
-				$tab = ( empty( $b2b_role ) && empty( $b2b_parent ) ) ? 'upgrade-account' : 'subscribe';
+				$b2b_role   = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
+				$b2b_parent = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+				$tab        = ( empty( $b2b_role ) && empty( $b2b_parent ) ) ? 'upgrade-account' : 'subscribe';
 				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $url->get_error_message() ) ) . '#' . $tab );
 				exit;
 			}
+
+			// Send the buyer to Stripe's hosted checkout page
+			wp_redirect( $url );
+			exit;
 		}
 
-		// Mock Upgrade action handler
+		// Mock Upgrade action handler — development only (see AeroPaywall_Gateways::mock_payments_enabled()).
 		if ( $_POST['ap_action'] === 'mock_upgrade' ) {
 			check_admin_referer( 'ap_mock_upgrade_nonce', 'ap_nonce' );
 
-			$plan_tier = isset( $_POST['ap_plan_tier'] ) ? sanitize_key( $_POST['ap_plan_tier'] ) : 'monthly';
-			$currency  = isset( $_POST['ap_currency'] ) ? strtoupper( sanitize_key( $_POST['ap_currency'] ) ) : '';
-			if ( in_array( $currency, array( 'USD', 'NGN' ) ) ) {
-				update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
+			if ( ! AeroPaywall_Gateways::mock_payments_enabled() ) {
+				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Online payments are not available yet. Please contact the site administrator.' ) ) );
+				exit;
 			}
-			$settings = get_option( 'aeropaywall_settings', array() );
-			$currency = get_user_meta( $user_id, '_aeropaywall_billing_currency', true );
-			if ( empty( $currency ) ) {
-				$currency = isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD';
-			}
-			$is_ngn = ( strtoupper( $currency ) === 'NGN' );
 
-			$duration = 30;
-			$price    = 9.99;
+			$plan_tier = isset( $_POST['ap_plan_tier'] ) ? sanitize_key( $_POST['ap_plan_tier'] ) : 'monthly';
+			$currency  = AeroPaywall_Gateways::normalize_currency( isset( $_POST['ap_currency'] ) ? $_POST['ap_currency'] : '' );
+			if ( '' === $currency ) {
+				$currency = AeroPaywall_Gateways::normalize_currency( get_user_meta( $user_id, '_aeropaywall_billing_currency', true ) ) ?: 'USD';
+			}
 
 			if ( $plan_tier === 'b2b' ) {
-				$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
-				$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
-				$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
-				if ( $seats < 1 ) {
-					$seats = 1;
-				}
-
-				update_user_meta( $user_id, '_aeropaywall_company', $company );
-				update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
-				
-				$domains = array();
-				if ( ! empty( $raw_domains ) ) {
-					$exploded = explode( ',', $raw_domains );
-					foreach ( $exploded as $domain ) {
-						$domains[] = strtolower( trim( $domain ) );
-					}
-				}
-				$b2b = new AeroPaywall_B2B();
-				$b2b->setup_b2b_admin( $user_id, $domains );
-
-				$b2b_price = $is_ngn 
-					? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
-					: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
-				
-				$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
-				$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
-				$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
-
-				$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
-				$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
-				$price            = $price_per_seat * $seats;
-				
-				$duration = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
-			} elseif ( strpos( $plan_tier, 'custom_' ) === 0 ) {
-				$custom_idx = (int) str_replace( 'custom_', '', $plan_tier );
-				$custom_plans = isset( $settings['custom_plans'] ) ? $settings['custom_plans'] : array();
-				if ( isset( $custom_plans[ $custom_idx ] ) ) {
-					$cplan = $custom_plans[ $custom_idx ];
-					$duration = isset( $cplan['days'] ) ? (int) $cplan['days'] : 30;
-					if ( $is_ngn ) {
-						$price = isset( $cplan['price_ngn'] ) ? (float) $cplan['price_ngn'] : 0.0;
-					} else {
-						$price = isset( $cplan['price_usd'] ) ? (float) $cplan['price_usd'] : 0.0;
-					}
-				}
-			} else {
-				switch ( $plan_tier ) {
-					case 'quarterly':
-						$duration = 90;
-						break;
-					case 'biannually':
-						$duration = 182;
-						break;
-					case 'annually':
-						$duration = 365;
-						break;
-					case 'lifetime':
-						$duration = 36500;
-						break;
-				}
-
-				if ( $is_ngn ) {
-					$price = isset( $settings[ 'b2c_ngn_price_' . $plan_tier ] ) ? (float) $settings[ 'b2c_ngn_price_' . $plan_tier ] : 7999.0;
-				} else {
-					$price = isset( $settings[ 'b2c_price_' . $plan_tier ] ) ? (float) $settings[ 'b2c_price_' . $plan_tier ] : 9.99;
-				}
+				AeroPaywall_Gateways::save_pending_b2b(
+					$user_id,
+					isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '',
+					isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '',
+					isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1
+				);
 			}
 
-			// Apply coupon discount if set
-			$coupon = isset( $_POST['ap_coupon_code'] ) ? strtoupper( sanitize_text_field( $_POST['ap_coupon_code'] ) ) : '';
-			if ( empty( $coupon ) ) {
-				$coupon = isset( $_COOKIE['ap_discount_code'] ) ? strtoupper( sanitize_text_field( $_COOKIE['ap_discount_code'] ) ) : '';
-			}
-			if ( ! empty( $coupon ) ) {
-				$price = AeroPaywall_Gateways::get_discounted_price( $price, $coupon );
-				update_user_meta( $user_id, '_aeropaywall_discount_code', $coupon );
+			$coupon = isset( $_POST['ap_coupon_code'] ) ? sanitize_text_field( $_POST['ap_coupon_code'] ) : '';
+			$seats  = ( $plan_tier === 'b2b' ) ? AeroPaywall_Gateways::get_requested_b2b_seats( $user_id ) : 0;
+			$quote  = AeroPaywall_Gateways::get_plan_quote( $user_id, $plan_tier, $currency, $coupon, $seats );
+
+			if ( is_wp_error( $quote ) ) {
+				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $quote->get_error_message() ) ) );
+				exit;
 			}
 
-			$expire_time = time() + ( $duration * DAY_IN_SECONDS );
-			update_user_meta( $user_id, '_aeropaywall_plan_tier', $plan_tier );
-			AeroPaywall_Gateways::activate_subscriber( $user_id, $expire_time, 'mock', 'mock_sub_' . uniqid(), $price );
+			AeroPaywall_Gateways::complete_purchase( $user_id, $quote, 'mock', 'mock_sub_' . uniqid() );
 
 			wp_safe_redirect( add_query_arg( 'ap_msg', rawurlencode( 'Your account has been successfully upgraded!' ) ) . '#overview' );
 			exit;
@@ -2223,6 +2173,12 @@ class PressPaywall_Shortcodes {
 					exit;
 				}
 
+				// Admins may only whitelist their own organisation's domain (that of their account email).
+				if ( ! AeroPaywall_B2B::is_domain_allowed_for_admin( $user_id, $new_domain ) ) {
+					wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'You can only whitelist your own company domain (the one in your account email) or its subdomains. Contact support to add other domains.' ) ) );
+					exit;
+				}
+
 				$domains = get_user_meta( $user_id, '_aeropaywall_b2b_domains', true );
 				if ( ! is_array( $domains ) ) {
 					$domains = array();
@@ -2332,8 +2288,8 @@ class PressPaywall_Shortcodes {
 				}
 
 				// Fetch current members & invites for validation
-				$seats_limit = (int) get_user_meta( $user_id, '_aeropaywall_b2b_seats', true );
-				
+				$seats_limit = AeroPaywall_B2B::get_seat_limit( $user_id );
+
 				$success_count = 0;
 				$skipped_count = 0;
 				$failed_limit  = 0;
@@ -2369,11 +2325,9 @@ class PressPaywall_Shortcodes {
 					}
 
 					// Enforce seat limits
-					if ( $seats_limit > 0 ) {
-						if ( ( count( $members ) + count( $invites ) ) >= $seats_limit ) {
-							$failed_limit++;
-							continue;
-						}
+					if ( ( count( $members ) + count( $invites ) ) >= $seats_limit ) {
+						$failed_limit++;
+						continue;
 					}
 
 					// Invite member
@@ -2653,7 +2607,7 @@ class PressPaywall_Shortcodes {
 								</form>
 							<?php endif; ?>
 
-							<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) ) : ?>
+							<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) && AeroPaywall_Gateways::mock_payments_enabled() ) : ?>
 								<form action="" method="post" style="margin-bottom: 12px;">
 									<?php wp_nonce_field( 'ap_mock_upgrade_nonce', 'ap_nonce' ); ?>
 									<input type="hidden" name="ap_action" value="mock_upgrade">

@@ -1,4 +1,9 @@
 <?php
+// Developer test script: command line only. Never reachable from the web.
+if ( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit;
+}
 /**
  * Test script for Paystack, Flutterwave, and User Categorization filters
  */

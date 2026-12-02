@@ -183,6 +183,8 @@ class PressPaywall_SaaS_Client {
 		$settings['saas_license_status'] = 'active';
 		$settings['saas_license_expiry'] = isset( $body['expire_date'] ) ? $body['expire_date'] : '';
 		$settings['saas_plan_tier']      = isset( $body['plan_tier'] ) ? $body['plan_tier'] : 'Standard SaaS';
+		// Proof that this site performed the activation; the server requires it to deactivate.
+		update_option( 'aeropaywall_saas_activation_secret', isset( $body['activation_secret'] ) ? sanitize_text_field( $body['activation_secret'] ) : '', false );
 
 		update_option( 'aeropaywall_settings', $settings );
 		set_transient( 'aeropaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
@@ -221,14 +223,16 @@ class PressPaywall_SaaS_Client {
 					'sslverify' => apply_filters( 'aeropaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
 					'headers'   => array( 'Content-Type' => 'application/json' ),
 					'body'      => json_encode( array(
-						'license_key'   => $license_key,
-						'client_domain' => $domain,
+						'license_key'       => $license_key,
+						'client_domain'     => $domain,
+						'activation_secret' => (string) get_option( 'aeropaywall_saas_activation_secret', '' ),
 					) ),
 				)
 			);
 		}
 
 		// Clear local values
+		delete_option( 'aeropaywall_saas_activation_secret' );
 		$settings['saas_license_key']    = '';
 		$settings['saas_license_status'] = 'inactive';
 		$settings['saas_license_expiry'] = '';
