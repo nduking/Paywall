@@ -1,4 +1,9 @@
 <?php
+// Test/debug script: command line only, never over the web.
+if ( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit;
+}
 ob_start();
 setcookie('testcookie', 'hello');
 header('X-Custom-Test: yes');

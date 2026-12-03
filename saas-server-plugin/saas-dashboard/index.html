@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>AeroPaywall SaaS - Super Admin Control Center</title>
+	
+	<!-- Premium Fonts -->
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+	
+	<!-- ChartJS CDN for Premium Reports -->
+	<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+	
+	<!-- Custom Vanilla CSS Style Sheet Link -->
+	<link rel="stylesheet" href="index.css">
+</head>
+<body class="dark-theme">
+
+	<!-- ---------------------------------------------------- -->
+	<!-- SERVER CONNECTION MODAL (AUTH GATE) -->
+	<!-- ---------------------------------------------------- -->
+	<div id="auth-gate" class="modal-backdrop show">
+		<div class="auth-card">
+			<div class="auth-header">
+				<div class="logo-circle">⚡</div>
+				<h2>AeroPaywall SaaS</h2>
+				<p>Connect to your central licensing server</p>
+			</div>
+			
+			<form id="auth-form">
+				<div class="form-group">
+					<label for="server-url">Central Server URL</label>
+					<input type="url" id="server-url" required placeholder="https://your-main-site.com" value="https://corporate-demo.com">
+				</div>
+				<div class="form-group">
+					<label for="admin-token">License Key, or Super Admin username:application password</label>
+					<input type="password" id="admin-token" required placeholder="AP-XXXX-XXXX-XXXX-XXXX or admin:xxxx xxxx xxxx xxxx xxxx xxxx">
+					<div class="password-toggle" id="auth-pass-toggle">👁️</div>
+				</div>
+				
+				<div class="error-msg" id="auth-error">Invalid server response. Please try again.</div>
+				
+				<button type="submit" class="btn-primary auth-submit-btn">Connect & Authenticate</button>
+				<button type="button" class="btn-secondary demo-mode-btn" id="demo-btn">Explore in Demo Mode</button>
+			</form>
+		</div>
+	</div>
+
+	<!-- ---------------------------------------------------- -->
+	<!-- MAIN APPLICATION GRID -->
+	<!-- ---------------------------------------------------- -->
+	<div class="app-container" id="app-wrapper">
+		
+		<!-- 1. SIDEBAR NAVIGATION -->
+		<aside class="sidebar">
+			<div class="sidebar-brand">
+				<span class="brand-icon">💎</span>
+				<div class="brand-text">
+					<h1>AeroPaywall</h1>
+					<span>SaaS Control Center</span>
+				</div>
+			</div>
+			
+			<!-- Admin Navigation -->
+			<nav class="sidebar-menu" id="admin-nav">
+				<a href="#" class="menu-item active" data-target="panel-overview">
+					<span class="menu-icon">📊</span> Overview
+				</a>
+				<a href="#" class="menu-item" data-target="panel-licenses">
+					<span class="menu-icon">🔑</span> License Keys
+				</a>
+				<a href="#" class="menu-item" data-target="panel-admin-tickets">
+					<span class="menu-icon">✉️</span> Support Tickets
+				</a>
+				<a href="#" class="menu-item" data-target="panel-api">
+					<span class="menu-icon">🔌</span> API Endpoints
+				</a>
+				<a href="#" class="menu-item" data-target="panel-settings">
+					<span class="menu-icon">⚙️</span> SaaS Settings
+				</a>
+			</nav>
+			
+			<!-- Customer Navigation -->
+			<nav class="sidebar-menu" id="customer-nav" style="display:none;">
+				<a href="#" class="menu-item active" data-target="panel-customer-license">
+					<span class="menu-icon">💳</span> My License
+				</a>
+				<a href="#" class="menu-item" data-target="panel-customer-tickets">
+					<span class="menu-icon">✉️</span> Support Tickets
+				</a>
+				<a href="#" class="menu-item" data-target="panel-customer-help">
+					<span class="menu-icon">❓</span> Help & FAQs
+				</a>
+			</nav>
+			
+			<div class="sidebar-footer">
+				<div class="server-badge">
+					<span class="dot active"></span>
+					<span class="server-name" id="connected-server">Demo Server</span>
+				</div>
+				<button class="logout-btn" id="disconnect-btn">Disconnect Portal</button>
+			</div>
+		</aside>
+		
+		<!-- 2. MAIN WORKSPACE CONTENT -->
+		<main class="main-content">
+			
+			<!-- Header Bar -->
+			<header class="main-header">
+				<div class="header-left">
+					<h2 id="current-panel-title">Overview Dashboard</h2>
+					<p id="current-panel-desc">Operational health, ARR projections, and activations statistics</p>
+				</div>
+				<div class="header-right">
+					<div class="connection-status-pill" id="demo-pill">DEMO OFFLINE MODE</div>
+					<div class="admin-avatar">SA</div>
+				</div>
+			</header>
+			
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: OVERVIEW -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section active" id="panel-overview">
+				
+				<!-- Stats Widgets Grid -->
+				<div class="stats-grid">
+					<div class="stat-card">
+						<div class="stat-icon icon-blue">🌐</div>
+						<div class="stat-data">
+							<h3>Active Domains</h3>
+							<span class="stat-value" id="val-active-domains">0</span>
+							<span class="stat-change text-green">↑ 12% vs last month</span>
+						</div>
+					</div>
+					<div class="stat-card">
+						<div class="stat-icon icon-green">💳</div>
+						<div class="stat-data">
+							<h3>Projected ARR</h3>
+							<span class="stat-value" id="val-projected-arr">$0</span>
+							<span class="stat-change text-green">↑ 8.5% YoY</span>
+						</div>
+					</div>
+					<div class="stat-card">
+						<div class="stat-icon icon-yellow">🔑</div>
+						<div class="stat-data">
+							<h3>Total Keys Issued</h3>
+							<span class="stat-value" id="val-total-keys">0</span>
+							<span class="stat-change text-slate">Across 3 Plan Tiers</span>
+						</div>
+					</div>
+					<div class="stat-card">
+						<div class="stat-icon icon-red">⚠️</div>
+						<div class="stat-data">
+							<h3>Expired / Suspended</h3>
+							<span class="stat-value" id="val-suspended-keys">0</span>
+							<span class="stat-change text-red">Requires Attention</span>
+						</div>
+					</div>
+				</div>
+				
+				<!-- Analytics Charts Grid -->
+				<div class="charts-grid">
+					<div class="chart-card">
+						<div class="card-header">
+							<h4>Domain Activations Timeline</h4>
+							<span class="chart-range">Last 6 Months</span>
+						</div>
+						<div class="chart-wrapper">
+							<canvas id="activationsChart"></canvas>
+						</div>
+					</div>
+					<div class="chart-card">
+						<div class="card-header">
+							<h4>Revenue Split by Plan Tiers</h4>
+							<span class="chart-range">Current ARR</span>
+						</div>
+						<div class="chart-wrapper pie-chart-wrapper">
+							<canvas id="revenuePieChart"></canvas>
+						</div>
+					</div>
+				</div>
+				
+				<!-- Recent Validation Requests -->
+				<div class="card-large">
+					<div class="card-header">
+						<h4>Recent Verification API Logs</h4>
+						<button class="btn-text" id="refresh-logs-btn">Clear Logs</button>
+					</div>
+					<div class="table-container">
+						<table class="data-table">
+							<thead>
+								<tr>
+									<th>Timestamp</th>
+									<th>Domain</th>
+									<th>License Key</th>
+									<th>Request Type</th>
+									<th>API Status</th>
+									<th>Latency</th>
+								</tr>
+							</thead>
+							<tbody id="api-logs-body">
+								<!-- Dynamically populated -->
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: LICENSE KEYS -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-licenses">
+				
+				<div class="card-large">
+					<div class="table-actions-bar">
+						<div class="search-box">
+							<span class="search-icon">🔍</span>
+							<input type="text" id="search-licenses-input" placeholder="Search by domain, key, or email...">
+						</div>
+						<button class="btn-primary" id="open-create-license-modal">＋ Issue New License Key</button>
+					</div>
+					
+					<div class="table-container">
+						<table class="data-table">
+							<thead>
+								<tr>
+									<th>License Key</th>
+									<th>Plan Tier</th>
+									<th>Linked Domain</th>
+									<th>Owner Email</th>
+									<th>Expiry Date</th>
+									<th>Status</th>
+									<th>Actions</th>
+								</tr>
+							</thead>
+							<tbody id="licenses-table-body">
+								<!-- Dynamically populated -->
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: API ENDPOINTS -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-api">
+				
+				<div class="api-grid">
+					<div class="api-card">
+						<div class="api-card-header">
+							<span class="api-method method-post">POST</span>
+							<code class="api-path">/wp-json/aeropaywall/v1/activate</code>
+						</div>
+						<p class="api-description">Used by client installations to bind and register a license key to their domain name.</p>
+						<div class="api-payloads">
+							<h5>Expected Request Body (JSON):</h5>
+							<pre><code>{
+  "license_key": "AP-XXXX-XXXX-XXXX-XXXX",
+  "client_domain": "client-site.com"
+}</code></pre>
+							<h5>Success Response (200 OK):</h5>
+							<pre><code>{
+  "success": true,
+  "message": "License key activated successfully.",
+  "expire_date": "2027-07-05 20:30:00",
+  "plan_tier": "Standard SaaS"
+}</code></pre>
+						</div>
+					</div>
+					
+					<div class="api-card">
+						<div class="api-card-header">
+							<span class="api-method method-post">POST</span>
+							<code class="api-path">/wp-json/aeropaywall/v1/validate</code>
+						</div>
+						<p class="api-description">Called dynamically by client transients to re-verify domain bounds and renewal expiration times.</p>
+						<div class="api-payloads">
+							<h5>Expected Request Body (JSON):</h5>
+							<pre><code>{
+  "license_key": "AP-XXXX-XXXX-XXXX-XXXX",
+  "client_domain": "client-site.com"
+}</code></pre>
+							<h5>Success Response (200 OK):</h5>
+							<pre><code>{
+  "valid": true,
+  "status": "active",
+  "plan_tier": "Standard SaaS",
+  "expire_date": "2027-07-05 20:30:00",
+  "message": "License is active and valid."
+}</code></pre>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: SAAS SETTINGS -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-settings">
+				<div class="card-large settings-form-container">
+					<form id="saas-settings-form">
+						<h3 class="settings-section-title">License Configurations</h3>
+						
+						<div class="form-row">
+							<div class="form-group">
+								<label for="set-default-duration">Default License Duration (Days)</label>
+								<input type="number" id="set-default-duration" value="365" min="1">
+							</div>
+							<div class="form-group">
+								<label for="set-grace-period">Grace Period (Days)</label>
+								<input type="number" id="set-grace-period" value="7" min="0">
+							</div>
+						</div>
+						
+						<div class="form-group">
+							<label for="set-allowed-activations">Default Allowed Activations per Key</label>
+							<select id="set-allowed-activations">
+								<option value="1" selected>Single Site (Standard)</option>
+								<option value="3">Multi-Site (Developer)</option>
+								<option value="999">Unlimited Sites (Enterprise)</option>
+							</select>
+						</div>
+						
+						<hr class="form-divider">
+						
+						<h3 class="settings-section-title">Renewal Reminders Settings</h3>
+						<div class="form-group checkbox-group">
+							<input type="checkbox" id="set-enable-warnings" checked>
+							<label for="set-enable-warnings">Enable Automated Pre-Expiry Warning Emails</label>
+						</div>
+						
+						<div class="form-row">
+							<div class="form-group">
+								<label for="set-warning-1">First Warning Trigger (Days before)</label>
+								<input type="number" id="set-warning-1" value="30">
+							</div>
+							<div class="form-group">
+								<label for="set-warning-2">Second Warning Trigger (Days before)</label>
+								<input type="number" id="set-warning-2" value="7">
+							</div>
+						</div>
+						
+						<button type="submit" class="btn-primary save-settings-btn">Save Configurations</button>
+					</form>
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: SUPER ADMIN TICKETS MANAGER -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-admin-tickets">
+				<div class="card-large">
+					<div class="card-header">
+						<h4>All Customer Support Tickets</h4>
+					</div>
+					<div class="table-container">
+						<table class="data-table">
+							<thead>
+								<tr>
+									<th>Ticket ID</th>
+									<th>Date</th>
+									<th>Domain</th>
+									<th>Subject</th>
+									<th>Priority</th>
+									<th>Status</th>
+									<th>Actions</th>
+								</tr>
+							</thead>
+							<tbody id="admin-tickets-table-body">
+								<!-- Dynamically populated -->
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: CUSTOMER LICENSE OVERVIEW -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-customer-license">
+				<div class="card-large" style="max-width:800px;">
+					<h3 style="font-family:'Outfit'; font-size:20px; margin-bottom:15px;">License Subscription Profile</h3>
+					<div style="background:rgba(37,99,235,0.1); border:1px solid #2563eb; padding:20px; border-radius:10px; margin-bottom:20px;">
+						<p style="margin:0; font-size:14px;">Connected Domain: <strong id="cust-domain">Loading...</strong></p>
+						<h2 style="font-family:'Outfit'; font-size:32px; margin:10px 0; color:#fff;" id="cust-key">AP-XXXX-XXXX</h2>
+						<p style="margin:0 0 10px 0; font-size:14px;">Plan Tier: <strong id="cust-plan">Loading...</strong></p>
+						<p style="margin:0; font-size:13px; color:#94a3b8;">Subscription Expiration: <span id="cust-expiry">N/A</span> | Status: <span id="cust-status" style="text-transform:uppercase; font-weight:700; color:#10b981;">Active</span></p>
+					</div>
+
+					<h4 style="margin-top:30px; margin-bottom:10px; font-size:15px;">License Security Details</h4>
+					<p style="font-size:13px; color:#94a3b8; line-height:1.6;">
+						This license is cryptographically bound to your hostname. If you require moving your website to another server domain or need local development overrides, deactivate the key from your WordPress settings page first before reactivating on the new target.
+					</p>
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: CUSTOMER TICKETS MANAGER -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-customer-tickets">
+				<div class="stats-grid" style="grid-template-columns: 1fr 2fr; gap:24px; align-items: start;">
+					
+					<!-- Ticket Submission Form -->
+					<div class="card-large" style="margin-top:0;">
+						<h4 style="margin-bottom:15px; font-family:'Outfit';">Submit Support Ticket</h4>
+						<form id="customer-ticket-form">
+							<div class="form-group">
+								<label for="cust-subject">Ticket Subject</label>
+								<input type="text" id="cust-subject" required placeholder="Describe core issue in few words" style="background:#0f172a; color:#fff; border:1px solid #334155;">
+							</div>
+							<div class="form-group">
+								<label for="cust-priority">Priority Level</label>
+								<select id="cust-priority" style="background:#0f172a; color:#fff; border:1px solid #334155;">
+									<option value="low">Low Priority</option>
+									<option value="medium" selected>Medium Priority</option>
+									<option value="high">High Priority</option>
+								</select>
+							</div>
+							<div class="form-group">
+								<label for="cust-desc">Details of Problem</label>
+								<textarea id="cust-desc" rows="5" required placeholder="Detail your issue, error codes, steps to reproduce..." style="background:#0f172a; color:#fff; border:1px solid #334155; width:100%; border-radius:6px; padding:10px;"></textarea>
+							</div>
+							<button type="submit" class="btn-primary" style="width:100%; margin-top:10px;">Submit Ticket</button>
+						</form>
+					</div>
+
+					<!-- Submitted Tickets History -->
+					<div class="card-large" style="margin-top:0;">
+						<h4 style="margin-bottom:15px; font-family:'Outfit';">Your Ticket History</h4>
+						<div class="table-container">
+							<table class="data-table" style="font-size:12px;">
+								<thead>
+									<tr>
+										<th>ID</th>
+										<th>Subject</th>
+										<th>Priority</th>
+										<th>Status</th>
+										<th>Admin Reply</th>
+									</tr>
+								</thead>
+								<tbody id="customer-tickets-table-body">
+									<!-- Dynamically populated -->
+								</tbody>
+							</table>
+						</div>
+					</div>
+
+				</div>
+			</section>
+
+			<!-- ---------------------------------------------------- -->
+			<!-- PANEL: CUSTOMER HELP CENTER FAQs -->
+			<!-- ---------------------------------------------------- -->
+			<section class="panel-section" id="panel-customer-help">
+				<div class="card-large" style="max-width:850px;">
+					<h3 style="font-family:'Outfit'; font-size:22px; margin-bottom:15px;">SaaS Integration Help & FAQs</h3>
+					<p style="color:#94a3b8; font-size:13px; margin-bottom:25px;">Browse detailed guides on deploying and maintaining AeroPaywall on your website.</p>
+
+					<div class="faq-accordion">
+						<div class="faq-item">
+							<h4 class="faq-question">⚡ How do I activate my AeroPaywall license?</h4>
+							<p class="faq-answer">Log in to your WordPress dashboard, navigate to <strong>AeroPaywall > Settings > SaaS Licensing</strong>. Paste your central server URL (e.g. <code>https://corporate-demo.com</code>) and your license key. Click "Save & Activate License".</p>
+						</div>
+
+						<div class="faq-item">
+							<h4 class="faq-question">🌐 Resolving a Domain Mismatch Warning</h4>
+							<p class="faq-answer">Licenses are locked to a single production domain name. If you migrate or clone your site, deactivate the key from your original website settings tab before applying it to the new server domain. If you cannot access the original site, contact Super Admin support to reset the key.</p>
+						</div>
+
+						<div class="faq-item">
+							<h4 class="faq-question">🛠️ Testing payment gateways in Sandbox/Mock Mode</h4>
+							<p class="faq-answer">Leave your Live and Test client Secret Keys empty or set to <code>'mock'</code> under <strong>Settings > Gateways</strong>. When checking out on the frontend cards, enter any dummy payment token starting with <code>AP_PAY_</code> (for Stripe/Paystack) or <code>AP_FW_</code> (for Flutterwave) to verify transaction activations instantly.</p>
+						</div>
+
+						<div class="faq-item">
+							<h4 class="faq-question">👥 How do B2B Corporate Subscriptions work?</h4>
+							<p class="faq-answer">Corporate administrators can purchase B2B group subscription tiers. Upon activation, they receive access to a front-facing B2B dashboard where they can whitelist domain names or issue team invites. Members register and are linked automatically to the parent account balance without billing checks.</p>
+						</div>
+					</div>
+				</div>
+			</section>
+			
+		</main>
+	</div>
+
+	<!-- ---------------------------------------------------- -->
+	<!-- MODAL: ISSUE LICENSE -->
+	<!-- ---------------------------------------------------- -->
+	<div id="create-license-modal" class="modal-backdrop">
+		<div class="modal-box">
+			<div class="modal-header">
+				<h3>Issue New License Key</h3>
+				<button class="modal-close-btn" id="close-create-modal">×</button>
+			</div>
+			<div class="modal-body">
+				<form id="create-license-form">
+					<div class="form-group">
+						<label for="new-key-email">Licensee Owner Email</label>
+						<input type="email" id="new-key-email" required placeholder="client@domain.com">
+					</div>
+					
+					<div class="form-row">
+						<div class="form-group">
+							<label for="new-key-plan">Plan Tier</label>
+							<select id="new-key-plan">
+								<option value="Standard SaaS">Standard SaaS - $199/yr</option>
+								<option value="Developer SaaS">Developer SaaS - $499/yr</option>
+								<option value="Enterprise SaaS">Enterprise SaaS - $999/yr</option>
+							</select>
+						</div>
+						<div class="form-group">
+							<label for="new-key-duration">Duration (Days)</label>
+							<input type="number" id="new-key-duration" value="365" min="1">
+						</div>
+					</div>
+					
+					<div class="modal-footer">
+						<button type="button" class="btn-secondary" id="cancel-create-btn">Cancel</button>
+						<button type="submit" class="btn-primary">Generate Activation Key</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<!-- ---------------------------------------------------- -->
+	<!-- MODAL: REPLY TO TICKET -->
+	<!-- ---------------------------------------------------- -->
+	<div id="reply-ticket-modal" class="modal-backdrop">
+		<div class="modal-box">
+			<div class="modal-header">
+				<h3>Reply to Support Ticket</h3>
+				<button class="modal-close-btn" id="close-reply-modal">×</button>
+			</div>
+			<div class="modal-body">
+				<form id="reply-ticket-form">
+					<input type="hidden" id="reply-ticket-id">
+					
+					<div class="form-group">
+						<label>Client Domain & Key</label>
+						<p id="reply-ticket-meta" style="font-size:12px; color:#94a3b8; margin:5px 0 0 0;"></p>
+					</div>
+
+					<div class="form-group" style="margin-top:15px;">
+						<label>Customer Message</label>
+						<p id="reply-ticket-desc" style="font-size:13px; background:#1e293b; padding:10px; border-radius:6px; font-style:italic; margin-top:5px; border:1px solid #334155; line-height:1.4; color:#cbd5e1;"></p>
+					</div>
+
+					<div class="form-group" style="margin-top:15px;">
+						<label for="admin-reply-text">Your Reply Response</label>
+						<textarea id="admin-reply-text" rows="5" required placeholder="Type your support message here..." style="background:#0f172a; color:#fff; border:1px solid #334155; width:100%; border-radius:6px; padding:10px; margin-top:5px;"></textarea>
+					</div>
+					
+					<div class="modal-footer" style="margin-top:20px;">
+						<button type="button" class="btn-secondary" id="cancel-reply-btn">Cancel</button>
+						<button type="submit" class="btn-primary">Send Response</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</div>
+
+	<!-- Custom Vanilla JavaScript Logic Script -->
+	<script src="app.js"></script>
+</body>
+</html>

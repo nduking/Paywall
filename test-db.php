@@ -1,4 +1,9 @@
 <?php
+// Test/debug script: command line only, never over the web.
+if ( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit;
+}
 define('WP_USE_THEMES', false);
 require_once __DIR__ . '/../../../wp-load.php';
 $pages = get_pages();

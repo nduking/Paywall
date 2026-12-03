@@ -1,0 +1,13 @@
+# Keep development material in this plugin folder off the web.
+# Only the plugin's PHP entry points and assets/ need to be public.
+# Apache only: on nginx, add equivalent deny rules or deploy a clean copy of the plugin.
+
+# Source history, SaaS server/website and the client-plugin build: pretend they don't exist.
+<IfModule mod_alias.c>
+	RedirectMatch 404 (?i)/(\.git|client-plugin|saas-website|saas-server-plugin|node_modules)(/|$)
+</IfModule>
+
+# Dotfiles, test scripts, docs, briefs, manuals and config files.
+<FilesMatch "(?i)(^\.|^test-.*\.php$|\.(pdf|md|json|docx|log|sql|sh|lock)$)">
+	Require all denied
+</FilesMatch>

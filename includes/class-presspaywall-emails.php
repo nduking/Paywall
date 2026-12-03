@@ -8,20 +8,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_Emails {
+class PressPaywall_Emails {
 
 	/**
 	 * Initialize hooks.
 	 */
 	public function init() {
-		// Cron worker hook
+		// Cron worker hooks (new and legacy)
+		add_action( 'presspaywall_daily_cron', array( $this, 'check_and_send_expirations' ) );
 		add_action( 'aeropaywall_daily_cron', array( $this, 'check_and_send_expirations' ) );
 
 		// Register hooks for triggers
 		add_action( 'user_register', array( $this, 'trigger_welcome_email' ), 20, 1 );
+		add_action( 'presspaywall_b2b_member_added', array( $this, 'trigger_b2b_member_welcome' ), 10, 2 );
 		add_action( 'aeropaywall_b2b_member_added', array( $this, 'trigger_b2b_member_welcome' ), 10, 2 );
+		add_action( 'presspaywall_b2b_invite_sent', array( $this, 'trigger_b2b_invite_email' ), 10, 2 );
 		add_action( 'aeropaywall_b2b_invite_sent', array( $this, 'trigger_b2b_invite_email' ), 10, 2 );
+		add_action( 'presspaywall_subscription_activated', array( $this, 'trigger_subscription_invoice' ), 10, 4 );
 		add_action( 'aeropaywall_subscription_activated', array( $this, 'trigger_subscription_invoice' ), 10, 4 );
+
+		// Custom Password Reset Email Filter
+		add_filter( 'retrieve_password_notification_email', array( $this, 'filter_password_reset_email' ), 10, 4 );
 	}
 
 	/**
@@ -41,7 +48,7 @@ class AeroPaywall_Emails {
 
 		$subject = isset( $settings['email_welcome_subject'] ) && ! empty( $settings['email_welcome_subject'] ) 
 			? $settings['email_welcome_subject'] 
-			: 'Welcome to AeroPaywall!';
+			: 'Welcome to PressPaywall!';
 		$title   = isset( $settings['email_welcome_title'] ) && ! empty( $settings['email_welcome_title'] ) 
 			? $settings['email_welcome_title'] 
 			: 'Welcome to Your Free Reader Account';
@@ -440,6 +447,93 @@ class AeroPaywall_Emails {
 	}
 
 	/**
+	 * Intercept WordPress password reset emails and format with AeroPaywall HTML template.
+	 */
+	public function filter_password_reset_email( $defaults, $key, $user_login, $user_data ) {
+		$settings = get_option( 'aeropaywall_settings', array() );
+
+		$reset_url = network_site_url( "wp-login.php?action=rp&key=$key&login=" . rawurlencode( $user_login ), 'login' );
+
+		$subject = isset( $settings['email_reset_subject'] ) && ! empty( trim( $settings['email_reset_subject'] ) )
+			? $settings['email_reset_subject']
+			: 'Password Reset Request';
+		$title   = isset( $settings['email_reset_title'] ) && ! empty( trim( $settings['email_reset_title'] ) )
+			? $settings['email_reset_title']
+			: 'Reset Your Password';
+
+		$vars = array(
+			'username'   => esc_html( ! empty( $user_data->display_name ) ? $user_data->display_name : $user_login ),
+			'user_login' => esc_html( $user_login ),
+			'email'      => esc_html( $user_data->user_email ),
+			'reset_url'  => esc_url( $reset_url ),
+			'site_title' => esc_html( get_bloginfo( 'name' ) ),
+			'site_url'   => esc_url( home_url() ),
+		);
+
+		$subject = $this->replace_placeholders( $subject, $vars );
+		$title   = $this->replace_placeholders( $title, $vars );
+
+		if ( isset( $settings['email_reset_body'] ) && ! empty( trim( $settings['email_reset_body'] ) ) ) {
+			$body = $settings['email_reset_body'];
+		} else {
+			$body  = '<p>Hello {username},</p>';
+			$body .= '<p>We received a request to reset the password for your account on <strong>{site_title}</strong>.</p>';
+			$body .= '<p>Click the button below to choose a new password:</p>';
+			$body .= '<p style="text-align: center; margin: 30px 0;"><a href="{reset_url}" class="email-btn" style="display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;">Reset My Password</a></p>';
+			$body .= '<p>Or copy and paste this link into your browser:<br><a href="{reset_url}">{reset_url}</a></p>';
+			$body .= '<p style="font-size: 12px; color: #888888; margin-top: 25px;">If you did not make this request, you can safely ignore this email. Your password will remain unchanged.</p>';
+		}
+		$body = $this->replace_placeholders( $body, $vars );
+
+		$blog_name = get_bloginfo( 'name' );
+
+		// Assemble high-end HTML email
+		$html  = '<!DOCTYPE html><html><head>';
+		$html .= '<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">';
+		$html .= '<style>';
+		$html .= 'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f7f9fc; color: #333333; margin: 0; padding: 20px; -webkit-font-smoothing: antialiased; }';
+		$html .= '.email-wrapper { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.03); border: 1px solid #eef2f6; }';
+		$html .= '.email-header { background: linear-gradient(135deg, #1e293b, #0f172a); padding: 40px 30px; text-align: center; color: #ffffff; }';
+		$html .= '.email-header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }';
+		$html .= '.email-content { padding: 40px 35px; line-height: 1.6; font-size: 15px; color: #4b5563; }';
+		$html .= '.email-content p { margin: 0 0 20px 0; }';
+		$html .= '.email-btn { display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; }';
+		$html .= '.email-footer { background-color: #f8fafc; padding: 30px; text-align: center; font-size: 12px; color: #94a3b8; border-top: 1px solid #e2e8f0; }';
+		$html .= '</style>';
+		$html .= '</head><body>';
+		$html .= '<div class="email-wrapper">';
+		$html .= '  <div class="email-header"><h1>' . esc_html( $title ) . '</h1></div>';
+		$html .= '  <div class="email-content">' . $body . '</div>';
+		$html .= '  <div class="email-footer">';
+		$html .= '    <p>&copy; ' . date( 'Y' ) . ' ' . esc_html( $blog_name ) . '. All rights reserved.</p>';
+		$html .= '  </div>';
+		$html .= '</div>';
+		$html .= '</body></html>';
+
+		$defaults['subject'] = $subject;
+		$defaults['message'] = $html;
+		$defaults['headers'] = array( 'Content-Type: text/html; charset=UTF-8' );
+
+		return $defaults;
+	}
+
+	/**
+	 * Programmatically trigger a password reset email for a user.
+	 */
+	public function send_password_reset_email( $user_id_or_user ) {
+		$user = is_numeric( $user_id_or_user ) ? get_userdata( (int) $user_id_or_user ) : $user_id_or_user;
+		if ( ! $user || ! ( $user instanceof WP_User ) ) {
+			return false;
+		}
+
+		if ( ! function_exists( 'retrieve_password' ) ) {
+			require_once ABSPATH . 'wp-login.php';
+		}
+
+		return retrieve_password( $user->user_login );
+	}
+
+	/**
 	 * Helper function to replace dynamic placeholders in email templates.
 	 */
 	private function replace_placeholders( $text, $vars ) {
@@ -454,10 +548,17 @@ class AeroPaywall_Emails {
 	 */
 	private function find_page_with_shortcode( $shortcode ) {
 		global $wpdb;
+		$alt = str_replace( 'presspaywall_', 'aeropaywall_', $shortcode );
 		$query = $wpdb->prepare(
-			"SELECT ID FROM $wpdb->posts WHERE post_content LIKE %s AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
-			'%' . $shortcode . '%'
+			"SELECT ID FROM $wpdb->posts WHERE (post_content LIKE %s OR post_content LIKE %s) AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
+			'%' . $shortcode . '%',
+			'%' . $alt . '%'
 		);
 		return (int) $wpdb->get_var( $query );
 	}
+}
+
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_Emails' ) ) {
+	class_alias( 'PressPaywall_Emails', 'AeroPaywall_Emails' );
 }

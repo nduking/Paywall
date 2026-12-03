@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_Admin {
+class PressPaywall_Admin {
 
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_admin_pages' ) );
@@ -27,8 +27,8 @@ class AeroPaywall_Admin {
 
 		if ( $is_site_admin ) {
 			add_menu_page(
-				'AeroPaywall',
-				'AeroPaywall',
+				'PressPaywall',
+				'PressPaywall',
 				'manage_options',
 				'aeropaywall',
 				array( $this, 'render_admin_dashboard' ),
@@ -112,7 +112,43 @@ class AeroPaywall_Admin {
 	 * Register default settings group.
 	 */
 	public function register_settings_options() {
-		register_setting( 'aeropaywall_options_group', 'aeropaywall_settings' );
+		register_setting( 'aeropaywall_options_group', 'aeropaywall_settings', array(
+			'sanitize_callback' => array( $this, 'preserve_unlisted_settings' ),
+		) );
+	}
+
+	/**
+	 * Settings that live in aeropaywall_settings but are not fields of the main settings form
+	 * (they are written by the SaaS licence activate/deactivate handlers, or set directly).
+	 */
+	const SETTINGS_NOT_ON_FORM = array(
+		'saas_mode',
+		'saas_server_url',
+		'saas_license_key',
+		'saas_license_status',
+		'saas_license_expiry',
+		'saas_plan_tier',
+	);
+
+	/**
+	 * options.php replaces the whole option with the submitted form fields, which used to wipe the
+	 * licence key and server URL on every settings save. Carry those keys over when a save omits them;
+	 * code that sets them explicitly (e.g. licence deactivation clearing the key) is unaffected.
+	 */
+	public function preserve_unlisted_settings( $new ) {
+		if ( ! is_array( $new ) ) {
+			return $new;
+		}
+		$old = get_option( 'aeropaywall_settings', array() );
+		if ( ! is_array( $old ) ) {
+			return $new;
+		}
+		foreach ( self::SETTINGS_NOT_ON_FORM as $key ) {
+			if ( ! array_key_exists( $key, $new ) && array_key_exists( $key, $old ) ) {
+				$new[ $key ] = $old[ $key ];
+			}
+		}
+		return $new;
 	}
 
 	/**
@@ -122,8 +158,8 @@ class AeroPaywall_Admin {
 		?>
 		<div class="aeropaywall-admin-header">
 			<div class="header-logo-row">
-				<span class="logo-badge">Aero</span>
-				<h1>AeroPaywall Management Portal</h1>
+				<span class="logo-badge">Press</span>
+				<h1>PressPaywall Management Portal</h1>
 			</div>
 			<p class="subtitle">Real-time metrics, automated segmentation data, and gatekeepers performance.</p>
 		</div>
@@ -524,7 +560,7 @@ class AeroPaywall_Admin {
 
 			<!-- Helper Shortcode Cheat Sheet -->
 			<div class="aeropaywall-panel-cheatsheet">
-				<h4>AeroPaywall Shortcodes Guide</h4>
+				<h4>PressPaywall Shortcodes Guide</h4>
 				<p>Embed these shortcodes on page templates to customize the subscriber workflow completely on your front end:</p>
 				<table class="wp-list-table widefat fixed striped">
 					<thead>
@@ -889,7 +925,10 @@ class AeroPaywall_Admin {
 									<span style="font-size: 11px; color: #64748b;"><?php echo esc_html( $sub->user_email ); ?></span>
 									<span class="badge badge-<?php echo $status_class; ?>" style="font-size: 9px; padding: 2px 6px; width: fit-content; margin-top: 2px;"><?php echo esc_html( $status_label ); ?></span>
 								</div>
-								<a href="<?php echo esc_url( add_query_arg( 'journey_user_id', $sub->ID ) ); ?>" class="button button-small" style="font-size: 11px;">View Journey</a>
+								<div style="display: flex; gap: 4px;">
+									<a href="<?php echo esc_url( add_query_arg( 'journey_user_id', $sub->ID ) ); ?>" class="button button-small" style="font-size: 11px;">Journey</a>
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=aeropaywall-users&action=edit&user_id=' . $sub->ID ) ); ?>" class="button button-small" style="font-size: 11px;">Manage</a>
+								</div>
 							</div>
 						<?php endforeach; ?>
 					<?php endif; ?>
@@ -1663,7 +1702,7 @@ class AeroPaywall_Admin {
 		// Set default fallbacks if missing
 		$limit          = isset( $settings['free_limit'] ) ? (int) $settings['free_limit'] : 3;
 		$period         = isset( $settings['reset_period'] ) ? $settings['reset_period'] : 'monthly';
-		$title          = isset( $settings['paywall_title'] ) ? esc_attr( $settings['paywall_title'] ) : 'Read the full story with AeroPaywall';
+		$title          = isset( $settings['paywall_title'] ) ? esc_attr( $settings['paywall_title'] ) : 'Read the full story with PressPaywall';
 		$message        = isset( $settings['paywall_message'] ) ? esc_textarea( $settings['paywall_message'] ) : 'You have read your limit of free articles. Register to continue reading.';
 
 		// Load custom transactional email templates with premium default fallbacks
@@ -1683,6 +1722,10 @@ class AeroPaywall_Admin {
 		$default_expired_title   = 'Subscription Expired';
 		$default_expired_body    = "<p>Hello {username},</p>\n<p>Your premium bypass subscription on <strong>{site_title}</strong> expired on <strong>{expire_date}</strong>.</p>\n<p>As a result, your access has returned to the standard free tier limit. To restore unlimited access and remove all metered locks, please resubscribe today using the button below:</p>\n<p style=\"text-align: center; margin: 30px 0;\">\n  <a href=\"{renew_url}\" class=\"email-btn\" style=\"display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;\">Resubscribe Now</a>\n</p>";
 
+		$default_reset_subject = 'Password Reset Request';
+		$default_reset_title   = 'Reset Your Password';
+		$default_reset_body    = "<p>Hello {username},</p>\n<p>We received a request to reset the password for your account on <strong>{site_title}</strong>.</p>\n<p>Click the button below to choose a new password:</p>\n<p style=\"text-align: center; margin: 30px 0;\">\n  <a href=\"{reset_url}\" class=\"email-btn\" style=\"display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;\">Reset My Password</a>\n</p>\n<p>Or copy and paste this link into your browser:<br><a href=\"{reset_url}\">{reset_url}</a></p>\n<p>If you did not make this request, you can safely ignore this email. Your password will remain unchanged.</p>";
+
 		$email_welcome_subject = ( isset( $settings['email_welcome_subject'] ) && '' !== trim( $settings['email_welcome_subject'] ) ) ? esc_attr( $settings['email_welcome_subject'] ) : esc_attr( $default_welcome_subject );
 		$email_welcome_title   = ( isset( $settings['email_welcome_title'] ) && '' !== trim( $settings['email_welcome_title'] ) ) ? esc_attr( $settings['email_welcome_title'] ) : esc_attr( $default_welcome_title );
 		$email_welcome_body    = ( isset( $settings['email_welcome_body'] ) && '' !== trim( $settings['email_welcome_body'] ) ) ? esc_textarea( $settings['email_welcome_body'] ) : esc_textarea( $default_welcome_body );
@@ -1698,6 +1741,10 @@ class AeroPaywall_Admin {
 		$email_expired_subject = ( isset( $settings['email_expired_subject'] ) && '' !== trim( $settings['email_expired_subject'] ) ) ? esc_attr( $settings['email_expired_subject'] ) : esc_attr( $default_expired_subject );
 		$email_expired_title   = ( isset( $settings['email_expired_title'] ) && '' !== trim( $settings['email_expired_title'] ) ) ? esc_attr( $settings['email_expired_title'] ) : esc_attr( $default_expired_title );
 		$email_expired_body    = ( isset( $settings['email_expired_body'] ) && '' !== trim( $settings['email_expired_body'] ) ) ? esc_textarea( $settings['email_expired_body'] ) : esc_textarea( $default_expired_body );
+
+		$email_reset_subject = ( isset( $settings['email_reset_subject'] ) && '' !== trim( $settings['email_reset_subject'] ) ) ? esc_attr( $settings['email_reset_subject'] ) : esc_attr( $default_reset_subject );
+		$email_reset_title   = ( isset( $settings['email_reset_title'] ) && '' !== trim( $settings['email_reset_title'] ) ) ? esc_attr( $settings['email_reset_title'] ) : esc_attr( $default_reset_title );
+		$email_reset_body    = ( isset( $settings['email_reset_body'] ) && '' !== trim( $settings['email_reset_body'] ) ) ? esc_textarea( $settings['email_reset_body'] ) : esc_textarea( $default_reset_body );
 		
 		// Master switches
 		$global_enabled = isset( $settings['global_paywall_enabled'] ) ? (int) $settings['global_paywall_enabled'] : 1;
@@ -1777,8 +1824,9 @@ class AeroPaywall_Admin {
 		$b2b_plan_features = isset( $settings['b2b_plan_features'] ) ? esc_textarea( $settings['b2b_plan_features'] ) : '';
 		$b2b_plan_cta      = isset( $settings['b2b_plan_cta'] ) ? esc_attr( $settings['b2b_plan_cta'] ) : 'Register Organization';
 
-		// Category locks & Registration fields
+		// Category & Tag locks & Registration fields
 		$paywall_cats        = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
+		$paywall_tags        = isset( $settings['paywall_tags'] ) ? (array) $settings['paywall_tags'] : array();
 		$high_traffic_mode   = isset( $settings['high_traffic_mode'] ) ? (int) $settings['high_traffic_mode'] : 0;
 		$paywall_scope       = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 		$reg_collect_name    = isset( $settings['reg_collect_name'] ) ? (int) $settings['reg_collect_name'] : 1;
@@ -1825,6 +1873,9 @@ class AeroPaywall_Admin {
 				<button type="button" class="tab-btn" data-tab="branding">Branding & Style</button>
 				<button type="button" class="tab-btn" data-tab="promotions">Promotions & Popups</button>
 				<button type="button" class="tab-btn" data-tab="emails">Email Templates</button>
+				<?php if ( PressPaywall_SaaS_Client::licensing_enabled() ) : ?>
+				<button type="button" class="tab-btn" data-tab="saas">SaaS Licensing</button>
+				<?php endif; ?>
 			</div>
 
 			<form method="post" action="options.php" class="aeropaywall-settings-form">
@@ -1861,6 +1912,20 @@ class AeroPaywall_Admin {
 								</td>
 							</tr>
 							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>
+								<th scope="row"><label for="guest_ip_view_cap">Guest Articles per IP</label></th>
+								<td>
+									<input name="aeropaywall_settings[guest_ip_view_cap]" type="number" id="guest_ip_view_cap" value="<?php echo isset( $settings['guest_ip_view_cap'] ) ? (int) $settings['guest_ip_view_cap'] : 10; ?>" class="small-text" min="0">
+									<p class="description">Backstop for the guest cookie meter: once guests on one IP address have opened this many different paywalled articles in a cycle, further guests from that IP see the paywall even after clearing cookies. Offices and mobile networks can share one IP, so keep this generous. 0 turns it off.</p>
+								</td>
+							</tr>
+							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>
+								<th scope="row"><label for="signup_ip_daily_limit">New Accounts per IP per Day</label></th>
+								<td>
+									<input name="aeropaywall_settings[signup_ip_daily_limit]" type="number" id="signup_ip_daily_limit" value="<?php echo isset( $settings['signup_ip_daily_limit'] ) ? (int) $settings['signup_ip_daily_limit'] : 3; ?>" class="small-text" min="0">
+									<p class="description">Limits throwaway accounts created from the paywall popup and signup form. 0 turns it off. New accounts also get the registered-reader allowance only after confirming their email.</p>
+								</td>
+							</tr>
+							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>
 								<th scope="row"><label for="reset_period">Tracking Cycle Duration</label></th>
 								<td>
 									<select name="aeropaywall_settings[reset_period]" id="reset_period">
@@ -1891,6 +1956,28 @@ class AeroPaywall_Admin {
 										?>
 									</div>
 									<p class="description">Select which post categories are subject to the paywall. **Leave all unchecked** to automatically apply the paywall locks to all post categories across the entire site (free access to posts outside unchecked selections).</p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row">Paywall Tags Restriction</th>
+								<td>
+									<div class="ap-tags-checker-list" style="max-height: 200px; overflow-y: auto; border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #fafafa; max-width: 500px;">
+										<?php 
+										$tags = get_tags( array( 'hide_empty' => false ) );
+										if ( empty( $tags ) ) {
+											echo '<span style="color:#64748b; font-size:12px;">No tags found. Add tags in Posts &rarr; Tags first.</span>';
+										} else {
+											foreach ( $tags as $tag ) {
+												$checked = in_array( $tag->term_id, $paywall_tags ) ? 'checked' : '';
+												echo '<label style="display:block; margin-bottom: 6px; font-size:13px; color:#334155; cursor:pointer;">';
+												echo '<input type="checkbox" name="aeropaywall_settings[paywall_tags][]" value="' . esc_attr( $tag->term_id ) . '" ' . $checked . ' style="margin-right: 8px;">';
+												echo esc_html( $tag->name ) . ' <span style="color:#94a3b8; font-size:11px;">(' . $tag->count . ' posts)</span>';
+												echo '</label>';
+											}
+										}
+										?>
+									</div>
+									<p class="description">Select which post tags are subject to the paywall. Posts that match any selected category OR tag will be locked behind the paywall.</p>
 								</td>
 							</tr>
 							<tr>
@@ -2658,7 +2745,7 @@ class AeroPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="email_welcome_subject">Email Subject</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_welcome_subject]" type="text" id="email_welcome_subject" value="<?php echo $email_welcome_subject; ?>" class="regular-text" placeholder="Welcome to AeroPaywall! (Default)" style="width: 100%; max-width: 500px;">
+									<input name="aeropaywall_settings[email_welcome_subject]" type="text" id="email_welcome_subject" value="<?php echo $email_welcome_subject; ?>" class="regular-text" placeholder="Welcome to PressPaywall! (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
@@ -2766,10 +2853,202 @@ class AeroPaywall_Admin {
 						</table>
 					</div>
 
+					<!-- Panel 12e: Password Reset Email -->
+					<div class="settings-panel">
+						<h3>12e. Password Reset Email</h3>
+						<p class="description" style="margin-top:-10px; margin-bottom:15px; color:#64748b;">This branded email is sent when a user requests a password reset or when an admin clicks "Send Reset Link".</p>
+						<table class="form-table">
+							<tr>
+								<th scope="row"><label for="email_reset_subject">Email Subject</label></th>
+								<td>
+									<input name="aeropaywall_settings[email_reset_subject]" type="text" id="email_reset_subject" value="<?php echo $email_reset_subject; ?>" class="regular-text" placeholder="Password Reset Request (Default)" style="width: 100%; max-width: 500px;">
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><label for="email_reset_title">Banner Title</label></th>
+								<td>
+									<input name="aeropaywall_settings[email_reset_title]" type="text" id="email_reset_title" value="<?php echo $email_reset_title; ?>" class="regular-text" placeholder="Reset Your Password (Default)" style="width: 100%; max-width: 500px;">
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><label for="email_reset_body">HTML Body Content</label></th>
+								<td>
+									<textarea name="aeropaywall_settings[email_reset_body]" id="email_reset_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_reset_body; ?></textarea>
+									<p class="description">
+										<strong>Available Placeholders:</strong> <code>{username}</code>, <code>{email}</code>, <code>{reset_url}</code>, <code>{site_title}</code>, <code>{site_url}</code>
+									</p>
+								</td>
+							</tr>
+						</table>
+					</div>
+
 				</div>
 
 				<?php submit_button( 'Save Paywall Configurations' ); ?>
 			</form>
+
+			<?php if ( PressPaywall_SaaS_Client::licensing_enabled() ) : ?>
+			<!-- TAB 7: SAAS LICENSING (Outside main options form to avoid nested form actions) -->
+			<div class="tab-content" id="tab-saas">
+				<div class="settings-panel">
+					<h3>7a. Client License Activation & Status</h3>
+					<p class="description" style="margin-top:-10px; margin-bottom:15px; color:#64748b;">
+						Activate this website against your centralized licensing server to unlock paywall controls.
+					</p>
+
+					<?php
+					$client_key    = isset( $settings['saas_license_key'] ) ? esc_attr( $settings['saas_license_key'] ) : '';
+					$client_url    = isset( $settings['saas_server_url'] ) ? esc_url( $settings['saas_server_url'] ) : '';
+					$client_status = isset( $settings['saas_license_status'] ) ? esc_html( $settings['saas_license_status'] ) : 'inactive';
+					$client_expiry = isset( $settings['saas_license_expiry'] ) ? esc_html( $settings['saas_license_expiry'] ) : 'N/A';
+					$client_plan   = isset( $settings['saas_plan_tier'] ) ? esc_html( $settings['saas_plan_tier'] ) : 'N/A';
+					?>
+
+					<div style="margin-bottom: 20px; padding: 15px; border-radius: 8px; border: 1px solid <?php echo $client_status === 'active' ? '#bbf7d0' : '#fecdd3'; ?>; background: <?php echo $client_status === 'active' ? '#f0fdf4' : '#fff5f5'; ?>;">
+						<p style="margin:0; font-size:13px; color:#1e293b;">
+							<strong>Activation Status:</strong> 
+							<span style="text-transform:uppercase; font-weight:700; color:<?php echo $client_status === 'active' ? '#10b981' : '#ef4444'; ?>;"><?php echo $client_status; ?></span>
+							<?php if ( $client_status === 'active' ) : ?>
+								(Plan: <strong><?php echo $client_plan; ?></strong>, Expires: <strong><?php echo $client_expiry; ?></strong>)
+							<?php endif; ?>
+						</p>
+					</div>
+
+					<?php if ( $client_status !== 'active' ) : ?>
+						<!-- Activation Form -->
+						<form method="post" action="">
+							<?php wp_nonce_field( 'ap_client_activate_nonce' ); ?>
+							<input type="hidden" name="ap_client_action" value="activate_license">
+							
+							<table class="form-table">
+								<tr>
+									<th scope="row"><label for="saas_server_url">Licensing Server URL</label></th>
+									<td>
+										<input name="saas_server_url" type="url" id="saas_server_url" value="<?php echo $client_url ? $client_url : 'https://corporate-demo.com'; ?>" class="regular-text" placeholder="https://central-saas-server.com" style="width:100%; max-width:450px;" required>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="saas_license_key">License Activation Key</label></th>
+									<td>
+										<input name="saas_license_key" type="text" id="saas_license_key" value="<?php echo $client_key; ?>" class="regular-text" placeholder="AP-XXXX-XXXX-XXXX-XXXX" style="width:100%; max-width:450px;" required>
+									</td>
+								</tr>
+							</table>
+							
+							<p style="margin-top:20px;">
+								<button type="submit" class="button button-primary">Save & Activate License ⚡</button>
+							</p>
+						</form>
+					<?php else : ?>
+						<!-- Deactivation Form -->
+						<form method="post" action="">
+							<?php wp_nonce_field( 'ap_client_deactivate_nonce' ); ?>
+							<input type="hidden" name="ap_client_action" value="deactivate_license">
+							
+							<div style="padding:10px 0;">
+								<p style="font-size:13px; color:#475569; margin-bottom:15px;">Your license key <code><?php echo $client_key; ?></code> is active. To transfer this license or unbind this domain, trigger deactivation below.</p>
+								<input type="submit" class="button button-secondary" style="color:#ef4444; border-color:#fca5a5;" value="Deactivate Site License" onclick="return confirm('Are you sure you want to deactivate this site license? Paywall limits will be disabled.');">
+							</div>
+						</form>
+					<?php endif; ?>
+				</div>
+
+				<?php if ( $client_status === 'active' ) : ?>
+					<!-- SaaS Support Ticketing Section -->
+					<div class="settings-panel" style="margin-top:30px;">
+						<h3>7b. SaaS Customer Help & Support Tickets</h3>
+						<p class="description" style="margin-top:-10px; margin-bottom:15px; color:#64748b;">
+							Need help with your subscription or paywall setup? Submit a support ticket directly to the central SaaS platform.
+						</p>
+
+						<form method="post" action="">
+							<?php wp_nonce_field( 'ap_client_support_nonce' ); ?>
+							<input type="hidden" name="ap_client_action" value="submit_support_ticket">
+							<table class="form-table">
+								<tr>
+									<th scope="row"><label for="support_subject">Ticket Subject</label></th>
+									<td>
+										<input name="support_subject" type="text" id="support_subject" class="regular-text" style="width:100%; max-width:500px;" required placeholder="e.g. License domain mismatch issue or Gateway setup question">
+									</td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="support_priority">Ticket Priority</label></th>
+									<td>
+										<select name="support_priority" id="support_priority" style="width: 100%; max-width: 150px;">
+											<option value="low">Low Priority</option>
+											<option value="medium" selected>Medium Priority</option>
+											<option value="high">High Priority</option>
+										</select>
+									</td>
+								</tr>
+								<tr>
+									<th scope="row"><label for="support_description">Problem Description</label></th>
+									<td>
+										<textarea name="support_description" id="support_description" rows="5" class="large-text" style="width:100%; max-width:650px;" required placeholder="Please describe your issue in detail. Include any console errors or gateway codes."></textarea>
+									</td>
+								</tr>
+							</table>
+							<p style="margin-top:20px;">
+								<button type="submit" class="button button-primary">Submit Support Ticket</button>
+							</p>
+						</form>
+
+						<!-- Active Tickets List -->
+						<h4 style="font-size:14px; margin-top:40px; margin-bottom:15px;">Your Support Ticket History</h4>
+						<table class="wp-list-table widefat fixed striped" style="font-size:12px;">
+							<thead>
+								<tr>
+									<th>Ticket ID</th>
+									<th>Created Date</th>
+									<th>Subject</th>
+									<th>Priority</th>
+									<th>Status</th>
+									<th>Admin Reply</th>
+								</tr>
+							</thead>
+							<tbody>
+								<?php
+								$tickets = AeroPaywall::get_instance()->saas_client->get_client_support_tickets();
+								if ( empty( $tickets ) ) :
+								?>
+									<tr><td colspan="6" style="text-align:center; font-style:italic; padding:15px;">No support tickets logged.</td></tr>
+								<?php
+								else :
+									foreach ( $tickets as $t ) :
+										$t = (object) $t;
+								?>
+									<tr>
+										<td><code>#<?php echo esc_html( $t->id ); ?></code></td>
+										<td><?php echo esc_html( explode( ' ', $t->created_at )[0] ); ?></td>
+										<td><strong><?php echo esc_html( $t->subject ); ?></strong><br><span style="color:#64748b; font-size:11px;"><?php echo esc_html( $t->description ); ?></span></td>
+										<td><span style="text-transform:uppercase; font-size:10px; font-weight:600;"><?php echo esc_html( $t->priority ); ?></span></td>
+										<td>
+											<span style="font-weight:600; color:<?php
+												if ( $t->status === 'open' ) echo '#2563eb';
+												elseif ( $t->status === 'replied' ) echo '#10b981';
+												else echo '#64748b';
+											?>;"><?php echo esc_html( $t->status ); ?></span>
+										</td>
+										<td>
+											<?php if ( ! empty( $t->admin_reply ) ) : ?>
+												<div style="background:#f8fafc; padding:8px; border-left:3px solid #10b981; font-style:italic;">
+													<?php echo esc_html( $t->admin_reply ); ?>
+												</div>
+											<?php else : ?>
+												<span style="color:#94a3b8; font-style:italic;">Pending response</span>
+											<?php endif; ?>
+										</td>
+									</tr>
+								<?php
+									endforeach;
+								endif;
+								?>
+							</tbody>
+						</table>
+					</div>
+				<?php endif; ?>
+			</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -3015,7 +3294,7 @@ class AeroPaywall_Admin {
 				exit;
 			}
 
-			// EXPORT DIRECTORY USERS
+			// EXPORT DIRECTORY USERS (POST)
 			if ( $_POST['ap_admin_action'] === 'export_users' ) {
 				check_admin_referer( 'ap_admin_export_nonce', 'ap_nonce' );
 
@@ -3028,188 +3307,7 @@ class AeroPaywall_Admin {
 				$start_timestamp = ! empty( $filter_start ) ? strtotime( $filter_start . ' 00:00:00' ) : 0;
 				$end_timestamp   = ! empty( $filter_end ) ? strtotime( $filter_end . ' 23:59:59' ) : 0;
 
-				// Fetch all users
-				$all_users = get_users();
-				$export_rows = array();
-
-				$now = time();
-
-				$headers = array();
-				if ( $format === 'lifecycle' ) {
-					$headers = array( 'ID', 'Username', 'Email', 'Subscription Status', 'Start Date', 'End Date' );
-				} elseif ( $format === 'migration' ) {
-					$headers = array( 'ID', 'Username', 'Email', 'Password Hash', 'Display Name', 'First Name', 'Last Name', 'Phone', 'Company/Org', 'Membership Role', 'Expiration Date', 'B2B Parent ID' );
-				} else {
-					$headers = array( 'ID', 'Username', 'Email', 'Display Name', 'First Name', 'Last Name', 'Phone', 'Company/Org', 'Membership Role', 'Expiration Date', 'B2B Parent ID' );
-				}
-
-				foreach ( $all_users as $user ) {
-					$user_id     = $user->ID;
-
-					// Date range filter
-					$registered_ts = strtotime( $user->user_registered );
-					if ( $start_timestamp > 0 && $registered_ts < $start_timestamp ) {
-						continue;
-					}
-					if ( $end_timestamp > 0 && $registered_ts > $end_timestamp ) {
-						continue;
-					}
-
-					$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
-					$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
-					$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
-
-					// Determine segment
-					$is_corporate = ( $b2b_role === 'admin' || ! empty( $b2b_parent ) );
-					$parent_expire = 0;
-					if ( ! empty( $b2b_parent ) ) {
-						$parent_expire = get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
-					}
-					$effective_expire = $is_corporate ? ( $b2b_role === 'admin' ? $expire_date : $parent_expire ) : $expire_date;
-
-					$cat = '';
-					$three_days_later = $now + ( 3 * DAY_IN_SECONDS );
-
-					if ( $is_corporate ) {
-						if ( ! empty( $effective_expire ) && $effective_expire <= $now ) {
-							$cat = 'expired_b2b';
-						} else {
-							$cat = 'b2b';
-						}
-					} else {
-						if ( empty( $effective_expire ) ) {
-							$views_count = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
-							$views_array = get_user_meta( $user_id, '_aeropaywall_views', true );
-							if ( $views_count > 0 || ( is_array( $views_array ) && ! empty( $views_array ) ) ) {
-								$cat = 'metered';
-							} else {
-								$cat = 'registered';
-							}
-						} else {
-							if ( $effective_expire > $three_days_later ) {
-								$cat = 'active_b2c';
-							} elseif ( $effective_expire > $now ) {
-								$cat = 'about_expire';
-							} else {
-								$cat = 'expired';
-							}
-						}
-					}
-
-					// Filter by requested segment
-					if ( $segment !== 'all' && $segment !== $cat ) {
-						continue;
-					}
-
-					// Map role string
-					$role_str = 'B2C Free Reader';
-					if ( $cat === 'registered' ) {
-						$role_str = 'Registered User';
-					} elseif ( $cat === 'metered' ) {
-						$role_str = 'Metered User';
-					} elseif ( $cat === 'active_b2c' ) {
-						$role_str = 'Active B2C User';
-					} elseif ( $cat === 'about_expire' ) {
-						$role_str = 'About to Expire B2C';
-					} elseif ( $cat === 'expired' ) {
-						$role_str = 'Expired B2C';
-					} elseif ( $cat === 'b2b' ) {
-						$role_str = 'B2B Admin/Member';
-					} elseif ( $cat === 'expired_b2b' ) {
-						$role_str = 'Expired B2B';
-					}
-
-					// Map expiration date string
-					$expire_str = ! empty($expire_date) ? date( 'Y-m-d H:i:s', $expire_date ) : 'N/A';
-
-					// Fetch other details
-					$first_name = get_user_meta( $user_id, 'first_name', true );
-					$last_name  = get_user_meta( $user_id, 'last_name', true );
-					$company    = get_user_meta( $user_id, '_aeropaywall_b2b_company', true );
-					if ( empty( $company ) && ! empty( $b2b_parent ) ) {
-						$company = get_user_meta( $b2b_parent, '_aeropaywall_b2b_company', true );
-					}
-					$phone      = get_user_meta( $user_id, '_aeropaywall_phone', true );
-
-					// Resolve start date
-					$start_ts = get_user_meta( $user_id, '_aeropaywall_subscription_start_date', true );
-					if ( empty( $start_ts ) ) {
-						$start_str = $user->user_registered;
-					} else {
-						$start_str = date( 'Y-m-d H:i:s', (int) $start_ts );
-					}
-
-					// Map status for lifecycle
-					$lifecycle_status = 'Free Reader';
-					if ( $cat === 'active_b2c' ) {
-						$lifecycle_status = 'Active B2C';
-					} elseif ( $cat === 'expired' ) {
-						$lifecycle_status = 'Expired B2C';
-					} elseif ( $cat === 'about_expire' ) {
-						$lifecycle_status = 'About to Expire B2C';
-					} elseif ( $cat === 'b2b' ) {
-						$lifecycle_status = 'Active B2B';
-					} elseif ( $cat === 'expired_b2b' ) {
-						$lifecycle_status = 'Expired B2B';
-					} elseif ( $cat === 'metered' ) {
-						$lifecycle_status = 'Metered Free';
-					} elseif ( $cat === 'registered' ) {
-						$lifecycle_status = 'Registered Free';
-					}
-
-					if ( $format === 'lifecycle' ) {
-						$export_rows[] = array(
-							'ID'                  => $user_id,
-							'Username'            => $user->user_login,
-							'Email'               => $user->user_email,
-							'Subscription Status' => $lifecycle_status,
-							'Start Date'          => $start_str,
-							'End Date'            => $expire_str,
-						);
-					} elseif ( $format === 'migration' ) {
-						$export_rows[] = array(
-							'ID'                 => $user_id,
-							'Username'           => $user->user_login,
-							'Email'              => $user->user_email,
-							'Password Hash'      => $user->user_pass,
-							'Display Name'       => $user->display_name,
-							'First Name'         => $first_name,
-							'Last Name'          => $last_name,
-							'Phone'              => $phone,
-							'Company/Org'        => $company,
-							'Membership Role'    => $role_str,
-							'Expiration Date'    => $expire_str,
-							'B2B Parent ID'      => $b2b_parent ? $b2b_parent : '',
-						);
-					} else {
-						$export_rows[] = array(
-							'ID'                 => $user_id,
-							'Username'           => $user->user_login,
-							'Email'              => $user->user_email,
-							'Display Name'       => $user->display_name,
-							'First Name'         => $first_name,
-							'Last Name'          => $last_name,
-							'Phone'              => $phone,
-							'Company/Org'        => $company,
-							'Membership Role'    => $role_str,
-							'Expiration Date'    => $expire_str,
-							'B2B Parent ID'      => $b2b_parent ? $b2b_parent : '',
-						);
-					}
-				}
-
-				if ( ob_get_length() ) {
-					ob_end_clean();
-				}
-				header( 'Content-Type: text/csv; charset=utf-8' );
-				header( 'Content-Disposition: attachment; filename=aeropaywall_users_export_' . $segment . '_' . $format . '_' . date('Ymd_His') . '.csv' );
-				
-				$out = fopen( 'php://output', 'w' );
-				fputcsv( $out, $headers );
-				foreach ( $export_rows as $row ) {
-					fputcsv( $out, $row );
-				}
-				fclose( $out );
+				$this->generate_users_csv_export( $segment, $format, $start_timestamp, $end_timestamp );
 				exit;
 			}
 
@@ -3386,6 +3484,76 @@ class AeroPaywall_Admin {
 					$msg = 'User credentials and subscription parameters successfully updated!';
 				}
 			}
+
+			// D. ADMIN DIRECT SET PASSWORD
+			if ( $_POST['ap_admin_action'] === 'admin_set_password' ) {
+				check_admin_referer( 'ap_admin_set_pwd_nonce', 'ap_nonce' );
+
+				$target_uid  = (int) $_POST['user_id'];
+				$new_pass    = isset( $_POST['new_password'] ) ? trim( $_POST['new_password'] ) : '';
+				$force_chg   = ! empty( $_POST['force_password_change'] );
+				$target_user = get_userdata( $target_uid );
+
+				if ( ! $target_user ) {
+					$error = 'Target user not found.';
+				} elseif ( empty( $new_pass ) ) {
+					$error = 'Please enter a valid new password.';
+				} elseif ( strlen( $new_pass ) < 6 ) {
+					$error = 'Password must be at least 6 characters long.';
+				} else {
+					wp_set_password( $new_pass, $target_uid );
+					if ( $force_chg ) {
+						update_user_meta( $target_uid, '_aeropaywall_force_password_change', 1 );
+					} else {
+						delete_user_meta( $target_uid, '_aeropaywall_force_password_change' );
+					}
+					$msg = sprintf( 'Password for user "%s" (%s) was updated successfully!', esc_html( $target_user->user_login ), esc_html( $target_user->user_email ) );
+				}
+			}
+
+			// E. ADMIN SEND RESET LINK (POST)
+			if ( $_POST['ap_admin_action'] === 'admin_send_reset_link' ) {
+				check_admin_referer( 'ap_admin_send_reset_nonce', 'ap_nonce' );
+
+				$target_uid  = (int) $_POST['user_id'];
+				$target_user = get_userdata( $target_uid );
+
+				if ( ! $target_user ) {
+					$error = 'Target user not found.';
+				} else {
+					if ( ! function_exists( 'retrieve_password' ) ) {
+						require_once ABSPATH . 'wp-login.php';
+					}
+					$result = retrieve_password( $target_user->user_login );
+					if ( is_wp_error( $result ) ) {
+						$error = 'Failed to send password reset email: ' . $result->get_error_message();
+					} else {
+						$msg = sprintf( 'A password reset email with secure link was successfully sent to %s (%s)!', esc_html( $target_user->user_login ), esc_html( $target_user->user_email ) );
+					}
+				}
+			}
+		}
+
+		// SEND RESET LINK VIA GET ACTION
+		if ( isset( $_GET['action'] ) && $_GET['action'] === 'send_reset_link' && isset( $_GET['user_id'] ) ) {
+			check_admin_referer( 'ap_admin_send_reset_nonce', 'ap_nonce' );
+
+			$target_uid  = (int) $_GET['user_id'];
+			$target_user = get_userdata( $target_uid );
+
+			if ( ! $target_user ) {
+				$error = 'User not found.';
+			} else {
+				if ( ! function_exists( 'retrieve_password' ) ) {
+					require_once ABSPATH . 'wp-login.php';
+				}
+				$result = retrieve_password( $target_user->user_login );
+				if ( is_wp_error( $result ) ) {
+					$error = 'Failed to send password reset email: ' . $result->get_error_message();
+				} else {
+					$msg = sprintf( 'Password reset email with secure link sent to %s (%s)!', esc_html( $target_user->user_login ), esc_html( $target_user->user_email ) );
+				}
+			}
 		}
 
 		// C. DELETE USER
@@ -3401,6 +3569,19 @@ class AeroPaywall_Admin {
 				wp_delete_user( $del_user_id );
 				$msg = 'User record permanently purged from database.';
 			}
+		}
+
+		// D. EXPORT DIRECTORY USERS VIA GET ACTION (TOOLBAR QUICK EXPORTS)
+		if ( isset( $_GET['action'] ) && $_GET['action'] === 'export_users' ) {
+			check_admin_referer( 'ap_admin_export_nonce', 'ap_nonce' );
+
+			$segment         = isset( $_GET['segment'] ) ? sanitize_key( $_GET['segment'] ) : 'all';
+			$format          = isset( $_GET['format'] ) ? sanitize_key( $_GET['format'] ) : 'standard';
+			$start_timestamp = isset( $_GET['start_date'] ) && ! empty( $_GET['start_date'] ) ? strtotime( sanitize_text_field( $_GET['start_date'] ) . ' 00:00:00' ) : 0;
+			$end_timestamp   = isset( $_GET['end_date'] ) && ! empty( $_GET['end_date'] ) ? strtotime( sanitize_text_field( $_GET['end_date'] ) . ' 23:59:59' ) : 0;
+
+			$this->generate_users_csv_export( $segment, $format, $start_timestamp, $end_timestamp );
+			exit;
 		}
 
 		// ----------------------------------------------------
@@ -3534,6 +3715,28 @@ class AeroPaywall_Admin {
 						</ul>
 					</div>
 
+					<!-- Quick CSV Export Toolbar -->
+					<div style="margin: 15px 24px 0 24px; padding: 12px 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+						<div style="font-size: 13px; font-weight: 600; color: #334155; display: flex; align-items: center; gap: 6px;">
+							<span class="dashicons dashicons-download" style="color: #2563eb; font-size: 18px; width: 18px; height: 18px;"></span>
+							<span>Export User Lists:</span>
+						</div>
+						<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=active' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #166534; border-color: #86efac; background: #f0fdf4;" title="Export all active subscribers (B2C & B2B)">
+								📥 Active Subscribers (<?php echo ( $count_active_b2c + $count_b2b + $count_about_expire ); ?>)
+							</a>
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=about_expire' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #854d0e; border-color: #fde047; background: #fefce8;" title="Export subscribers expiring in the next 3 days">
+								📥 About to Expire (<?php echo $count_about_expire; ?>)
+							</a>
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=expired' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #991b1b; border-color: #fca5a5; background: #fef2f2;" title="Export all expired subscribers (B2C & B2B)">
+								📥 Expired Subscribers (<?php echo ( $count_expired + $count_expired_b2b ); ?>)
+							</a>
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=all' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600;" title="Export complete user directory">
+								📥 All Users (<?php echo $count_all; ?>)
+							</a>
+						</div>
+					</div>
+
 					<table class="wp-list-table widefat fixed striped" style="margin-top: 15px;">
 						<thead>
 							<tr>
@@ -3659,8 +3862,12 @@ class AeroPaywall_Admin {
 										<span class="badge <?php echo $badge_class; ?>"><?php echo $status_str; ?></span>
 									</td>
 									<td>
-										<a href="<?php echo esc_url( add_query_arg( array( 'action' => 'edit', 'user_id' => $user_id ) ) ); ?>" class="button button-small">Manage</a>
-										<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'delete', 'user_id' => $user_id ) ), 'ap_admin_delete_nonce', 'ap_nonce' ) ); ?>" class="button button-small button-link-delete" onclick="return confirm('Purge user <?php echo esc_js($user->user_login); ?> permanently from system? This operation is irreversible.')">Delete</a>
+										<div style="display: flex; gap: 4px; flex-wrap: wrap;">
+											<a href="<?php echo esc_url( add_query_arg( array( 'action' => 'edit', 'user_id' => $user_id ) ) ); ?>" class="button button-small">Manage</a>
+											<button type="button" class="button button-small ap-open-pwd-modal-btn" data-user-id="<?php echo esc_attr( $user_id ); ?>" data-username="<?php echo esc_attr( $user->user_login ); ?>" data-email="<?php echo esc_attr( $user->user_email ); ?>" style="font-size: 11px;">Set Password</button>
+											<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'send_reset_link', 'user_id' => $user_id ) ), 'ap_admin_send_reset_nonce', 'ap_nonce' ) ); ?>" class="button button-small" onclick="return confirm('Send a password reset email link to <?php echo esc_js( $user->user_email ); ?>?');" style="font-size: 11px;" title="Send an email with a secure password reset link to this user">Send Reset Link</a>
+											<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'action' => 'delete', 'user_id' => $user_id ) ), 'ap_admin_delete_nonce', 'ap_nonce' ) ); ?>" class="button button-small button-link-delete" onclick="return confirm('Purge user <?php echo esc_js($user->user_login); ?> permanently from system? This operation is irreversible.')">Delete</a>
+										</div>
 									</td>
 								</tr>
 							<?php endforeach; endif; ?>
@@ -3694,9 +3901,16 @@ class AeroPaywall_Admin {
 									</div>
 
 									<div style="margin-bottom: 15px;">
-										<label style="display: block; font-weight: 600; margin-bottom: 5px;">Change Password (Reset)</label>
-										<input type="password" name="user_pass" placeholder="Leave blank to keep current" class="regular-text" style="width: 100%;">
-										<p class="description" style="font-size: 11px;">Input new security password to manually override and reset credentials.</p>
+										<label style="display: block; font-weight: 600; margin-bottom: 5px;">Set New Password</label>
+										<div style="display: flex; gap: 6px;">
+											<input type="password" id="ap_edit_user_pass" name="user_pass" placeholder="Leave blank to keep current" class="regular-text" style="flex: 1;">
+											<button type="button" class="button button-secondary" onclick="var p=Math.random().toString(36).slice(-10)+Math.random().toString(36).toUpperCase().slice(-4)+'!@'; document.getElementById('ap_edit_user_pass').value=p; document.getElementById('ap_edit_user_pass').type='text';">Generate</button>
+										</div>
+										<p class="description" style="font-size: 11px; margin-top: 4px;">Set a new password directly for this user. Click "Generate" to create a strong password.</p>
+										<label style="display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 6px; color: #475569;">
+											<input type="checkbox" name="force_password_change" value="1" <?php checked( (int) get_user_meta( $edit_user->ID, '_aeropaywall_force_password_change', true ), 1 ); ?>>
+											Require user to change password on next login
+										</label>
 									</div>
 
 									<div style="margin-bottom: 20px;">
@@ -3708,6 +3922,22 @@ class AeroPaywall_Admin {
 									<button type="submit" class="button button-primary">Update Credentials & Plan</button>
 									<a href="<?php echo esc_url( remove_query_arg( array( 'action', 'user_id' ) ) ); ?>" class="button" style="margin-left: 5px;">Cancel</a>
 								</form>
+
+								<hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 25px 0 20px 0;">
+
+								<!-- Send Password Reset Link Form -->
+								<div>
+									<h5 style="margin: 0 0 6px 0; font-size: 13px; color: #0f172a;">Send Reset Link by Email</h5>
+									<p style="font-size: 12px; color: #64748b; margin-top: 0; margin-bottom: 12px; line-height: 1.4;">Dispatches an official WordPress email to <strong><?php echo esc_html( $edit_user->user_email ); ?></strong> containing a one-time secure password reset link.</p>
+									<form method="post" action="<?php echo esc_url( remove_query_arg( array( 'action', 'user_id' ) ) ); ?>">
+										<?php wp_nonce_field( 'ap_admin_send_reset_nonce', 'ap_nonce' ); ?>
+										<input type="hidden" name="ap_admin_action" value="admin_send_reset_link">
+										<input type="hidden" name="user_id" value="<?php echo $edit_user->ID; ?>">
+										<button type="submit" class="button button-secondary" onclick="return confirm('Send a password reset email link to <?php echo esc_js( $edit_user->user_email ); ?>?');">
+											✉️ Send Password Reset Email
+										</button>
+									</form>
+								</div>
 							</div>
 						</div>
 
@@ -3827,13 +4057,15 @@ class AeroPaywall_Admin {
 										<label style="display: block; font-weight: 600; margin-bottom: 5px;">Filter Segment to Export</label>
 										<select name="ap_export_segment" style="width: 100%;">
 											<option value="all">All Directory Users</option>
+											<option value="active">Active Subscribers (All: B2C & B2B)</option>
+											<option value="about_expire">About to Expire Subscribers (within 3 days)</option>
+											<option value="expired">Expired Subscribers (All: B2C & B2B)</option>
+											<option value="active_b2c">Active B2C Users Only</option>
+											<option value="b2b">Active B2B Users Only</option>
+											<option value="expired_b2c">Expired B2C Users Only</option>
+											<option value="expired_b2b">Expired B2B (Corporate Subscription)</option>
 											<option value="registered">Registered Users (Free / No Meter Views)</option>
 											<option value="metered">Metered Users (Free / With Meter Views)</option>
-											<option value="active_b2c">Active B2C Users</option>
-											<option value="about_expire">About to Expire B2C Users</option>
-											<option value="expired">Expired B2C Users</option>
-											<option value="b2b">Active B2B Users</option>
-											<option value="expired_b2b">Expired B2B (Corporate Subscription)</option>
 										</select>
 										<p class="description" style="font-size: 11px;">Downloads a CSV export matching the selected membership status.</p>
 									</div>
@@ -3872,6 +4104,100 @@ class AeroPaywall_Admin {
 
 			</div>
 		</div>
+
+		<!-- Set Password Modal Popup -->
+		<div id="ap-admin-pwd-modal" style="display: none; position: fixed; z-index: 100000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
+			<div style="background-color: #ffffff; margin: 10% auto; padding: 25px; border-radius: 12px; width: 100%; max-width: 440px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); position: relative; border: 1px solid #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+				<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; margin-bottom: 18px;">
+					<h3 style="margin: 0; font-size: 16px; color: #0f172a;">Set User Password</h3>
+					<span id="ap-pwd-modal-close" style="font-size: 22px; cursor: pointer; color: #94a3b8; line-height: 1;">&times;</span>
+				</div>
+
+				<form method="post" action="">
+					<?php wp_nonce_field( 'ap_admin_set_pwd_nonce', 'ap_nonce' ); ?>
+					<input type="hidden" name="ap_admin_action" value="admin_set_password">
+					<input type="hidden" id="ap-modal-user-id" name="user_id" value="">
+
+					<div style="margin-bottom: 12px; background: #f8fafc; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 13px;">
+						<span style="color: #64748b;">User:</span> <strong id="ap-modal-username-display" style="color: #0f172a;"></strong> 
+						<span id="ap-modal-email-display" style="color: #64748b; font-size: 12px; display: block; margin-top: 2px;"></span>
+					</div>
+
+					<div style="margin-bottom: 15px;">
+						<label style="display: block; font-weight: 600; font-size: 13px; color: #334155; margin-bottom: 6px;">New Password</label>
+						<div style="display: flex; gap: 6px;">
+							<input type="password" id="ap-modal-password-input" name="new_password" required placeholder="Minimum 6 characters" style="flex: 1; padding: 6px 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+							<button type="button" class="button" id="ap-modal-generate-btn" style="font-size: 12px;">Generate</button>
+						</div>
+					</div>
+
+					<div style="margin-bottom: 20px;">
+						<label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #475569; cursor: pointer;">
+							<input type="checkbox" name="force_password_change" value="1" checked>
+							Require user to change password on next login
+						</label>
+					</div>
+
+					<div style="display: flex; justify-content: flex-end; gap: 8px;">
+						<button type="button" class="button" id="ap-modal-cancel-btn">Cancel</button>
+						<button type="submit" class="button button-primary">Set Password</button>
+					</div>
+				</form>
+			</div>
+		</div>
+
+		<script>
+		document.addEventListener('DOMContentLoaded', function() {
+			var modal = document.getElementById('ap-admin-pwd-modal');
+			var closeBtn = document.getElementById('ap-pwd-modal-close');
+			var cancelBtn = document.getElementById('ap-modal-cancel-btn');
+			var generateBtn = document.getElementById('ap-modal-generate-btn');
+			var pwdInput = document.getElementById('ap-modal-password-input');
+
+			function closeModal() {
+				if (modal) modal.style.display = 'none';
+			}
+
+			if (closeBtn) closeBtn.addEventListener('click', closeModal);
+			if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+
+			window.addEventListener('click', function(e) {
+				if (e.target === modal) {
+					closeModal();
+				}
+			});
+
+			if (generateBtn && pwdInput) {
+				generateBtn.addEventListener('click', function() {
+					var chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%&*';
+					var pass = '';
+					for (var i = 0; i < 14; i++) {
+						pass += chars.charAt(Math.floor(Math.random() * chars.length));
+					}
+					pwdInput.value = pass;
+					pwdInput.type = 'text';
+				});
+			}
+
+			// Open modal triggers
+			var openButtons = document.querySelectorAll('.ap-open-pwd-modal-btn');
+			openButtons.forEach(function(btn) {
+				btn.addEventListener('click', function() {
+					var uid = this.getAttribute('data-user-id');
+					var uname = this.getAttribute('data-username');
+					var email = this.getAttribute('data-email');
+
+					document.getElementById('ap-modal-user-id').value = uid;
+					document.getElementById('ap-modal-username-display').textContent = uname;
+					document.getElementById('ap-modal-email-display').textContent = email ? '(' + email + ')' : '';
+					pwdInput.value = '';
+					pwdInput.type = 'password';
+
+					modal.style.display = 'block';
+				});
+			});
+		});
+		</script>
 		<?php
 	}
 
@@ -4043,6 +4369,11 @@ class AeroPaywall_Admin {
 
 							if ( $role === 'b2b_admin' || $role === 'b2b' ) {
 								update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
+								// Corporate access requires an expiry date; default to one year like the other admin tools.
+								if ( (int) get_user_meta( $user_id, '_aeropaywall_expire_date', true ) <= time() ) {
+									update_user_meta( $user_id, '_aeropaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
+									update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
+								}
 							}
 
 							// Force password change check
@@ -4591,6 +4922,208 @@ class AeroPaywall_Admin {
 	}
 
 	/**
+	 * Generate and stream CSV export of directory users by segment.
+	 */
+	public function generate_users_csv_export( $segment = 'all', $format = 'standard', $start_timestamp = 0, $end_timestamp = 0 ) {
+		$all_users   = get_users();
+		$export_rows = array();
+		$now         = time();
+
+		$headers = array();
+		if ( $format === 'lifecycle' ) {
+			$headers = array( 'ID', 'Username', 'Email', 'Subscription Status', 'Start Date', 'End Date' );
+		} elseif ( $format === 'migration' ) {
+			$headers = array( 'ID', 'Username', 'Email', 'Password Hash', 'Display Name', 'First Name', 'Last Name', 'Phone', 'Company/Org', 'Membership Role', 'Expiration Date', 'B2B Parent ID' );
+		} else {
+			$headers = array( 'ID', 'Username', 'Email', 'Display Name', 'First Name', 'Last Name', 'Phone', 'Company/Org', 'Membership Role', 'Expiration Date', 'B2B Parent ID' );
+		}
+
+		foreach ( $all_users as $user ) {
+			$user_id = $user->ID;
+
+			// Date range filter
+			$registered_ts = strtotime( $user->user_registered );
+			if ( $start_timestamp > 0 && $registered_ts < $start_timestamp ) {
+				continue;
+			}
+			if ( $end_timestamp > 0 && $registered_ts > $end_timestamp ) {
+				continue;
+			}
+
+			$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
+			$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
+			$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+
+			// Determine segment
+			$is_corporate  = ( $b2b_role === 'admin' || ! empty( $b2b_parent ) );
+			$parent_expire = 0;
+			if ( ! empty( $b2b_parent ) ) {
+				$parent_expire = get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
+			}
+			$effective_expire = $is_corporate ? ( $b2b_role === 'admin' ? $expire_date : $parent_expire ) : $expire_date;
+
+			$cat = '';
+			$three_days_later = $now + ( 3 * DAY_IN_SECONDS );
+
+			if ( $is_corporate ) {
+				if ( ! empty( $effective_expire ) && $effective_expire <= $now ) {
+					$cat = 'expired_b2b';
+				} else {
+					$cat = 'b2b';
+				}
+			} else {
+				if ( empty( $effective_expire ) ) {
+					$views_count = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
+					$views_array = get_user_meta( $user_id, '_aeropaywall_views', true );
+					if ( $views_count > 0 || ( is_array( $views_array ) && ! empty( $views_array ) ) ) {
+						$cat = 'metered';
+					} else {
+						$cat = 'registered';
+					}
+				} else {
+					if ( $effective_expire > $three_days_later ) {
+						$cat = 'active_b2c';
+					} elseif ( $effective_expire > $now ) {
+						$cat = 'about_expire';
+					} else {
+						$cat = 'expired';
+					}
+				}
+			}
+
+			// Filter by requested segment
+			$match = false;
+			if ( $segment === 'all' ) {
+				$match = true;
+			} elseif ( $segment === 'active' ) {
+				$match = ( $cat === 'active_b2c' || $cat === 'b2b' || $cat === 'about_expire' );
+			} elseif ( $segment === 'about_expire' ) {
+				$match = ( $cat === 'about_expire' );
+			} elseif ( $segment === 'expired' ) {
+				$match = ( $cat === 'expired' || $cat === 'expired_b2b' );
+			} elseif ( $segment === 'expired_b2c' ) {
+				$match = ( $cat === 'expired' );
+			} else {
+				$match = ( $segment === $cat );
+			}
+
+			if ( ! $match ) {
+				continue;
+			}
+
+			// Map role string
+			$role_str = 'B2C Free Reader';
+			if ( $cat === 'registered' ) {
+				$role_str = 'Registered User';
+			} elseif ( $cat === 'metered' ) {
+				$role_str = 'Metered User';
+			} elseif ( $cat === 'active_b2c' ) {
+				$role_str = 'Active B2C User';
+			} elseif ( $cat === 'about_expire' ) {
+				$role_str = 'About to Expire B2C';
+			} elseif ( $cat === 'expired' ) {
+				$role_str = 'Expired B2C';
+			} elseif ( $cat === 'b2b' ) {
+				$role_str = 'B2B Admin/Member';
+			} elseif ( $cat === 'expired_b2b' ) {
+				$role_str = 'Expired B2B';
+			}
+
+			// Map expiration date string
+			$expire_str = ! empty( $expire_date ) ? date( 'Y-m-d H:i:s', $expire_date ) : 'N/A';
+
+			// Fetch other details
+			$first_name = get_user_meta( $user_id, 'first_name', true );
+			$last_name  = get_user_meta( $user_id, 'last_name', true );
+			$company    = get_user_meta( $user_id, '_aeropaywall_b2b_company', true );
+			if ( empty( $company ) && ! empty( $b2b_parent ) ) {
+				$company = get_user_meta( $b2b_parent, '_aeropaywall_b2b_company', true );
+			}
+			$phone = get_user_meta( $user_id, '_aeropaywall_phone', true );
+
+			// Resolve start date
+			$start_ts = get_user_meta( $user_id, '_aeropaywall_subscription_start_date', true );
+			if ( empty( $start_ts ) ) {
+				$start_str = $user->user_registered;
+			} else {
+				$start_str = date( 'Y-m-d H:i:s', (int) $start_ts );
+			}
+
+			// Map status for lifecycle
+			$lifecycle_status = 'Free Reader';
+			if ( $cat === 'active_b2c' ) {
+				$lifecycle_status = 'Active B2C';
+			} elseif ( $cat === 'expired' ) {
+				$lifecycle_status = 'Expired B2C';
+			} elseif ( $cat === 'about_expire' ) {
+				$lifecycle_status = 'About to Expire B2C';
+			} elseif ( $cat === 'b2b' ) {
+				$lifecycle_status = 'Active B2B';
+			} elseif ( $cat === 'expired_b2b' ) {
+				$lifecycle_status = 'Expired B2B';
+			} elseif ( $cat === 'metered' ) {
+				$lifecycle_status = 'Metered Free';
+			} elseif ( $cat === 'registered' ) {
+				$lifecycle_status = 'Registered Free';
+			}
+
+			if ( $format === 'lifecycle' ) {
+				$export_rows[] = array(
+					'ID'                  => $user_id,
+					'Username'            => $user->user_login,
+					'Email'               => $user->user_email,
+					'Subscription Status' => $lifecycle_status,
+					'Start Date'          => $start_str,
+					'End Date'            => $expire_str,
+				);
+			} elseif ( $format === 'migration' ) {
+				$export_rows[] = array(
+					'ID'              => $user_id,
+					'Username'        => $user->user_login,
+					'Email'           => $user->user_email,
+					'Password Hash'   => $user->user_pass,
+					'Display Name'    => $user->display_name,
+					'First Name'      => $first_name,
+					'Last Name'       => $last_name,
+					'Phone'           => $phone,
+					'Company/Org'     => $company,
+					'Membership Role' => $role_str,
+					'Expiration Date' => $expire_str,
+					'B2B Parent ID'   => $b2b_parent ? $b2b_parent : '',
+				);
+			} else {
+				$export_rows[] = array(
+					'ID'              => $user_id,
+					'Username'        => $user->user_login,
+					'Email'           => $user->user_email,
+					'Display Name'    => $user->display_name,
+					'First Name'      => $first_name,
+					'Last Name'       => $last_name,
+					'Phone'           => $phone,
+					'Company/Org'     => $company,
+					'Membership Role' => $role_str,
+					'Expiration Date' => $expire_str,
+					'B2B Parent ID'   => $b2b_parent ? $b2b_parent : '',
+				);
+			}
+		}
+
+		if ( ob_get_length() ) {
+			ob_end_clean();
+		}
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename=aeropaywall_users_export_' . $segment . '_' . $format . '_' . date( 'Ymd_His' ) . '.csv' );
+
+		$out = fopen( 'php://output', 'w' );
+		fputcsv( $out, $headers );
+		foreach ( $export_rows as $row ) {
+			fputcsv( $out, $row );
+		}
+		fclose( $out );
+		exit;
+	}
+
+	/**
 	 * Register the B2B dashboard widget.
 	 */
 	public function register_b2b_dashboard_widget() {
@@ -4605,7 +5138,7 @@ class AeroPaywall_Admin {
 		}
 		wp_add_dashboard_widget(
 			'aeropaywall_b2b_dashboard_widget',
-			'AeroPaywall - B2B Corporate Overview',
+			'PressPaywall - B2B Corporate Overview',
 			array( $this, 'render_b2b_dashboard_widget' )
 		);
 	}
@@ -4637,7 +5170,7 @@ class AeroPaywall_Admin {
 		$domain_count = count( $unique_domains );
 		?>
 		<div class="aeropaywall-widget-container" style="font-family: inherit;">
-			<p style="color: #64748b; margin-top: 0; font-size: 13px;">Quick statistics for corporate B2B subscriptions managed under AeroPaywall.</p>
+			<p style="color: #64748b; margin-top: 0; font-size: 13px;">Quick statistics for corporate B2B subscriptions managed under PressPaywall.</p>
 			<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
 				<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px;">
 					<span style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 600; display: block;">Corporate Groups</span>
@@ -4662,6 +5195,10 @@ class AeroPaywall_Admin {
 		</div>
 		<?php
 	}
+}
 
-	}
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_Admin' ) ) {
+	class_alias( 'PressPaywall_Admin', 'AeroPaywall_Admin' );
+}
 

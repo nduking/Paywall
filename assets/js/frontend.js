@@ -3,6 +3,174 @@
  * Handles B2C/B2B interactive selection cards, and form verification alerts.
  */
 
+// Cache-Safe Client-Side Ad Block for Premium Subscribers
+(function() {
+	function getCookie(name) {
+		var nameEQ = name + "=";
+		var ca = document.cookie.split(';');
+		for (var i = 0; i < ca.length; i++) {
+			var c = ca[i];
+			while (c.charAt(0) == ' ') c = c.substring(1, c.length);
+			if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length, c.length);
+		}
+		return null;
+	}
+
+	var isSubscribed = getCookie('ap_sub_active') === '1';
+	if (isSubscribed) {
+		// Mock Google AdsSense push handler to block ads gracefully
+		window.adsbygoogle = window.adsbygoogle || [];
+		window.adsbygoogle.push = function() {
+			console.log('[AeroPaywall] Google Ad push blocked client-side.');
+		};
+
+		// Define observer to strip newly injected ads or scripts
+		var observer = new MutationObserver(function(mutations) {
+			mutations.forEach(function(mutation) {
+				mutation.addedNodes.forEach(function(node) {
+					if (node.nodeType === 1) { // Element node
+						// Remove ins adsbygoogle blocks
+						if (node.matches('ins.adsbygoogle')) {
+							node.remove();
+						} else {
+							var nestedIns = node.querySelector('ins.adsbygoogle');
+							if (nestedIns) {
+								nestedIns.remove();
+							}
+						}
+						// Remove google adsense script tags
+						if (node.matches('script[src*="pagead2.googlesyndication.com"]') || 
+							node.matches('script[src*="googlesyndication.com/pagead/js/adsbygoogle.js"]')) {
+							node.remove();
+						}
+					}
+				});
+			});
+		});
+
+		// Start observing page mutations once DOM starts loading
+		if (document.documentElement) {
+			observer.observe(document.documentElement, { childList: true, subtree: true });
+		}
+
+		// Also register DOM content loaded strip as fallback
+		document.addEventListener('DOMContentLoaded', function() {
+			document.querySelectorAll('ins.adsbygoogle, script[src*="pagead2.googlesyndication.com"], script[src*="googlesyndication.com/pagead/js/adsbygoogle.js"]').forEach(function(el) {
+				el.remove();
+			});
+		});
+	}
+})();
+
+// Incognito/Private Browsing Detection & Block
+(function($) {
+	// Detect if browser is in Incognito / Private browsing mode
+	function checkPrivateMode(callback) {
+		// 1. Firefox
+		if ('MozAppearance' in document.documentElement.style) {
+			var db = indexedDB.open("test_private_mode");
+			db.onerror = function() { callback(true); };
+			db.onsuccess = function() { callback(false); };
+			return;
+		}
+
+		// 2. Safari (WebKit)
+		var isSafari = navigator.vendor && navigator.vendor.indexOf('Apple') > -1 &&
+		               navigator.userAgent &&
+		               navigator.userAgent.indexOf('CriOS') === -1 &&
+		               navigator.userAgent.indexOf('FxiOS') === -1;
+		if (isSafari) {
+			// Older WebKit database probe
+			try {
+				window.openDatabase('test_safari_private', '1', 'test_safari_private', 1);
+			} catch (e) {
+				callback(true);
+				return;
+			}
+			// OPFS (Origin Private File System) is often restricted or behaves differently
+			if (navigator.storage && navigator.storage.getDirectory) {
+				navigator.storage.getDirectory().then(function() {
+					callback(false);
+				}).catch(function() {
+					callback(true);
+				});
+				return;
+			}
+			// LocalStorage write quota test
+			try {
+				localStorage.setItem('__ap_safari_private_test', '1');
+				localStorage.removeItem('__ap_safari_private_test');
+				callback(false);
+			} catch(e) {
+				callback(true);
+			}
+			return;
+		}
+
+		// 3. Chrome / Edge / Opera (Chromium-based)
+		if (navigator.storage && navigator.storage.estimate) {
+			navigator.storage.estimate().then(function(estimate) {
+				// Incognito has a significantly reduced quota limit (< 120MB)
+				if (estimate.quota < 120 * 1024 * 1024) {
+					callback(true);
+				} else {
+					callback(false);
+				}
+			}).catch(function() {
+				callback(false);
+			});
+			return;
+		}
+
+		// Default fallback
+		callback(false);
+	}
+
+	// Run check on DOM ready for guest users on protected pages
+	$(document).ready(function() {
+		// Check if we are on a singular post page and the user is a guest (not logged in)
+		var isProtected = $('.aeropaywall-high-traffic-container').length > 0 || $('.ap-paywall-locked').length > 0;
+		var isGuest = typeof aeropaywall_vars !== 'undefined' && !aeropaywall_vars.is_logged_in;
+
+		if (isProtected && isGuest) {
+			checkPrivateMode(function(isIncognito) {
+				if (isIncognito) {
+					// 1. Hide the high traffic content container immediately
+					$('.aeropaywall-high-traffic-container').hide();
+					$('.ap-paywall-locked').hide();
+					
+					// 2. Build the beautiful Incognito blocking overlay
+					var logoUrl = aeropaywall_vars.logo_url || '';
+					var logoHtml = logoUrl ? '<img src="' + logoUrl + '" class="aeropaywall-custom-logo" alt="Logo" style="max-height: 50px; margin-bottom: 20px; display: block; margin-left: auto; margin-right: auto; object-fit: contain;">' : '';
+					
+					var incognitoOverlay = $(`
+						<div class="ap-incognito-backdrop" style="background: rgba(15, 23, 42, 0.95); position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 999999; display: flex; align-items: center; justify-content: center; box-sizing: border-box; font-family: 'Outfit', sans-serif;">
+							<div class="ap-promo-modal-box" style="width: 100%; max-width: 450px; background: #ffffff; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); margin: 20px; overflow: hidden; box-sizing: border-box;">
+								<div class="ap-promo-modal-content" style="padding: 30px; text-align: center; box-sizing: border-box;">
+									${logoHtml}
+									<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">🕶️</div>
+									<h3 class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700; line-height: 1.3;">Private Browsing Blocked</h3>
+									<p class="ap-promo-modal-text" style="font-family: 'Outfit', sans-serif; font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 20px !important;">To prevent metered paywall bypasses, reading articles in Incognito or Private Browsing mode is not supported. Please sign in or browse in standard mode to continue.</p>
+									<a href="${aeropaywall_vars.login_url}" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff; background: var(--ap-accent-color, #2563eb); text-decoration: none; box-sizing: border-box; margin-bottom: 15px;">Sign In to Your Account</a>
+									<a href="${aeropaywall_vars.signup_url}" style="color: #475569; font-weight: 600; text-decoration: none; font-size: 13px;">Register for Free Account</a>
+								</div>
+							</div>
+						</div>
+					`);
+					
+					// Apply style overrides to block scroll
+					$('body').css({
+						'overflow': 'hidden',
+						'height': '100vh'
+					});
+					
+					$('body').append(incognitoOverlay);
+				}
+			});
+		}
+	});
+})(jQuery);
+
 jQuery(document).ready(function($) {
 
 	// 1. Tabbed Signup Switcher & Field Controls
@@ -463,62 +631,72 @@ jQuery(document).ready(function($) {
 		}
 	}
 
-	// 8. High-Traffic Cache-Safe Paywall Client-side Decryption & AJAX Checks
-	function getCookie(name) {
-		var value = "; " + document.cookie;
-		var parts = value.split("; " + name + "=");
-		if (parts.length === 2) return parts.pop().split(";").shift();
-	}
-
-	function decodeBase64Utf8(str) {
-		try {
-			return decodeURIComponent(escape(atob(str)));
-		} catch (e) {
-			console.error("AeroPaywall: Base64 decode failed", e);
-			try {
-				return atob(str);
-			} catch (err) {
-				return '';
-			}
-		}
-	}
-
+	// 8. High-Traffic Cache-Safe Paywall AJAX Checks
+	// High-Traffic mode: the cached page only holds a preview. The server checks this
+	// reader's access and returns the full article only if they are allowed to read it.
 	$('.aeropaywall-high-traffic-container').each(function() {
 		var $container = $(this);
 		var postId = $container.data('post-id');
-		var obfuscated = $container.data('obfuscated');
-		
-		if (!postId || !obfuscated) return;
-		
-		if (getCookie('ap_sub_active') === '1') {
-			// Subscriber bypass: decode instantly with zero server load
-			var content = decodeBase64Utf8(obfuscated);
-			$container.html(content);
-		} else {
-			// Check access via AJAX
-			$.ajax({
-				url: aeropaywall_vars.ajax_url,
-				type: 'POST',
-				dataType: 'json',
-				data: {
-					action: 'aeropaywall_check_high_traffic_access',
-					post_id: postId,
-					nonce: aeropaywall_vars.nonce
-				},
-				success: function(response) {
-					if (response.success && response.data) {
-						if (response.data.allowed) {
-							var content = decodeBase64Utf8(obfuscated);
-							$container.html(content);
+
+		if (!postId) return;
+
+		$.ajax({
+			url: aeropaywall_vars.ajax_url,
+			type: 'POST',
+			dataType: 'json',
+			data: {
+				action: 'aeropaywall_check_high_traffic_access',
+				post_id: postId,
+				nonce: aeropaywall_vars.nonce
+			},
+			success: function(response) {
+				if (response.success && response.data) {
+					if (response.data.allowed) {
+						$container.html(response.data.content || '');
+
+						// Subscribers have unlimited access: no "articles remaining" notice.
+						if (response.data.is_subscriber) return;
+
+						// Show slide-in remaining articles count notification
+						var count = response.data.views_count || 1;
+						var isLogged = response.data.is_logged || false;
+						var msg = '';
+						var remaining = 0;
+
+						if (!isLogged) {
+							remaining = 2 - count;
+							if (remaining === 1) {
+								msg = "You have <strong>1 free guest article</strong> remaining this month.";
+							} else if (remaining === 0) {
+								msg = "Last free guest article! Sign up to unlock more articles.";
+							} else {
+								msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
+							}
 						} else {
-							$container.find('.aeropaywall-lock-placeholder').html(response.data.paywall_html);
+							remaining = 4 - count;
+							if (remaining === 1) {
+								msg = "You have <strong>1 free article</strong> remaining this month.";
+							} else if (remaining === 0) {
+								msg = "Last free article remaining! Subscribe to unlock unlimited access.";
+							} else {
+								msg = "You have <strong>" + remaining + " free articles</strong> remaining.";
+							}
 						}
+
+						if (remaining >= 0) {
+							setTimeout(function() {
+								$('#aeropaywall-slidein-message').html(msg);
+								$('#aeropaywall-slidein-notification').addClass('show');
+							}, 1500);
+						}
+					} else {
+						$container.find('.aeropaywall-lock-placeholder').html(response.data.paywall_html);
 					}
-				},
-				error: function(xhr, status, error) {
-					console.error("AeroPaywall: AJAX check failed", error);
 				}
-			});
-		}
+			},
+			error: function(xhr, status, error) {
+				console.error("AeroPaywall: AJAX check failed", error);
+			}
+		});
 	});
 });

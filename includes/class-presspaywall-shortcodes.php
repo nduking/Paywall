@@ -9,12 +9,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class AeroPaywall_Shortcodes {
+class PressPaywall_Shortcodes {
 
 	/**
 	 * Initialize hooks and shortcodes.
 	 */
 	public function init() {
+		// Modern PressPaywall Shortcodes
+		add_shortcode( 'presspaywall_login', array( $this, 'render_login_shortcode' ) );
+		add_shortcode( 'presspaywall_signup', array( $this, 'render_signup_shortcode' ) );
+		add_shortcode( 'presspaywall_profile', array( $this, 'render_profile_shortcode' ) );
+		add_shortcode( 'presspaywall_b2b', array( $this, 'render_b2b_shortcode' ) );
+		add_shortcode( 'presspaywall_pricing', array( $this, 'render_pricing_shortcode' ) );
+
+		// Legacy Shortcodes (Backward Compatibility)
 		add_shortcode( 'aeropaywall_login', array( $this, 'render_login_shortcode' ) );
 		add_shortcode( 'aeropaywall_signup', array( $this, 'render_signup_shortcode' ) );
 		add_shortcode( 'aeropaywall_profile', array( $this, 'render_profile_shortcode' ) );
@@ -393,7 +401,8 @@ class AeroPaywall_Shortcodes {
 
 						<div class="aeropaywall-field-group">
 							<label for="ap_b2b_domains">Whitelisted Email Domain(s)</label>
-							<input type="text" name="ap_b2b_domains" id="ap_b2b_domains" placeholder="example.com, yourcompany.org">
+							<input type="text" name="ap_b2b_domains" id="ap_b2b_domains" placeholder="yourcompany.com">
+							<small class="field-hint">Only your own company email domain can be added here; new staff confirm their email before joining. Contact us to add other domains.</small>
 							<p class="ap-field-hint">Any user registering with these domain(s) will instantly join your plan.</p>
 						</div>
 
@@ -515,7 +524,7 @@ class AeroPaywall_Shortcodes {
 		?>
 		<?php
 		$is_premium = false;
-		if ( ( ! empty( $expire_date ) && $expire_date > time() ) || $b2b_role === 'admin' || ! empty( $b2b_parent ) ) {
+		if ( PressPaywall_B2B::user_has_active_access( $user_id ) ) {
 			$is_premium = true;
 		}
 		$show_pricing_popup = isset( $_GET['registered_from_paywall'] ) && ! $is_premium;
@@ -918,6 +927,7 @@ class AeroPaywall_Shortcodes {
 											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
 												<label for="ap_upgrade_b2b_domains" style="font-weight: 600; color: #334155; display: block; margin-bottom: 8px;">Whitelisted Email Domain(s)</label>
 												<input type="text" id="ap_upgrade_b2b_domains" placeholder="e.g. acme.com" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box;">
+												<small style="display: block; margin-top: 6px; color: #64748b; font-size: 12px;">Only your own company email domain can be added here; new staff confirm their email before joining. Contact us to add other domains.</small>
 												<p class="ap-field-hint" style="font-size: 12px; color: #64748b; margin-top: 6px; line-height: 1.4;">Comma-separated domains (e.g. company.com, team.org) for automatic employee linkage.</p>
 											</div>
 											<div class="aeropaywall-field-group" style="margin-bottom: 0;">
@@ -975,17 +985,8 @@ class AeroPaywall_Shortcodes {
 												</form>
 											<?php endif; ?>
 
-											<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) ) : ?>
-												<form action="" method="post" id="upgrade-b2b-mock-form" style="margin-bottom: 0;">
-													<?php wp_nonce_field( 'ap_mock_upgrade_nonce', 'ap_nonce' ); ?>
-													<input type="hidden" name="ap_action" value="mock_upgrade">
-													<input type="hidden" name="ap_plan_tier" value="b2b">
-													<input type="hidden" class="ap-form-selected-currency" name="ap_currency" value="USD">
-													<input type="hidden" name="ap_company" class="b2b-up-company-hid">
-													<input type="hidden" name="ap_b2b_domains" class="b2b-up-domains-hid">
-													<input type="hidden" name="ap_b2b_seats" class="b2b-up-seats-hid" value="10">
-													<button type="submit" class="aeropaywall-btn aeropaywall-btn-primary aeropaywall-btn-block" style="background: linear-gradient(135deg, #6366f1, #4f46e5) !important; padding: 14px; font-weight: 600; font-size: 15px; border-radius: 8px;">Upgrade via Mock Checkout</button>
-												</form>
+											<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) && ! ( ! empty( $paystack_pub ) && $paystack_on ) && ! ( ! empty( $flw_pub ) && $flw_on ) ) : ?>
+												<p class="section-desc" style="text-align: center; margin: 0 0 12px;">Online payments are not available yet. Please contact us to subscribe.</p>
 											<?php endif; ?>
 
 											<?php if ( ! empty( $paypal_cid ) ) : ?>
@@ -1066,7 +1067,7 @@ class AeroPaywall_Shortcodes {
 												updateUpgradeCalculator();
 											});
 
-											$(document).on('submit', '#upgrade-b2b-stripe-form, #upgrade-b2b-mock-form', function() {
+											$(document).on('submit', '#upgrade-b2b-stripe-form', function() {
 												var company = $('#ap_upgrade_company').val();
 												if (!company) {
 													alert('Please specify your Company / Organization name.');
@@ -1489,7 +1490,7 @@ class AeroPaywall_Shortcodes {
 						<input type="hidden" name="ap_action" value="add_b2b_domain">
 
 						<div class="aeropaywall-field-group">
-							<input type="text" name="ap_domain" required placeholder="companydomain.com" class="b2b-input-inline">
+							<input type="text" name="ap_domain" required placeholder="<?php echo esc_attr( PressPaywall_B2B::self_service_domain( get_current_user_id() ) ?: 'companydomain.com' ); ?>" class="b2b-input-inline">
 							<button type="submit" class="aeropaywall-btn aeropaywall-btn-primary">Add Domain</button>
 						</div>
 					</form>
@@ -1716,6 +1717,11 @@ class AeroPaywall_Shortcodes {
 			}
 		}
 
+		if ( PressPaywall_Paywall::signup_rate_limited() ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Too many accounts have been created from your network today. Please sign in, or try again tomorrow.' ) ) );
+			exit;
+		}
+
 		// Create user
 		$user_id = wp_create_user( $username, $pass, $email );
 
@@ -1723,6 +1729,11 @@ class AeroPaywall_Shortcodes {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $user_id->get_error_message() ) ) );
 			exit;
 		}
+
+		// Throwaway-account protection: count against the IP's daily cap, and keep the guest
+		// allowance until the reader confirms their email address.
+		PressPaywall_Paywall::record_signup();
+		PressPaywall_Paywall::start_email_confirmation( $user_id );
 
 		// Update User Names
 		wp_update_user( array( 
@@ -1803,25 +1814,11 @@ class AeroPaywall_Shortcodes {
 			update_user_meta( $user_id, '_aeropaywall_job_title', $job_title );
 
 			$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
-			$domains     = array();
+			$seats       = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
 
-			if ( ! empty( $raw_domains ) ) {
-				$exploded = explode( ',', $raw_domains );
-				foreach ( $exploded as $domain ) {
-					$domains[] = strtolower( trim( $domain ) );
-				}
-			}
-
-			// Call B2B system
-			$b2b = new AeroPaywall_B2B();
-			$b2b->setup_b2b_admin( $user_id, $domains );
-
-			// Save seats limit
-			$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
-			if ( $seats < 1 ) {
-				$seats = 1;
-			}
-			update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
+			// Record the corporate request only. The admin role, seats and domains are granted
+			// by AeroPaywall_Gateways::activate_subscriber() once payment is confirmed.
+			AeroPaywall_Gateways::store_pending_b2b( $user_id, $company, $raw_domains, $seats );
 			update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
 
 			// Save selected currency
@@ -1952,25 +1949,12 @@ class AeroPaywall_Shortcodes {
 			}
 
 			if ( $plan_tier === 'b2b' ) {
-				$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
+				$company     = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
 				$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
-				$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
-				if ( $seats < 1 ) {
-					$seats = 1;
-				}
+				$seats       = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
 
-				update_user_meta( $user_id, '_aeropaywall_company', $company );
-				update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
-				
-				$domains = array();
-				if ( ! empty( $raw_domains ) ) {
-					$exploded = explode( ',', $raw_domains );
-					foreach ( $exploded as $domain ) {
-						$domains[] = strtolower( trim( $domain ) );
-					}
-				}
-				$b2b = new AeroPaywall_B2B();
-				$b2b->setup_b2b_admin( $user_id, $domains );
+				// Corporate access is granted by the Stripe webhook after payment, not here.
+				AeroPaywall_Gateways::store_pending_b2b( $user_id, $company, $raw_domains, $seats );
 			}
 
 			$gateways = new AeroPaywall_Gateways();
@@ -1981,112 +1965,6 @@ class AeroPaywall_Shortcodes {
 				wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $url->get_error_message() ) ) . '#' . $tab );
 				exit;
 			}
-		}
-
-		// Mock Upgrade action handler
-		if ( $_POST['ap_action'] === 'mock_upgrade' ) {
-			check_admin_referer( 'ap_mock_upgrade_nonce', 'ap_nonce' );
-
-			$plan_tier = isset( $_POST['ap_plan_tier'] ) ? sanitize_key( $_POST['ap_plan_tier'] ) : 'monthly';
-			$currency  = isset( $_POST['ap_currency'] ) ? strtoupper( sanitize_key( $_POST['ap_currency'] ) ) : '';
-			if ( in_array( $currency, array( 'USD', 'NGN' ) ) ) {
-				update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
-			}
-			$settings = get_option( 'aeropaywall_settings', array() );
-			$currency = get_user_meta( $user_id, '_aeropaywall_billing_currency', true );
-			if ( empty( $currency ) ) {
-				$currency = isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD';
-			}
-			$is_ngn = ( strtoupper( $currency ) === 'NGN' );
-
-			$duration = 30;
-			$price    = 9.99;
-
-			if ( $plan_tier === 'b2b' ) {
-				$company = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
-				$raw_domains = isset( $_POST['ap_b2b_domains'] ) ? sanitize_text_field( $_POST['ap_b2b_domains'] ) : '';
-				$seats = isset( $_POST['ap_b2b_seats'] ) ? (int) $_POST['ap_b2b_seats'] : 1;
-				if ( $seats < 1 ) {
-					$seats = 1;
-				}
-
-				update_user_meta( $user_id, '_aeropaywall_company', $company );
-				update_user_meta( $user_id, '_aeropaywall_b2b_seats', $seats );
-				
-				$domains = array();
-				if ( ! empty( $raw_domains ) ) {
-					$exploded = explode( ',', $raw_domains );
-					foreach ( $exploded as $domain ) {
-						$domains[] = strtolower( trim( $domain ) );
-					}
-				}
-				$b2b = new AeroPaywall_B2B();
-				$b2b->setup_b2b_admin( $user_id, $domains );
-
-				$b2b_price = $is_ngn 
-					? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
-					: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
-				
-				$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
-				$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
-				$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
-
-				$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
-				$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
-				$price            = $price_per_seat * $seats;
-				
-				$duration = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
-			} elseif ( strpos( $plan_tier, 'custom_' ) === 0 ) {
-				$custom_idx = (int) str_replace( 'custom_', '', $plan_tier );
-				$custom_plans = isset( $settings['custom_plans'] ) ? $settings['custom_plans'] : array();
-				if ( isset( $custom_plans[ $custom_idx ] ) ) {
-					$cplan = $custom_plans[ $custom_idx ];
-					$duration = isset( $cplan['days'] ) ? (int) $cplan['days'] : 30;
-					if ( $is_ngn ) {
-						$price = isset( $cplan['price_ngn'] ) ? (float) $cplan['price_ngn'] : 0.0;
-					} else {
-						$price = isset( $cplan['price_usd'] ) ? (float) $cplan['price_usd'] : 0.0;
-					}
-				}
-			} else {
-				switch ( $plan_tier ) {
-					case 'quarterly':
-						$duration = 90;
-						break;
-					case 'biannually':
-						$duration = 182;
-						break;
-					case 'annually':
-						$duration = 365;
-						break;
-					case 'lifetime':
-						$duration = 36500;
-						break;
-				}
-
-				if ( $is_ngn ) {
-					$price = isset( $settings[ 'b2c_ngn_price_' . $plan_tier ] ) ? (float) $settings[ 'b2c_ngn_price_' . $plan_tier ] : 7999.0;
-				} else {
-					$price = isset( $settings[ 'b2c_price_' . $plan_tier ] ) ? (float) $settings[ 'b2c_price_' . $plan_tier ] : 9.99;
-				}
-			}
-
-			// Apply coupon discount if set
-			$coupon = isset( $_POST['ap_coupon_code'] ) ? strtoupper( sanitize_text_field( $_POST['ap_coupon_code'] ) ) : '';
-			if ( empty( $coupon ) ) {
-				$coupon = isset( $_COOKIE['ap_discount_code'] ) ? strtoupper( sanitize_text_field( $_COOKIE['ap_discount_code'] ) ) : '';
-			}
-			if ( ! empty( $coupon ) ) {
-				$price = AeroPaywall_Gateways::get_discounted_price( $price, $coupon );
-				update_user_meta( $user_id, '_aeropaywall_discount_code', $coupon );
-			}
-
-			$expire_time = time() + ( $duration * DAY_IN_SECONDS );
-			update_user_meta( $user_id, '_aeropaywall_plan_tier', $plan_tier );
-			AeroPaywall_Gateways::activate_subscriber( $user_id, $expire_time, 'mock', 'mock_sub_' . uniqid(), $price );
-
-			wp_safe_redirect( add_query_arg( 'ap_msg', rawurlencode( 'Your account has been successfully upgraded!' ) ) . '#overview' );
-			exit;
 		}
 
 		// 4. Process Profile Info Update
@@ -2144,7 +2022,7 @@ class AeroPaywall_Shortcodes {
 			$gateway         = get_user_meta( $user_id, '_aeropaywall_subscription_gateway', true );
 			$subscription_id = get_user_meta( $user_id, '_aeropaywall_subscription_id', true );
 
-			if ( $gateway === 'stripe' && ! empty( $subscription_id ) && strpos( $subscription_id, 'str_one_time_' ) === false ) {
+			if ( $gateway === 'stripe' && strpos( (string) $subscription_id, 'sub_' ) === 0 ) {
 				$settings = get_option( 'aeropaywall_settings', array() );
 				$sec_key  = isset( $settings['stripe_secret_key'] ) ? trim( $settings['stripe_secret_key'] ) : '';
 				if ( ! empty( $sec_key ) ) {
@@ -2212,6 +2090,16 @@ class AeroPaywall_Shortcodes {
 				$new_domain = strtolower( trim( sanitize_text_field( $_POST['ap_domain'] ) ) );
 				if ( empty( $new_domain ) ) {
 					wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Domain cannot be empty.' ) ) );
+					exit;
+				}
+
+				// Admins may only whitelist their own company email domain; others are added by site staff.
+				$own_domain = PressPaywall_B2B::self_service_domain( $user_id );
+				if ( $new_domain !== $own_domain ) {
+					$msg = $own_domain !== ''
+						? sprintf( 'You can only whitelist your own company email domain (%s). Please contact us to add other domains.', $own_domain )
+						: 'Domain joining needs a company email address on your account. Please contact us to add your domain.';
+					wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( $msg ) ) );
 					exit;
 				}
 
@@ -2560,7 +2448,7 @@ class AeroPaywall_Shortcodes {
 			$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
 			$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
 			
-			if ( ( ! empty( $expire_date ) && $expire_date > time() ) || $b2b_role === 'admin' || ! empty( $b2b_parent ) ) {
+			if ( PressPaywall_B2B::user_has_active_access( $user_id ) ) {
 				$is_premium = true;
 			}
 		}
@@ -2645,15 +2533,8 @@ class AeroPaywall_Shortcodes {
 								</form>
 							<?php endif; ?>
 
-							<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) ) : ?>
-								<form action="" method="post" style="margin-bottom: 12px;">
-									<?php wp_nonce_field( 'ap_mock_upgrade_nonce', 'ap_nonce' ); ?>
-									<input type="hidden" name="ap_action" value="mock_upgrade">
-									<input type="hidden" class="ap-form-selected-tier" name="ap_plan_tier" value="<?php echo esc_attr( $default_tier ); ?>">
-									<input type="hidden" class="ap-form-selected-currency" name="ap_currency" value="<?php echo esc_attr( $b2c_currency ); ?>">
-									<input type="hidden" class="ap-form-coupon-code" name="ap_coupon_code" value="<?php echo esc_attr( isset( $_COOKIE['ap_discount_code'] ) ? $_COOKIE['ap_discount_code'] : '' ); ?>">
-									<button type="submit" class="aeropaywall-btn aeropaywall-btn-primary aeropaywall-btn-block">Activate Plan (Mock Integration)</button>
-								</form>
+							<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) && ! ( ! empty( $paystack_pub ) && $paystack_on ) && ! ( ! empty( $flw_pub ) && $flw_on ) ) : ?>
+								<p class="section-desc" style="text-align: center; margin: 0 0 12px;">Online payments are not available yet. Please contact us to subscribe.</p>
 							<?php endif; ?>
 							
 							<?php if ( ! empty( $paypal_cid ) ) : ?>
@@ -3104,5 +2985,9 @@ class AeroPaywall_Shortcodes {
 		exit;
 	}
 
+}
 
+// Backward compatibility class alias
+if ( ! class_exists( 'AeroPaywall_Shortcodes' ) ) {
+	class_alias( 'PressPaywall_Shortcodes', 'AeroPaywall_Shortcodes' );
 }

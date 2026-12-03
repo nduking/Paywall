@@ -1,4 +1,9 @@
 <?php
+// Test/debug script: command line only, never over the web.
+if ( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit;
+}
 ini_set('display_errors', 1);
 ini_set('html_errors', 0);
 error_reporting(E_ALL);

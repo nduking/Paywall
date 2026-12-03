@@ -1,12 +1,17 @@
 <?php
+// Test/debug script: command line only, never over the web.
+if ( PHP_SAPI !== 'cli' ) {
+	http_response_code( 404 );
+	exit;
+}
 /**
  * Test script for Paystack, Flutterwave, and User Categorization filters
  */
 
 define( 'ABSPATH', dirname( __FILE__ ) . '/' );
 
-require_once 'includes/class-aeropaywall-gateways.php';
-require_once 'includes/class-aeropaywall-admin.php';
+require_once 'includes/class-presspaywall-gateways.php';
+require_once 'includes/class-presspaywall-admin.php';
 
 // Mock WordPress functions if executed outside WP
 if ( ! function_exists( 'get_option' ) ) {
