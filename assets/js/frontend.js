@@ -262,8 +262,11 @@ jQuery(document).ready(function($) {
 		updateB2BCalculator();
 	});
 
-	// Trigger default check on startup (default currency based on browser time zone)
-	if ($('#ap_currency_select').length > 0) {
+	// Trigger default check on startup (default currency based on browser time zone).
+	// When the server has locked the currency (geo-pricing), keep its choice.
+	if ($('#ap_currency_select').length > 0 && $('#ap_currency_select').data('locked')) {
+		$('#ap_currency_select').trigger('change');
+	} else if ($('#ap_currency_select').length > 0) {
 		var tz = '';
 		try {
 			tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -615,7 +618,10 @@ jQuery(document).ready(function($) {
 	// Initialize Pricing currency select dropdown
 	if ($('#ap_pricing_currency_select').length > 0) {
 		var saved = $('#ap_pricing_currency_select').data('saved');
-		if (!saved) {
+		if ($('#ap_pricing_currency_select').data('locked')) {
+			// Geo-pricing: the server chose the visitor's currency.
+			$('#ap_pricing_currency_select').trigger('change');
+		} else if (!saved) {
 			var tz = '';
 			try {
 				tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

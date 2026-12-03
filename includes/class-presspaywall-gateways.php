@@ -441,6 +441,10 @@ class PressPaywall_Gateways {
 		if ( empty( $currency ) ) {
 			$currency = isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD';
 		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$currency = PressPaywall_Geo::currency(); // Charge in the visitor's geo currency.
+			update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
+		}
 		$currency = strtolower( $currency );
 		$is_ngn   = ( $currency === 'ngn' );
 
@@ -970,6 +974,16 @@ class PressPaywall_Gateways {
 			wp_send_json_error( array( 'message' => 'This payment was made in an unsupported currency.' ) );
 		}
 
+		// Geo-pricing: visitors outside Nigeria are charged in US dollars. A Naira payment from abroad
+		// means the checkout was bypassed; it is not applied (log it so it can be refunded).
+		if ( ! PressPaywall_Geo::payment_currency_allowed( $currency ) ) {
+			error_log( sprintf(
+				'PressPaywall geo-pricing: refused %s payment %s from %s (user %d) - visitors outside Nigeria pay in USD. Refund if collected.',
+				$currency, $txn_id, PressPaywall_Geo::visitor_country(), get_current_user_id()
+			) );
+			wp_send_json_error( array( 'message' => 'Payments from outside Nigeria are charged in US dollars. This payment was made in Naira and has not been applied; please contact support for a refund.' ) );
+		}
+
 		$txn_id = (string) $txn_id;
 		if ( $txn_id === '' ) {
 			wp_send_json_error( array( 'message' => 'The payment gateway did not return a transaction ID.' ) );
@@ -1217,6 +1231,9 @@ class PressPaywall_Gateways {
 		self::store_pending_b2b( $user_id, $company, $raw_domains, $seats );
 
 		$currency = self::normalize_currency( isset( $_POST['ap_currency'] ) ? sanitize_key( wp_unslash( $_POST['ap_currency'] ) ) : '' );
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$currency = PressPaywall_Geo::currency();
+		}
 		if ( $currency !== '' ) {
 			update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
 		}

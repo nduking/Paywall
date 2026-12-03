@@ -26,6 +26,12 @@ if ( ! defined( 'PRESSPAYWALL_LICENSING_ENABLED' ) ) {
 	define( 'PRESSPAYWALL_LICENSING_ENABLED', false );
 }
 
+// Geo-pricing for this site: visitors in Nigeria see and pay in Naira (NGN); everyone outside
+// Nigeria sees and pays in US dollars. Unknown location defaults to Naira. See PressPaywall_Geo.
+if ( ! defined( 'PRESSPAYWALL_GEO_PRICING' ) ) {
+	define( 'PRESSPAYWALL_GEO_PRICING', true );
+}
+
 // Backward compatibility constants
 if ( ! defined( 'AEROPAYWALL_VERSION' ) ) {
 	define( 'AEROPAYWALL_VERSION', PRESSPAYWALL_VERSION );

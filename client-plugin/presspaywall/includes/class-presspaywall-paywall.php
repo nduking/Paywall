@@ -113,6 +113,15 @@ class PressPaywall_Paywall {
 	}
 
 	/**
+	 * Whether this request really reached the site through Cloudflare (so Cloudflare's own
+	 * headers, such as CF-Connecting-IP and CF-IPCountry, can be trusted).
+	 */
+	public static function request_is_from_cloudflare() {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
+		return self::is_trusted_cloudflare_hop( $remote );
+	}
+
+	/**
 	 * Whether a connection from $remote may vouch for the visitor's IP via CF-Connecting-IP.
 	 */
 	private static function is_trusted_cloudflare_hop( $remote ) {
@@ -1507,6 +1516,9 @@ class PressPaywall_Paywall {
 		$tz = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : get_option( 'timezone_string' );
 		if ( $tz === 'Africa/Lagos' ) {
 			$selected_currency = 'NGN';
+		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$selected_currency = PressPaywall_Geo::currency();
 		}
 		update_user_meta( $user_id, '_aeropaywall_billing_currency', $selected_currency );
 

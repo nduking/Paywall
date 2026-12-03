@@ -52,6 +52,7 @@ class PressPaywall {
 	private function load_dependencies() {
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-paywall.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-b2b.php';
+		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-geo.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-emails.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-admin.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-shortcodes.php';
@@ -74,6 +75,7 @@ class PressPaywall {
 		// Initialize each module
 		$this->paywall->init();
 		$this->b2b->init();
+		PressPaywall_Geo::init();
 		$this->emails->init();
 		$this->admin->init();
 		$this->shortcodes->init();
