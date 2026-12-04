@@ -9,8 +9,8 @@
     {
       "step": "setSiteOptions",
       "options": {
-        "blogname": "AeroPaywall Live Portal",
-        "blogdescription": "Experience AeroPaywall Enterprise Premium Features",
+        "blogname": "PressPaywall Live Portal",
+        "blogdescription": "Experience PressPaywall Enterprise Premium Features",
         "permalink_structure": "/%postname%/"
       }
     }

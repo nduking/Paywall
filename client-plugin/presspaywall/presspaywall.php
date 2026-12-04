@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: PressPaywall
- * Plugin URI: https://github.com/google-deepmind/aeropaywall
+ * Plugin URI: https://github.com/google-deepmind/presspaywall
  * Description: A lightweight, high-conversion metered paywall plugin with B2B corporate wholesale subscriptions, dynamic audience segmentation, multi-currency checkout, and reader monetization.
- * Version: 2.1.0
+ * Version: 2.2.0
  * Author: Antigravity
  * Author URI: https://deepmind.google
  * License: GPLv2 or later
@@ -15,20 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define constants
-define( 'PRESSPAYWALL_VERSION', '2.1.0' );
+define( 'PRESSPAYWALL_VERSION', '2.2.0' );
 define( 'PRESSPAYWALL_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PRESSPAYWALL_URL', plugin_dir_url( __FILE__ ) );
-
-// Backward compatibility constants
-if ( ! defined( 'AEROPAYWALL_VERSION' ) ) {
-	define( 'AEROPAYWALL_VERSION', PRESSPAYWALL_VERSION );
-}
-if ( ! defined( 'AEROPAYWALL_PATH' ) ) {
-	define( 'AEROPAYWALL_PATH', PRESSPAYWALL_PATH );
-}
-if ( ! defined( 'AEROPAYWALL_URL' ) ) {
-	define( 'AEROPAYWALL_URL', PRESSPAYWALL_URL );
-}
 
 // Require the main class file
 require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall.php';
@@ -49,10 +38,3 @@ function run_presspaywall() {
 	}
 }
 add_action( 'plugins_loaded', 'run_presspaywall' );
-
-// Backward compatibility initialization alias
-if ( ! function_exists( 'run_aeropaywall' ) ) {
-	function run_aeropaywall() {
-		run_presspaywall();
-	}
-}

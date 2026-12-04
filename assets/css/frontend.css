@@ -1,12 +1,12 @@
 /**
- * AeroPaywall Frontend Styles
+ * PressPaywall Frontend Styles
  * Premium, glassmorphic styling, responsive layout, subtle gradients, and sleek micro-animations.
  */
 
 /* Import Outfit or Inter Font for premium modern typography */
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
-.aeropaywall-truncated-wrapper {
+.presspaywall-truncated-wrapper {
 	position: relative;
 	max-height: 250px;
 	overflow: hidden;
@@ -18,7 +18,7 @@
 }
 
 /* Paywall Lock Container styling */
-.aeropaywall-lock-container {
+.presspaywall-lock-container {
 	font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 	position: relative;
 	margin-top: -60px;
@@ -29,7 +29,7 @@
 	z-index: 10;
 }
 
-.aeropaywall-lock-overlay {
+.presspaywall-lock-overlay {
 	position: absolute;
 	top: 0;
 	left: 0;
@@ -42,7 +42,7 @@
 	-webkit-backdrop-filter: blur(8px);
 }
 
-.aeropaywall-lock-box {
+.presspaywall-lock-box {
 	background: rgba(255, 255, 255, 0.85);
 	backdrop-filter: blur(18px);
 	-webkit-backdrop-filter: blur(18px);
@@ -56,7 +56,7 @@
 	animation: apFadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.aeropaywall-lock-icon {
+.presspaywall-lock-icon {
 	width: 68px;
 	height: 68px;
 	background: var(--ap-accent-color, linear-gradient(135deg, #3b82f6, #2563eb));
@@ -69,13 +69,13 @@
 	box-shadow: 0 10px 20px rgba(37, 99, 235, 0.2);
 }
 
-.aeropaywall-lock-icon svg {
+.presspaywall-lock-icon svg {
 	width: 30px;
 	height: 30px;
 	animation: apPulse 2s infinite;
 }
 
-.aeropaywall-lock-title {
+.presspaywall-lock-title {
 	font-size: 24px;
 	font-weight: 700;
 	color: #0f172a;
@@ -84,14 +84,14 @@
 	line-height: 1.3;
 }
 
-.aeropaywall-lock-message {
+.presspaywall-lock-message {
 	font-size: 15px;
 	color: #475569;
 	margin: 0 0 30px 0 !important;
 	line-height: 1.6;
 }
 
-.aeropaywall-lock-actions {
+.presspaywall-lock-actions {
 	display: flex;
 	gap: 16px;
 	justify-content: center;
@@ -99,7 +99,7 @@
 }
 
 /* Button UI */
-.aeropaywall-btn {
+.presspaywall-btn {
 	font-family: 'Outfit', sans-serif;
 	font-size: 14px;
 	font-weight: 600;
@@ -114,63 +114,63 @@
 	transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.aeropaywall-btn-block {
+.presspaywall-btn-block {
 	display: flex;
 	width: 100%;
 }
 
-.aeropaywall-btn-primary {
+.presspaywall-btn-primary {
 	background: var(--ap-accent-color, linear-gradient(135deg, #0f172a, #1e293b)) !important;
 	color: var(--ap-btn-text-color, #ffffff) !important;
 	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
 }
 
-.aeropaywall-btn-primary:hover {
+.presspaywall-btn-primary:hover {
 	filter: brightness(0.92);
 	transform: translateY(-2px);
 	box-shadow: 0 6px 16px rgba(15, 23, 42, 0.25);
 }
 
-.aeropaywall-btn-secondary {
+.presspaywall-btn-secondary {
 	background: #ffffff;
 	color: #475569 !important;
 	border: 1px solid #cbd5e1;
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
 }
 
-.aeropaywall-btn-secondary:hover {
+.presspaywall-btn-secondary:hover {
 	background: #f8fafc;
 	color: #0f172a !important;
 	transform: translateY(-2px);
 	border-color: #94a3b8;
 }
 
-.aeropaywall-lock-b2b {
+.presspaywall-lock-b2b {
 	border-top: 1px solid rgba(0, 0, 0, 0.08);
 	padding-top: 20px;
 	font-size: 13px;
 	color: #64748b;
 }
 
-.aeropaywall-lock-b2b span {
+.presspaywall-lock-b2b span {
 	display: block;
 	margin-bottom: 6px;
 }
 
-.aeropaywall-link-b2b {
+.presspaywall-link-b2b {
 	color: #2563eb !important;
 	text-decoration: none !important;
 	font-weight: 600;
 	transition: color 0.2s;
 }
 
-.aeropaywall-link-b2b:hover {
+.presspaywall-link-b2b:hover {
 	color: #1d4ed8 !important;
 	text-decoration: underline !important;
 }
 
 /* Glassmorphism Auth Forms */
-.aeropaywall-auth-container {
+.presspaywall-auth-container {
 	font-family: 'Outfit', sans-serif;
 	max-width: 440px;
 	margin: 40px auto;
@@ -183,7 +183,7 @@
 	box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
 }
 
-.aeropaywall-form-title {
+.presspaywall-form-title {
 	font-size: 24px;
 	font-weight: 700;
 	color: #0f172a;
@@ -191,19 +191,19 @@
 	letter-spacing: -0.5px;
 }
 
-.aeropaywall-form-subtitle {
+.presspaywall-form-subtitle {
 	font-size: 14px;
 	color: #64748b;
 	margin: 0 0 28px 0 !important;
 	line-height: 1.5;
 }
 
-.aeropaywall-field-group {
+.presspaywall-field-group {
 	margin-bottom: 20px;
 	text-align: left;
 }
 
-.aeropaywall-field-group label {
+.presspaywall-field-group label {
 	display: block;
 	font-size: 13px;
 	font-weight: 600;
@@ -211,11 +211,11 @@
 	margin-bottom: 6px;
 }
 
-.aeropaywall-field-group input[type="text"],
-.aeropaywall-field-group input[type="email"],
-.aeropaywall-field-group input[type="password"],
-.aeropaywall-field-group input[type="tel"],
-.aeropaywall-field-group input[type="number"],
+.presspaywall-field-group input[type="text"],
+.presspaywall-field-group input[type="email"],
+.presspaywall-field-group input[type="password"],
+.presspaywall-field-group input[type="tel"],
+.presspaywall-field-group input[type="number"],
 .b2b-input-inline {
 	width: 100%;
 	padding: 12px 14px;
@@ -228,69 +228,69 @@
 	transition: all 0.2s ease;
 }
 
-.aeropaywall-field-group input:focus,
+.presspaywall-field-group input:focus,
 .b2b-input-inline:focus {
 	outline: none;
 	border-color: #3b82f6;
 	box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
 
-.aeropaywall-label-row {
+.presspaywall-label-row {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
 }
 
-.aeropaywall-forgot-link {
+.presspaywall-forgot-link {
 	font-size: 12px;
 	color: #2563eb !important;
 	text-decoration: none !important;
 }
 
-.aeropaywall-checkbox-group {
+.presspaywall-checkbox-group {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
 
-.aeropaywall-checkbox-group input {
+.presspaywall-checkbox-group input {
 	margin: 0;
 	width: 16px;
 	height: 16px;
 }
 
-.aeropaywall-checkbox-group label {
+.presspaywall-checkbox-group label {
 	margin: 0;
 	font-weight: 500;
 }
 
-.aeropaywall-form-footer {
+.presspaywall-form-footer {
 	text-align: center;
 	margin-top: 25px;
 	font-size: 13px;
 	color: #64748b;
 }
 
-.aeropaywall-form-footer a {
+.presspaywall-form-footer a {
 	color: #2563eb !important;
 	text-decoration: none !important;
 	font-weight: 600;
 	margin-left: 5px;
 }
 
-.aeropaywall-form-footer a:hover {
+.presspaywall-form-footer a:hover {
 	text-decoration: underline !important;
 }
 
 /* Radio Choice Cards */
-.aeropaywall-radio-cards {
+.presspaywall-radio-cards {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
 	margin-top: 8px;
 }
 
-.aeropaywall-radio-card {
+.presspaywall-radio-card {
 	display: flex !important;
 	align-items: flex-start;
 	gap: 12px;
@@ -302,11 +302,11 @@
 	transition: all 0.2s ease;
 }
 
-.aeropaywall-radio-card input {
+.presspaywall-radio-card input {
 	margin-top: 3px;
 }
 
-.aeropaywall-radio-card.active {
+.presspaywall-radio-card.active {
 	border-color: #2563eb;
 	background: rgba(37, 99, 235, 0.02);
 	box-shadow: 0 0 0 1px #2563eb;
@@ -335,7 +335,7 @@
 }
 
 /* Alerts */
-.aeropaywall-alert {
+.presspaywall-alert {
 	padding: 12px 16px;
 	border-radius: 8px;
 	font-size: 13px;
@@ -344,27 +344,27 @@
 	text-align: left;
 }
 
-.aeropaywall-alert-error {
+.presspaywall-alert-error {
 	background: #fef2f2;
 	color: #ef4444;
 	border: 1px solid #fee2e2;
 }
 
-.aeropaywall-alert-success {
+.presspaywall-alert-success {
 	background: #f0fdf4;
 	color: #22c55e;
 	border: 1px solid #dcfce7;
 }
 
 /* Profile Grid */
-.aeropaywall-profile-container,
-.aeropaywall-b2b-container {
+.presspaywall-profile-container,
+.presspaywall-b2b-container {
 	font-family: 'Outfit', sans-serif;
 	max-width: 1000px;
 	margin: 40px auto;
 }
 
-.aeropaywall-profile-grid {
+.presspaywall-profile-grid {
 	display: grid;
 	grid-template-columns: 1fr 2fr;
 	gap: 30px;
@@ -372,15 +372,15 @@
 }
 
 @media (max-width: 768px) {
-	.aeropaywall-profile-grid {
+	.presspaywall-profile-grid {
 		grid-template-columns: 1fr;
 	}
-	.aeropaywall-lock-actions {
+	.presspaywall-lock-actions {
 		flex-direction: column;
 	}
 }
 
-.aeropaywall-profile-card {
+.presspaywall-profile-card {
 	background: #ffffff;
 	border: 1px solid #e2e8f0;
 	border-radius: 16px;
@@ -389,15 +389,15 @@
 	text-align: left;
 }
 
-.aeropaywall-profile-card h3,
-.aeropaywall-profile-card h4 {
+.presspaywall-profile-card h3,
+.presspaywall-profile-card h4 {
 	font-size: 18px;
 	font-weight: 700;
 	color: #0f172a;
 	margin: 0 0 10px 0 !important;
 }
 
-.aeropaywall-profile-card h5 {
+.presspaywall-profile-card h5 {
 	font-size: 14px;
 	font-weight: 700;
 	color: #334155;
@@ -572,10 +572,15 @@
 	flex-grow: 1;
 }
 
-.aeropaywall-form-embedded .aeropaywall-field-group {
+.presspaywall-form-embedded .presspaywall-field-group {
 	display: flex;
 	gap: 10px;
 	align-items: center;
+}
+
+/* Inside the paywall modal there is no room for side-by-side labels: stack them. */
+.ap-promo-modal-box .presspaywall-form-embedded .presspaywall-field-group {
+	display: block;
 }
 
 /* Lists */
@@ -711,13 +716,13 @@
 	gap: 5px;
 }
 
-#aeropaywall-paypal-button-container {
+#presspaywall-paypal-button-container {
 	margin-top: 5px;
 	width: 100%;
 }
 
 /* Pricing Plan shortcode comparative layouts */
-.aeropaywall-pricing-grid-wrap {
+.presspaywall-pricing-grid-wrap {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 	gap: 30px;
@@ -726,8 +731,8 @@
 	width: 100%;
 }
 
-.aeropaywall-pricing-grid-wrap.type-b2c,
-.aeropaywall-pricing-grid-wrap.type-b2b {
+.presspaywall-pricing-grid-wrap.type-b2c,
+.presspaywall-pricing-grid-wrap.type-b2b {
 	grid-template-columns: 1fr;
 	max-width: 450px;
 }
@@ -770,10 +775,14 @@
 /* Promotional & Announcement Modal Widget styling */
 .ap-promo-modal-backdrop {
 	position: fixed;
-	top: 0;
-	left: 0;
+	inset: 0;
 	width: 100%;
 	height: 100%;
+	/* The modal is printed inside post content, where block themes cap children at the
+	   content width and set (!important) auto margins and block-gap spacing. Opt out. */
+	max-width: none !important;
+	margin: 0 !important;
+	box-sizing: border-box;
 	background: rgba(15, 23, 42, 0.6);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
@@ -835,6 +844,40 @@
 .ap-promo-modal-close:hover {
 	background: rgba(15, 23, 42, 0.25);
 	color: #ef4444;
+}
+
+.ap-promo-modal-close:focus-visible,
+.presspaywall-gate-reopen-btn:focus-visible {
+	outline: 2px solid var(--ap-accent-color, #2563eb);
+	outline-offset: 2px;
+}
+
+/* Paywall gate: keep the close button above the modal content */
+.presspaywall-gate .presspaywall-gate-close {
+	z-index: 2;
+	padding: 0;
+}
+
+/* Shown under the article teaser after the gate is closed, so the reader can bring it back */
+.presspaywall-gate-reopen {
+	display: flex;
+	justify-content: center;
+	margin: 24px 0 8px;
+}
+
+.presspaywall-gate-reopen[hidden] {
+	display: none;
+}
+
+.presspaywall-gate-reopen .presspaywall-gate-reopen-btn {
+	width: auto;
+	padding: 12px 28px;
+	border: none;
+	border-radius: 8px;
+	font-family: 'Outfit', sans-serif;
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
 }
 
 .ap-promo-modal-banner {
@@ -904,7 +947,7 @@
 }
 
 /* Profile Cancel Button Hover */
-.profile-actions-wrapper .aeropaywall-btn:hover {
+.profile-actions-wrapper .presspaywall-btn:hover {
 	background: #fee2e2 !important;
 	color: #dc2626 !important;
 	transform: translateY(-1px);
@@ -912,7 +955,7 @@
 }
 
 /* My Account Tab Navigation */
-.aeropaywall-profile-menu {
+.presspaywall-profile-menu {
 	background: #ffffff;
 	border: 1px solid #e2e8f0;
 	border-radius: 16px;
@@ -974,7 +1017,7 @@
 }
 
 /* Signup tab navigation switcher */
-.aeropaywall-signup-tabs {
+.presspaywall-signup-tabs {
 	display: flex;
 	background: #f1f5f9;
 	padding: 4px;
@@ -1014,7 +1057,7 @@
 }
 
 /* Currency selector styling */
-.aeropaywall-currency-switcher {
+.presspaywall-currency-switcher {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
@@ -1025,7 +1068,7 @@
 	font-weight: 500;
 }
 
-.aeropaywall-currency-switcher select {
+.presspaywall-currency-switcher select {
 	padding: 6px 12px;
 	border-radius: 8px;
 	border: 1px solid #cbd5e1;
@@ -1037,19 +1080,19 @@
 	transition: border-color 0.2s;
 }
 
-.aeropaywall-currency-switcher select:focus {
+.presspaywall-currency-switcher select:focus {
 	border-color: #3b82f6;
 }
 
 /* Package select radio cards */
-.aeropaywall-radio-cards.b2c-package-selector {
+.presspaywall-radio-cards.b2c-package-selector {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
 	margin-bottom: 20px;
 }
 
-.aeropaywall-radio-cards.b2c-package-selector .aeropaywall-radio-card {
+.presspaywall-radio-cards.b2c-package-selector .presspaywall-radio-card {
 	display: flex;
 	align-items: center;
 	padding: 16px;
@@ -1061,18 +1104,18 @@
 	position: relative;
 }
 
-.aeropaywall-radio-cards.b2c-package-selector .aeropaywall-radio-card:hover {
+.presspaywall-radio-cards.b2c-package-selector .presspaywall-radio-card:hover {
 	border-color: #94a3b8;
 	background: #f8fafc;
 }
 
-.aeropaywall-radio-cards.b2c-package-selector .aeropaywall-radio-card.active {
+.presspaywall-radio-cards.b2c-package-selector .presspaywall-radio-card.active {
 	border-color: #3b82f6;
 	background: #eff6ff;
 	box-shadow: 0 0 0 1px #3b82f6;
 }
 
-.aeropaywall-radio-cards.b2c-package-selector input[type="radio"] {
+.presspaywall-radio-cards.b2c-package-selector input[type="radio"] {
 	margin-right: 12px;
 	accent-color: #3b82f6;
 }
@@ -1184,7 +1227,7 @@
 /* ---------------------------------------------------- */
 /* SLIDE-IN COUNTDOWN NOTIFICATION BOX */
 /* ---------------------------------------------------- */
-.aeropaywall-slidein-box {
+.presspaywall-slidein-box {
 	position: fixed;
 	bottom: 24px;
 	right: -360px;
@@ -1201,11 +1244,11 @@
 	font-family: 'Outfit', sans-serif;
 }
 
-.aeropaywall-slidein-box.show {
+.presspaywall-slidein-box.show {
 	right: 24px;
 }
 
-.aeropaywall-slidein-close {
+.presspaywall-slidein-close {
 	position: absolute;
 	top: 10px;
 	right: 12px;
@@ -1216,11 +1259,11 @@
 	transition: color 0.2s ease;
 }
 
-.aeropaywall-slidein-close:hover {
+.presspaywall-slidein-close:hover {
 	color: #f8fafc;
 }
 
-.aeropaywall-slidein-content {
+.presspaywall-slidein-content {
 	display: flex;
 	align-items: center;
 	gap: 12px;
@@ -1240,14 +1283,14 @@
 	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
-.aeropaywall-slidein-content p {
+.presspaywall-slidein-content p {
 	margin: 0;
 	font-size: 13px;
 	line-height: 1.5;
 	color: #cbd5e1;
 }
 
-.aeropaywall-slidein-content p strong {
+.presspaywall-slidein-content p strong {
 	color: #3b82f6;
 	font-weight: 600;
 }

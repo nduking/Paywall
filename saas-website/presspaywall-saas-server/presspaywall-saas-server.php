@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: PressPaywall SaaS Licensing Server
- * Plugin URI: https://github.com/google-deepmind/aeropaywall
+ * Plugin URI: https://github.com/google-deepmind/presspaywall
  * Description: Centralized SaaS licensing server plugin for PressPaywall. Manages client domains, database license keys, exposes REST validation endpoints, and runs yearly renewals cron.
- * Version: 2.1.0
+ * Version: 2.2.0
  * Author: Antigravity
  * Author URI: https://deepmind.google
  * License: GPLv2 or later
@@ -15,20 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define constants
-define( 'PRESSPAYWALL_SAAS_SERVER_VERSION', '2.1.0' );
+define( 'PRESSPAYWALL_SAAS_SERVER_VERSION', '2.2.0' );
 define( 'PRESSPAYWALL_SAAS_SERVER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PRESSPAYWALL_SAAS_SERVER_URL', plugin_dir_url( __FILE__ ) );
-
-// Backward compatibility constants
-if ( ! defined( 'AEROPAYWALL_SAAS_SERVER_VERSION' ) ) {
-	define( 'AEROPAYWALL_SAAS_SERVER_VERSION', PRESSPAYWALL_SAAS_SERVER_VERSION );
-}
-if ( ! defined( 'AEROPAYWALL_SAAS_SERVER_PATH' ) ) {
-	define( 'AEROPAYWALL_SAAS_SERVER_PATH', PRESSPAYWALL_SAAS_SERVER_PATH );
-}
-if ( ! defined( 'AEROPAYWALL_SAAS_SERVER_URL' ) ) {
-	define( 'AEROPAYWALL_SAAS_SERVER_URL', PRESSPAYWALL_SAAS_SERVER_URL );
-}
 
 // Load components
 require_once PRESSPAYWALL_SAAS_SERVER_PATH . 'includes/class-presspaywall-saas-db.php';
@@ -73,7 +62,6 @@ class PressPaywall_SaaS_Server_Plugin {
 	public static function deactivate() {
 		// Clean renewals schedule
 		wp_clear_scheduled_hook( 'presspaywall_saas_daily_cron' );
-		wp_clear_scheduled_hook( 'aeropaywall_saas_daily_cron' );
 	}
 }
 
@@ -88,9 +76,3 @@ function run_presspaywall_saas_server() {
 }
 add_action( 'plugins_loaded', 'run_presspaywall_saas_server' );
 
-// Backward compatibility class aliases
-if ( ! class_exists( 'AeroPaywall_SaaS_Server_Plugin' ) ) {
-	class_alias( 'PressPaywall_SaaS_Server_Plugin', 'AeroPaywall_SaaS_Server_Plugin' );
-}
-
-add_action( 'plugins_loaded', 'run_aeropaywall_saas_server' );

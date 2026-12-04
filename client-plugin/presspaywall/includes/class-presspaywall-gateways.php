@@ -1,6 +1,6 @@
 <?php
 /**
- * AeroPaywall Gateways Core
+ * PressPaywall Gateways Core
  * Provides a highly scalable B2C payment framework with Stripe Checkout and PayPal Smart Buttons integrations.
  */
 
@@ -24,14 +24,6 @@ class PressPaywall_Gateways {
 		add_action( 'wp_ajax_presspaywall_save_b2b_upgrade_meta', array( $this, 'ajax_save_b2b_upgrade_meta' ) );
 		add_action( 'wp_ajax_presspaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
 		add_action( 'wp_ajax_nopriv_presspaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
-
-		// Legacy AJAX hooks (Backward Compatibility)
-		add_action( 'wp_ajax_aeropaywall_paypal_complete', array( $this, 'ajax_paypal_complete' ) );
-		add_action( 'wp_ajax_aeropaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
-		add_action( 'wp_ajax_aeropaywall_flutterwave_complete', array( $this, 'ajax_flutterwave_complete' ) );
-		add_action( 'wp_ajax_aeropaywall_save_b2b_upgrade_meta', array( $this, 'ajax_save_b2b_upgrade_meta' ) );
-		add_action( 'wp_ajax_aeropaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
-		add_action( 'wp_ajax_nopriv_aeropaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
 	}
 
 	/**
@@ -42,7 +34,7 @@ class PressPaywall_Gateways {
 			return $original_price;
 		}
 		$coupon_code = strtoupper( trim( $coupon_code ) );
-		$discounts = get_option( 'aeropaywall_discounts', array() );
+		$discounts = get_option( 'presspaywall_discounts', array() );
 		if ( isset( $discounts[ $coupon_code ] ) ) {
 			$discount = $discounts[ $coupon_code ];
 			// Fixed-amount coupons are denominated in one currency; never apply ₦5,000 off to a $9.99 price.
@@ -79,7 +71,7 @@ class PressPaywall_Gateways {
 		if ( ! empty( $discount['currency'] ) && self::normalize_currency( $discount['currency'] ) ) {
 			return self::normalize_currency( $discount['currency'] );
 		}
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$default  = self::normalize_currency( isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD' );
 		return $default ? $default : 'USD';
 	}
@@ -100,7 +92,7 @@ class PressPaywall_Gateways {
 	 */
 	public function ajax_validate_coupon() {
 		// Nonce check
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		$coupon = isset( $_POST['coupon'] ) ? strtoupper( sanitize_text_field( $_POST['coupon'] ) ) : '';
 		$tier   = isset( $_POST['tier'] ) ? sanitize_key( $_POST['tier'] ) : 'monthly';
@@ -109,7 +101,7 @@ class PressPaywall_Gateways {
 			wp_send_json_error( array( 'message' => 'Please enter a coupon code.' ) );
 		}
 		
-		$discounts = get_option( 'aeropaywall_discounts', array() );
+		$discounts = get_option( 'presspaywall_discounts', array() );
 		if ( ! isset( $discounts[ $coupon ] ) ) {
 			wp_send_json_error( array( 'message' => 'Invalid coupon code.' ) );
 		}
@@ -127,12 +119,12 @@ class PressPaywall_Gateways {
 		}
 		
 		// Determine the original price of the selected tier
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		
 		$currency  = isset( $_POST['currency'] ) ? self::normalize_currency( wp_unslash( $_POST['currency'] ) ) : '';
 		if ( empty( $currency ) ) {
 			if ( is_user_logged_in() ) {
-				$currency = self::normalize_currency( get_user_meta( get_current_user_id(), '_aeropaywall_billing_currency', true ) );
+				$currency = self::normalize_currency( get_user_meta( get_current_user_id(), '_presspaywall_billing_currency', true ) );
 			}
 		}
 		if ( empty( $currency ) ) {
@@ -185,7 +177,7 @@ class PressPaywall_Gateways {
 	 */
 	public function register_rest_routes() {
 		register_rest_route(
-			'aeropaywall/v1',
+			'presspaywall/v1',
 			'/webhook',
 			array(
 				'methods'             => 'POST',
@@ -199,27 +191,27 @@ class PressPaywall_Gateways {
 	 * Unified subscriber activation method.
 	 */
 	public static function activate_subscriber( $user_id, $expire_timestamp, $gateway, $subscription_id, $price = 9.99 ) {
-		update_user_meta( $user_id, '_aeropaywall_expire_date', $expire_timestamp );
-		update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
-		update_user_meta( $user_id, '_aeropaywall_subscription_gateway', $gateway );
-		update_user_meta( $user_id, '_aeropaywall_subscription_id', $subscription_id );
-		update_user_meta( $user_id, '_aeropaywall_subscription_start_date', time() );
+		update_user_meta( $user_id, '_presspaywall_expire_date', $expire_timestamp );
+		update_user_meta( $user_id, '_presspaywall_subscription_status', 'active' );
+		update_user_meta( $user_id, '_presspaywall_subscription_gateway', $gateway );
+		update_user_meta( $user_id, '_presspaywall_subscription_id', $subscription_id );
+		update_user_meta( $user_id, '_presspaywall_subscription_start_date', time() );
 
 		// Clear reminder flags for new subscription cycle
-		delete_user_meta( $user_id, '_aeropaywall_sent_30d_reminder' );
-		delete_user_meta( $user_id, '_aeropaywall_sent_14d_reminder' );
-		delete_user_meta( $user_id, '_aeropaywall_sent_7d_reminder' );
-		delete_user_meta( $user_id, '_aeropaywall_sent_3d_reminder' );
-		delete_user_meta( $user_id, '_aeropaywall_sent_1d_reminder' );
-		delete_user_meta( $user_id, '_aeropaywall_sent_expired_email' );
+		delete_user_meta( $user_id, '_presspaywall_sent_30d_reminder' );
+		delete_user_meta( $user_id, '_presspaywall_sent_14d_reminder' );
+		delete_user_meta( $user_id, '_presspaywall_sent_7d_reminder' );
+		delete_user_meta( $user_id, '_presspaywall_sent_3d_reminder' );
+		delete_user_meta( $user_id, '_presspaywall_sent_1d_reminder' );
+		delete_user_meta( $user_id, '_presspaywall_sent_expired_email' );
 
 		// Log the subscription event in the history log
-		$history = get_user_meta( $user_id, '_aeropaywall_subscription_history', true );
+		$history = get_user_meta( $user_id, '_presspaywall_subscription_history', true );
 		if ( ! is_array( $history ) ) {
 			$history = array();
 		}
-		$plan_tier = get_user_meta( $user_id, '_aeropaywall_plan_tier', true ) ?: 'monthly';
-		$currency  = get_user_meta( $user_id, '_aeropaywall_billing_currency', true ) ?: 'USD';
+		$plan_tier = get_user_meta( $user_id, '_presspaywall_plan_tier', true ) ?: 'monthly';
+		$currency  = get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ?: 'USD';
 
 		$history[] = array(
 			'timestamp'       => time(),
@@ -230,12 +222,12 @@ class PressPaywall_Gateways {
 			'plan_tier'       => $plan_tier,
 			'expire_date'     => $expire_timestamp
 		);
-		update_user_meta( $user_id, '_aeropaywall_subscription_history', $history );
+		update_user_meta( $user_id, '_presspaywall_subscription_history', $history );
 
 		// Track article subscription source conversion
-		$src_post_id = get_user_meta( $user_id, '_aeropaywall_reg_src_post', true );
+		$src_post_id = get_user_meta( $user_id, '_presspaywall_reg_src_post', true );
 		if ( $src_post_id ) {
-			$stats = get_option( 'aeropaywall_article_conversions', array() );
+			$stats = get_option( 'presspaywall_article_conversions', array() );
 			if ( ! isset( $stats[ $src_post_id ] ) ) {
 				$stats[ $src_post_id ] = array(
 					'title'         => get_post_field( 'post_title', $src_post_id ),
@@ -244,20 +236,20 @@ class PressPaywall_Gateways {
 				);
 			}
 			$stats[ $src_post_id ]['subscriptions']++;
-			update_option( 'aeropaywall_article_conversions', $stats );
+			update_option( 'presspaywall_article_conversions', $stats );
 		}
 
 		// Track discount link conversion
-		$coupon = get_user_meta( $user_id, '_aeropaywall_discount_code', true );
+		$coupon = get_user_meta( $user_id, '_presspaywall_discount_code', true );
 		if ( ! empty( $coupon ) ) {
-			$discounts = get_option( 'aeropaywall_discounts', array() );
+			$discounts = get_option( 'presspaywall_discounts', array() );
 			if ( is_array( $discounts ) && isset( $discounts[ strtoupper( $coupon ) ] ) ) {
 				PressPaywall_Counters::increment( 'discount', strtoupper( $coupon ), 'subscriptions' );
 			}
 		}
 
 		// Fire subscription activated hooks (triggers invoice emails)
-		do_action( 'aeropaywall_subscription_activated', $user_id, $expire_timestamp, $gateway, $subscription_id );
+		do_action( 'presspaywall_subscription_activated', $user_id, $expire_timestamp, $gateway, $subscription_id );
 
 		// Update financial logs for dashboard
 		self::log_revenue( $gateway, $price );
@@ -267,7 +259,7 @@ class PressPaywall_Gateways {
 	 * Record successful transactions for analytics dashboard.
 	 */
 	private static function log_revenue( $gateway, $price ) {
-		$billing_stats = get_option( 'aeropaywall_billing_stats', array() );
+		$billing_stats = get_option( 'presspaywall_billing_stats', array() );
 		$today         = date( 'Y-m-d' );
 
 		if ( ! isset( $billing_stats[ $today ] ) ) {
@@ -288,7 +280,7 @@ class PressPaywall_Gateways {
 			$billing_stats = array_slice( $billing_stats, -30, null, true );
 		}
 
-		update_option( 'aeropaywall_billing_stats', $billing_stats );
+		update_option( 'presspaywall_billing_stats', $billing_stats );
 	}
 
 	/**
@@ -304,22 +296,22 @@ class PressPaywall_Gateways {
 	/**
 	 * Whether mock/test payments are allowed. They must never be reachable on a live site, so this
 	 * requires WP_DEBUG plus an explicit opt-in constant in wp-config.php:
-	 *   define( 'AEROPAYWALL_ENABLE_MOCK_PAYMENTS', true );
+	 *   define( 'PRESSPAYWALL_ENABLE_MOCK_PAYMENTS', true );
 	 */
 	public static function mock_payments_enabled() {
 		return defined( 'WP_DEBUG' ) && WP_DEBUG
-			&& defined( 'AEROPAYWALL_ENABLE_MOCK_PAYMENTS' ) && true === AEROPAYWALL_ENABLE_MOCK_PAYMENTS;
+			&& defined( 'PRESSPAYWALL_ENABLE_MOCK_PAYMENTS' ) && true === PRESSPAYWALL_ENABLE_MOCK_PAYMENTS;
 	}
 
 	/**
 	 * Seat count to bill for a B2B purchase: the pending request if one exists, else the current allocation.
 	 */
 	public static function get_requested_b2b_seats( $user_id ) {
-		$pending = get_user_meta( $user_id, '_aeropaywall_b2b_pending', true );
+		$pending = get_user_meta( $user_id, '_presspaywall_b2b_pending', true );
 		if ( is_array( $pending ) && ! empty( $pending['seats'] ) ) {
 			return max( 1, (int) $pending['seats'] );
 		}
-		return max( 1, (int) get_user_meta( $user_id, '_aeropaywall_b2b_seats', true ) );
+		return max( 1, (int) get_user_meta( $user_id, '_presspaywall_b2b_seats', true ) );
 	}
 
 	/**
@@ -335,7 +327,7 @@ class PressPaywall_Gateways {
 			}
 		}
 
-		update_user_meta( $user_id, '_aeropaywall_b2b_pending', array(
+		update_user_meta( $user_id, '_presspaywall_b2b_pending', array(
 			'company' => sanitize_text_field( $company ),
 			'domains' => array_values( array_unique( $domains ) ),
 			'seats'   => max( 1, (int) $seats ),
@@ -346,29 +338,29 @@ class PressPaywall_Gateways {
 	 * Promote a user to B2B admin after a verified B2B payment for $seats seats.
 	 */
 	private static function apply_paid_b2b( $user_id, $seats ) {
-		$pending = get_user_meta( $user_id, '_aeropaywall_b2b_pending', true );
+		$pending = get_user_meta( $user_id, '_presspaywall_b2b_pending', true );
 		if ( is_array( $pending ) ) {
 			if ( ! empty( $pending['company'] ) ) {
-				update_user_meta( $user_id, '_aeropaywall_company', $pending['company'] );
+				update_user_meta( $user_id, '_presspaywall_company', $pending['company'] );
 			}
 			// Only domains the buyer can plausibly own (their own email domain) are whitelisted automatically.
 			$new_domains = ! empty( $pending['domains'] ) ? PressPaywall_B2B::filter_allowed_domains( $user_id, $pending['domains'] ) : array();
 			if ( ! empty( $new_domains ) ) {
-				$domains = get_user_meta( $user_id, '_aeropaywall_b2b_domains', true );
+				$domains = get_user_meta( $user_id, '_presspaywall_b2b_domains', true );
 				$domains = is_array( $domains ) ? $domains : array();
-				update_user_meta( $user_id, '_aeropaywall_b2b_domains', array_values( array_unique( array_merge( $domains, $new_domains ) ) ) );
+				update_user_meta( $user_id, '_presspaywall_b2b_domains', array_values( array_unique( array_merge( $domains, $new_domains ) ) ) );
 			}
 		}
 
-		update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
-		update_user_meta( $user_id, '_aeropaywall_b2b_seats', max( 1, (int) $seats ) );
+		update_user_meta( $user_id, '_presspaywall_b2b_role', 'admin' );
+		update_user_meta( $user_id, '_presspaywall_b2b_seats', max( 1, (int) $seats ) );
 
 		// Keep existing invites on renewal; initialise for first-time admins.
-		if ( ! is_array( get_user_meta( $user_id, '_aeropaywall_b2b_invites', true ) ) ) {
-			update_user_meta( $user_id, '_aeropaywall_b2b_invites', array() );
+		if ( ! is_array( get_user_meta( $user_id, '_presspaywall_b2b_invites', true ) ) ) {
+			update_user_meta( $user_id, '_presspaywall_b2b_invites', array() );
 		}
 
-		delete_user_meta( $user_id, '_aeropaywall_b2b_pending' );
+		delete_user_meta( $user_id, '_presspaywall_b2b_pending' );
 	}
 
 	/**
@@ -378,7 +370,7 @@ class PressPaywall_Gateways {
 	 * @return array|WP_Error { plan_tier, currency, price, expire_ts, seats, coupon }
 	 */
 	public static function get_plan_quote( $user_id, $plan_tier, $currency, $coupon = '', $seats = 0 ) {
-		$settings  = get_option( 'aeropaywall_settings', array() );
+		$settings  = get_option( 'presspaywall_settings', array() );
 		$currency  = self::normalize_currency( $currency );
 		$plan_tier = sanitize_key( $plan_tier );
 
@@ -468,7 +460,7 @@ class PressPaywall_Gateways {
 	 */
 	private static function claim_transaction( $gateway, $reference, $user_id ) {
 		global $wpdb;
-		$option_name = 'aeropaywall_txn_' . md5( $gateway . '|' . $reference );
+		$option_name = 'presspaywall_txn_' . md5( $gateway . '|' . $reference );
 		$inserted    = $wpdb->query( $wpdb->prepare(
 			"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
 			$option_name,
@@ -481,7 +473,7 @@ class PressPaywall_Gateways {
 	 * Keep a record of payments that were taken but failed verification, for manual reconciliation.
 	 */
 	private static function log_payment_review( $gateway, $reference, $user_id, $reason ) {
-		$log = get_option( 'aeropaywall_payment_review', array() );
+		$log = get_option( 'presspaywall_payment_review', array() );
 		if ( ! is_array( $log ) ) {
 			$log = array();
 		}
@@ -492,17 +484,17 @@ class PressPaywall_Gateways {
 			'user_id'   => (int) $user_id,
 			'reason'    => $reason,
 		);
-		update_option( 'aeropaywall_payment_review', array_slice( $log, -200 ), false );
+		update_option( 'presspaywall_payment_review', array_slice( $log, -200 ), false );
 	}
 
 	/**
 	 * Apply a verified purchase to the user's account.
 	 */
 	public static function complete_purchase( $user_id, $quote, $gateway, $reference, $paid_amount = null ) {
-		update_user_meta( $user_id, '_aeropaywall_billing_currency', $quote['currency'] );
-		update_user_meta( $user_id, '_aeropaywall_plan_tier', $quote['plan_tier'] );
+		update_user_meta( $user_id, '_presspaywall_billing_currency', $quote['currency'] );
+		update_user_meta( $user_id, '_presspaywall_plan_tier', $quote['plan_tier'] );
 		if ( ! empty( $quote['coupon'] ) ) {
-			update_user_meta( $user_id, '_aeropaywall_discount_code', $quote['coupon'] );
+			update_user_meta( $user_id, '_presspaywall_discount_code', $quote['coupon'] );
 		}
 
 		if ( 'b2b' === $quote['plan_tier'] ) {
@@ -550,14 +542,14 @@ class PressPaywall_Gateways {
 	 * Process payment redirects (Specifically Stripe Checkout Session creator).
 	 */
 	public function process_stripe_checkout( $user_id, $plan_tier = 'monthly', $coupon = '' ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$sec_key  = isset( $settings['stripe_secret_key'] ) ? trim( $settings['stripe_secret_key'] ) : '';
 
 		if ( empty( $sec_key ) ) {
 			return new WP_Error( 'stripe_error', 'Stripe payment gateway is not fully configured by administrator.' );
 		}
 
-		$currency = self::normalize_currency( get_user_meta( $user_id, '_aeropaywall_billing_currency', true ) );
+		$currency = self::normalize_currency( get_user_meta( $user_id, '_presspaywall_billing_currency', true ) );
 		if ( '' === $currency ) {
 			$currency = self::normalize_currency( isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD' );
 		}
@@ -576,7 +568,7 @@ class PressPaywall_Gateways {
 		$interval       = 'month';
 		$interval_count = 1;
 		$mode           = 'subscription';
-		$product_name   = 'AeroPaywall Monthly Premium';
+		$product_name   = 'PressPaywall Monthly Premium';
 
 		if ( 0 === strpos( $plan_tier, 'custom_' ) ) {
 			$custom_plans = isset( $settings['custom_plans'] ) ? $settings['custom_plans'] : array();
@@ -587,23 +579,23 @@ class PressPaywall_Gateways {
 			switch ( $plan_tier ) {
 				case 'b2b':
 					$interval     = 'year';
-					$product_name = 'AeroPaywall Corporate B2B - ' . $quote['seats'] . ' Seats';
+					$product_name = 'PressPaywall Corporate B2B - ' . $quote['seats'] . ' Seats';
 					break;
 				case 'quarterly':
 					$interval_count = 3;
-					$product_name   = 'AeroPaywall Quarterly Premium';
+					$product_name   = 'PressPaywall Quarterly Premium';
 					break;
 				case 'biannually':
 					$interval_count = 6;
-					$product_name   = 'AeroPaywall Semi-Annual Premium';
+					$product_name   = 'PressPaywall Semi-Annual Premium';
 					break;
 				case 'annually':
 					$interval     = 'year';
-					$product_name = 'AeroPaywall Annual Premium';
+					$product_name = 'PressPaywall Annual Premium';
 					break;
 				case 'lifetime':
 					$mode         = 'payment'; // One-time charge mode
-					$product_name = 'AeroPaywall Lifetime Premium';
+					$product_name = 'PressPaywall Lifetime Premium';
 					break;
 			}
 		}
@@ -612,11 +604,11 @@ class PressPaywall_Gateways {
 
 		if ( ! empty( $quote['coupon'] ) ) {
 			// Tag user meta so checkout success hooks retrieve it
-			update_user_meta( $user_id, '_aeropaywall_discount_code', $quote['coupon'] );
+			update_user_meta( $user_id, '_presspaywall_discount_code', $quote['coupon'] );
 		}
 
 		$user        = get_userdata( $user_id );
-		$profile_id  = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+		$profile_id  = $this->find_page_with_shortcode( 'presspaywall_profile' );
 		$profile_url = $profile_id ? get_permalink( $profile_id ) : home_url();
 
 		$success_url = add_query_arg( array( 'payment' => 'success', 'gateway' => 'stripe' ), $profile_url );
@@ -692,9 +684,9 @@ class PressPaywall_Gateways {
 	 * Generate a Stripe Billing Customer Portal redirection session.
 	 */
 	public function process_stripe_portal( $user_id ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$sec_key  = isset( $settings['stripe_secret_key'] ) ? trim( $settings['stripe_secret_key'] ) : '';
-		$customer_id = get_user_meta( $user_id, '_aeropaywall_stripe_customer_id', true );
+		$customer_id = get_user_meta( $user_id, '_presspaywall_stripe_customer_id', true );
 
 		if ( empty( $sec_key ) ) {
 			return new WP_Error( 'stripe_error', 'Stripe gateway is not fully configured.' );
@@ -704,7 +696,7 @@ class PressPaywall_Gateways {
 			return new WP_Error( 'stripe_error', 'No Stripe Customer associated with your account yet.' );
 		}
 
-		$profile_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+		$profile_id = $this->find_page_with_shortcode( 'presspaywall_profile' );
 		$return_url = $profile_id ? get_permalink( $profile_id ) : home_url();
 
 		$response = wp_remote_post(
@@ -740,12 +732,11 @@ class PressPaywall_Gateways {
 		return new WP_Error( 'stripe_unknown', 'Failed to generate Stripe Portal Session.' );
 	}
 
-
 	/**
 	 * Callback handler: Stripe Webhook processor.
 	 */
 	public function handle_gateway_webhook( WP_REST_Request $request ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$sig_sec  = isset( $settings['stripe_webhook_secret'] ) ? trim( $settings['stripe_webhook_secret'] ) : '';
 
 		$payload    = $request->get_body();
@@ -825,7 +816,7 @@ class PressPaywall_Gateways {
 
 		$customer_id = ! empty( $session['customer'] ) ? sanitize_text_field( $session['customer'] ) : '';
 		if ( ! empty( $customer_id ) ) {
-			update_user_meta( $user_id, '_aeropaywall_stripe_customer_id', $customer_id );
+			update_user_meta( $user_id, '_presspaywall_stripe_customer_id', $customer_id );
 		}
 
 		$sub_id = ! empty( $session['subscription'] ) ? sanitize_text_field( $session['subscription'] ) : 'str_one_time_' . sanitize_text_field( $session['id'] );
@@ -854,24 +845,24 @@ class PressPaywall_Gateways {
 	 * Remove a user's paid access immediately (refund / chargeback). B2B members lose access with their admin.
 	 */
 	public static function revoke_access( $user_id, $status, $reference ) {
-		update_user_meta( $user_id, '_aeropaywall_expire_date', time() - 1 );
-		update_user_meta( $user_id, '_aeropaywall_subscription_status', $status );
+		update_user_meta( $user_id, '_presspaywall_expire_date', time() - 1 );
+		update_user_meta( $user_id, '_presspaywall_subscription_status', $status );
 
-		$history = get_user_meta( $user_id, '_aeropaywall_subscription_history', true );
+		$history = get_user_meta( $user_id, '_presspaywall_subscription_history', true );
 		$history = is_array( $history ) ? $history : array();
 		$history[] = array(
 			'timestamp'       => time(),
 			'gateway'         => 'stripe',
 			'subscription_id' => $reference,
 			'price'           => 0,
-			'currency'        => get_user_meta( $user_id, '_aeropaywall_billing_currency', true ) ?: 'USD',
+			'currency'        => get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ?: 'USD',
 			'plan_tier'       => $status,
 			'expire_date'     => time() - 1,
 		);
-		update_user_meta( $user_id, '_aeropaywall_subscription_history', $history );
+		update_user_meta( $user_id, '_presspaywall_subscription_history', $history );
 
 		self::log_payment_review( 'stripe', $reference, $user_id, 'Access revoked: ' . $status );
-		do_action( 'aeropaywall_subscription_revoked', $user_id, $status, $reference );
+		do_action( 'presspaywall_subscription_revoked', $user_id, $status, $reference );
 	}
 
 	/**
@@ -894,7 +885,7 @@ class PressPaywall_Gateways {
 			return new WP_REST_Response( array( 'status' => 'not_a_subscription' ), 200 );
 		}
 
-		$user_id = self::find_user_by_meta( '_aeropaywall_subscription_id', $sub_id );
+		$user_id = self::find_user_by_meta( '_presspaywall_subscription_id', $sub_id );
 		if ( ! $user_id ) {
 			return new WP_REST_Response( array( 'status' => 'unknown_subscription' ), 200 );
 		}
@@ -916,17 +907,17 @@ class PressPaywall_Gateways {
 			return new WP_REST_Response( array( 'status' => 'already_processed' ), 200 );
 		}
 
-		$new_expire = max( (int) get_user_meta( $user_id, '_aeropaywall_expire_date', true ), $period_end + DAY_IN_SECONDS );
+		$new_expire = max( (int) get_user_meta( $user_id, '_presspaywall_expire_date', true ), $period_end + DAY_IN_SECONDS );
 		$amount     = isset( $invoice['amount_paid'] ) ? ( (int) $invoice['amount_paid'] ) / 100 : 0.0;
 
-		update_user_meta( $user_id, '_aeropaywall_expire_date', $new_expire );
-		update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
+		update_user_meta( $user_id, '_presspaywall_expire_date', $new_expire );
+		update_user_meta( $user_id, '_presspaywall_subscription_status', 'active' );
 		foreach ( array( '30d', '14d', '7d', '3d', '1d' ) as $flag ) {
-			delete_user_meta( $user_id, '_aeropaywall_sent_' . $flag . '_reminder' );
+			delete_user_meta( $user_id, '_presspaywall_sent_' . $flag . '_reminder' );
 		}
-		delete_user_meta( $user_id, '_aeropaywall_sent_expired_email' );
+		delete_user_meta( $user_id, '_presspaywall_sent_expired_email' );
 
-		$history   = get_user_meta( $user_id, '_aeropaywall_subscription_history', true );
+		$history   = get_user_meta( $user_id, '_presspaywall_subscription_history', true );
 		$history   = is_array( $history ) ? $history : array();
 		$history[] = array(
 			'timestamp'       => time(),
@@ -934,13 +925,13 @@ class PressPaywall_Gateways {
 			'subscription_id' => $sub_id,
 			'price'           => $amount,
 			'currency'        => strtoupper( isset( $invoice['currency'] ) ? $invoice['currency'] : 'USD' ),
-			'plan_tier'       => get_user_meta( $user_id, '_aeropaywall_plan_tier', true ) ?: 'monthly',
+			'plan_tier'       => get_user_meta( $user_id, '_presspaywall_plan_tier', true ) ?: 'monthly',
 			'expire_date'     => $new_expire,
 		);
-		update_user_meta( $user_id, '_aeropaywall_subscription_history', $history );
+		update_user_meta( $user_id, '_presspaywall_subscription_history', $history );
 
 		self::log_revenue( 'stripe', $amount );
-		do_action( 'aeropaywall_subscription_renewed', $user_id, $new_expire, 'stripe', $sub_id );
+		do_action( 'presspaywall_subscription_renewed', $user_id, $new_expire, 'stripe', $sub_id );
 
 		return new WP_REST_Response( array( 'status' => 'renewed' ), 200 );
 	}
@@ -949,9 +940,9 @@ class PressPaywall_Gateways {
 	 * customer.subscription.deleted: no more renewals. Access continues to the end of the paid period.
 	 */
 	private function handle_stripe_subscription_deleted( $subscription ) {
-		$user_id = self::find_user_by_meta( '_aeropaywall_subscription_id', isset( $subscription['id'] ) ? $subscription['id'] : '' );
+		$user_id = self::find_user_by_meta( '_presspaywall_subscription_id', isset( $subscription['id'] ) ? $subscription['id'] : '' );
 		if ( $user_id ) {
-			update_user_meta( $user_id, '_aeropaywall_subscription_status', 'cancelled' );
+			update_user_meta( $user_id, '_presspaywall_subscription_status', 'cancelled' );
 		}
 		return new WP_REST_Response( array( 'status' => $user_id ? 'cancelled' : 'unknown_subscription' ), 200 );
 	}
@@ -960,7 +951,7 @@ class PressPaywall_Gateways {
 	 * charge.refunded: a full refund removes access; partial refunds are flagged for review.
 	 */
 	private function handle_stripe_charge_refunded( $charge ) {
-		$user_id = self::find_user_by_meta( '_aeropaywall_stripe_customer_id', isset( $charge['customer'] ) ? $charge['customer'] : '' );
+		$user_id = self::find_user_by_meta( '_presspaywall_stripe_customer_id', isset( $charge['customer'] ) ? $charge['customer'] : '' );
 		if ( ! $user_id || empty( $charge['id'] ) ) {
 			return new WP_REST_Response( array( 'status' => 'unknown_customer' ), 200 );
 		}
@@ -1000,7 +991,7 @@ class PressPaywall_Gateways {
 			return new WP_REST_Response( array( 'status' => 'stripe_unreachable' ), 503 );
 		}
 		$charge  = json_decode( wp_remote_retrieve_body( $response ), true );
-		$user_id = self::find_user_by_meta( '_aeropaywall_stripe_customer_id', isset( $charge['customer'] ) ? $charge['customer'] : '' );
+		$user_id = self::find_user_by_meta( '_presspaywall_stripe_customer_id', isset( $charge['customer'] ) ? $charge['customer'] : '' );
 
 		if ( $user_id ) {
 			self::revoke_access( $user_id, 'disputed', $charge_id );
@@ -1055,7 +1046,7 @@ class PressPaywall_Gateways {
 	 */
 	public function ajax_paypal_complete() {
 		// Nonce check
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Authentication required.' ) );
@@ -1068,7 +1059,7 @@ class PressPaywall_Gateways {
 			wp_send_json_error( array( 'message' => 'Invalid transaction payload.' ) );
 		}
 
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$client_id = isset( $settings['paypal_client_id'] ) ? trim( $settings['paypal_client_id'] ) : '';
 		$secret    = isset( $settings['paypal_secret'] ) ? trim( $settings['paypal_secret'] ) : '';
 		$mode      = isset( $settings['paypal_sandbox'] ) && $settings['paypal_sandbox'] ? 'sandbox' : 'live';
@@ -1154,7 +1145,7 @@ class PressPaywall_Gateways {
 	 * Verify Paystack transaction and complete checkout.
 	 */
 	public function ajax_paystack_complete() {
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Authentication required.' ) );
@@ -1165,7 +1156,7 @@ class PressPaywall_Gateways {
 			wp_send_json_error( array( 'message' => 'Invalid transaction reference.' ) );
 		}
 
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$secret   = isset( $settings['paystack_secret_key'] ) ? trim( $settings['paystack_secret_key'] ) : '';
 
 		if ( empty( $secret ) ) {
@@ -1210,7 +1201,7 @@ class PressPaywall_Gateways {
 	 * Verify Flutterwave transaction and complete checkout.
 	 */
 	public function ajax_flutterwave_complete() {
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Authentication required.' ) );
@@ -1221,7 +1212,7 @@ class PressPaywall_Gateways {
 			wp_send_json_error( array( 'message' => 'Invalid transaction ID.' ) );
 		}
 
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$secret   = isset( $settings['flutterwave_secret_key'] ) ? trim( $settings['flutterwave_secret_key'] ) : '';
 
 		if ( empty( $secret ) ) {
@@ -1269,7 +1260,7 @@ class PressPaywall_Gateways {
 		$user_id  = get_current_user_id();
 		$currency = isset( $_POST['currency'] ) ? self::normalize_currency( wp_unslash( $_POST['currency'] ) ) : '';
 		if ( '' === $currency ) {
-			$currency = self::normalize_currency( get_user_meta( $user_id, '_aeropaywall_billing_currency', true ) ) ?: 'USD';
+			$currency = self::normalize_currency( get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ) ?: 'USD';
 		}
 		$plan_tier = isset( $_POST['plan_tier'] ) ? sanitize_key( wp_unslash( $_POST['plan_tier'] ) ) : 'monthly';
 		$seats     = ( 'b2b' === $plan_tier ) ? self::get_requested_b2b_seats( $user_id ) : 0;
@@ -1285,7 +1276,7 @@ class PressPaywall_Gateways {
 	 * This stores a pending request only; B2B admin rights and seats are granted after a verified payment.
 	 */
 	public function ajax_save_b2b_upgrade_meta() {
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Authentication required.' ) );
@@ -1300,7 +1291,7 @@ class PressPaywall_Gateways {
 
 		$currency = isset( $_POST['ap_currency'] ) ? self::normalize_currency( wp_unslash( $_POST['ap_currency'] ) ) : '';
 		if ( '' !== $currency ) {
-			update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
+			update_user_meta( $user_id, '_presspaywall_billing_currency', $currency );
 		}
 
 		wp_send_json_success( array( 'message' => 'B2B upgrade settings saved.' ) );
@@ -1311,17 +1302,10 @@ class PressPaywall_Gateways {
 	 */
 	private function find_page_with_shortcode( $shortcode ) {
 		global $wpdb;
-		$alt = str_replace( 'presspaywall_', 'aeropaywall_', $shortcode );
 		$query = $wpdb->prepare(
-			"SELECT ID FROM $wpdb->posts WHERE (post_content LIKE %s OR post_content LIKE %s) AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
-			'%' . $shortcode . '%',
-			'%' . $alt . '%'
+			"SELECT ID FROM $wpdb->posts WHERE post_content LIKE %s AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
+			'%' . $wpdb->esc_like( $shortcode ) . '%'
 		);
 		return (int) $wpdb->get_var( $query );
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_Gateways' ) ) {
-	class_alias( 'PressPaywall_Gateways', 'AeroPaywall_Gateways' );
 }

@@ -15,7 +15,7 @@ class PressPaywall_SaaS_DB {
 	 */
 	public static function get_table_name() {
 		global $wpdb;
-		return $wpdb->prefix . 'aeropaywall_licenses';
+		return $wpdb->prefix . 'presspaywall_licenses';
 	}
 
 	/**
@@ -23,7 +23,7 @@ class PressPaywall_SaaS_DB {
 	 */
 	public static function get_tickets_table_name() {
 		global $wpdb;
-		return $wpdb->prefix . 'aeropaywall_tickets';
+		return $wpdb->prefix . 'presspaywall_tickets';
 	}
 
 	/**
@@ -366,24 +366,24 @@ class PressPaywall_SaaS_DB {
 		$body    = '';
 
 		if ( $type === 'expired' ) {
-			$subject = '[AeroPaywall] Your License Key Has Expired';
+			$subject = '[PressPaywall] Your License Key Has Expired';
 			$body    = sprintf(
-				"<p>Hello,</p><p>Your AeroPaywall license key (<code>%s</code>) for domain <strong>%s</strong> expired on %s.</p>" .
+				"<p>Hello,</p><p>Your PressPaywall license key (<code>%s</code>) for domain <strong>%s</strong> expired on %s.</p>" .
 				"<p>All paywall protections on your website are currently disabled. Please click the button below to renew your plan for another year:</p>" .
 				"<p><a href='%s' style='background:#2563eb;color:#fff;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;font-weight:bold;'>Renew License Now</a></p>" .
-				"<p>Thank you,<br>AeroPaywall SaaS Team</p>",
+				"<p>Thank you,<br>PressPaywall SaaS Team</p>",
 				esc_html( $license->license_key ),
 				esc_html( $license->client_domain ),
 				esc_html( $license->expire_date ),
 				esc_url( home_url( '/renew-license?key=' . $license->license_key ) )
 			);
 		} else {
-			$subject = sprintf( '[AeroPaywall] Action Required: License Expires in %d Days', $days );
+			$subject = sprintf( '[PressPaywall] Action Required: License Expires in %d Days', $days );
 			$body    = sprintf(
-				"<p>Hello,</p><p>This is a reminder that your AeroPaywall license key (<code>%s</code>) for domain <strong>%s</strong> will expire in %d days on %s.</p>" .
+				"<p>Hello,</p><p>This is a reminder that your PressPaywall license key (<code>%s</code>) for domain <strong>%s</strong> will expire in %d days on %s.</p>" .
 				"<p>To keep paywalls and visitor limits running uninterrupted, renew your subscription below:</p>" .
 				"<p><a href='%s' style='background:#2563eb;color:#fff;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;font-weight:bold;'>Renew Subscription</a></p>" .
-				"<p>Thank you,<br>AeroPaywall SaaS Team</p>",
+				"<p>Thank you,<br>PressPaywall SaaS Team</p>",
 				esc_html( $license->license_key ),
 				esc_html( $license->client_domain ),
 				$days,
@@ -486,9 +486,4 @@ class PressPaywall_SaaS_DB {
 			array( '%d' )
 		);
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_SaaS_DB' ) ) {
-	class_alias( 'PressPaywall_SaaS_DB', 'AeroPaywall_SaaS_DB' );
 }

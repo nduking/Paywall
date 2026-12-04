@@ -30,7 +30,6 @@ class PressPaywall_SaaS_Server {
 
 		// Register daily cron hook for renewals
 		add_action( 'presspaywall_saas_daily_cron', array( 'PressPaywall_SaaS_DB', 'process_yearly_renewals' ) );
-		add_action( 'aeropaywall_saas_daily_cron', array( 'PressPaywall_SaaS_DB', 'process_yearly_renewals' ) );
 
 		// Ensure cron event is scheduled on init
 		add_action( 'init', array( $this, 'schedule_saas_cron' ) );
@@ -46,38 +45,38 @@ class PressPaywall_SaaS_Server {
 		$public = array( $this, 'permit_public_request' );
 		$admin  = array( $this, 'permit_admin_request' );
 
-		register_rest_route( 'aeropaywall/v1', '/activate', array(
+		register_rest_route( 'presspaywall/v1', '/activate', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_activate' ),
 			'permission_callback' => $public,
 		) );
 
-		register_rest_route( 'aeropaywall/v1', '/validate', array(
+		register_rest_route( 'presspaywall/v1', '/validate', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_validate' ),
 			'permission_callback' => $public,
 		) );
 
-		register_rest_route( 'aeropaywall/v1', '/deactivate', array(
+		register_rest_route( 'presspaywall/v1', '/deactivate', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_deactivate' ),
 			'permission_callback' => $public,
 		) );
 
-		register_rest_route( 'aeropaywall/v1', '/tickets/create', array(
+		register_rest_route( 'presspaywall/v1', '/tickets/create', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_create_ticket' ),
 			'permission_callback' => $public,
 		) );
 
-		register_rest_route( 'aeropaywall/v1', '/tickets/list', array(
+		register_rest_route( 'presspaywall/v1', '/tickets/list', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_list_tickets' ),
 			'permission_callback' => $public,
 		) );
 
 		// Replying as support staff is an administrator action.
-		register_rest_route( 'aeropaywall/v1', '/tickets/reply', array(
+		register_rest_route( 'presspaywall/v1', '/tickets/reply', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( $this, 'handle_reply_ticket' ),
 			'permission_callback' => $admin,
@@ -162,7 +161,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$result = AeroPaywall_SaaS_DB::activate_license( $license_key, $domain );
+		$result = PressPaywall_SaaS_DB::activate_license( $license_key, $domain );
 
 		if ( is_wp_error( $result ) ) {
 			return new WP_REST_Response( array(
@@ -178,7 +177,7 @@ class PressPaywall_SaaS_Server {
 			), 500 );
 		}
 
-		$license = AeroPaywall_SaaS_DB::get_license( $license_key );
+		$license = PressPaywall_SaaS_DB::get_license( $license_key );
 
 		return new WP_REST_Response( array(
 			'success'           => true,
@@ -203,7 +202,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$result = AeroPaywall_SaaS_DB::validate_license( $license_key, $domain );
+		$result = PressPaywall_SaaS_DB::validate_license( $license_key, $domain );
 
 		return new WP_REST_Response( $result, 200 );
 	}
@@ -223,7 +222,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$result = AeroPaywall_SaaS_DB::deactivate_license( $license_key, $domain, $secret );
+		$result = PressPaywall_SaaS_DB::deactivate_license( $license_key, $domain, $secret );
 
 		if ( is_wp_error( $result ) ) {
 			return new WP_REST_Response( array(
@@ -256,7 +255,7 @@ class PressPaywall_SaaS_Server {
 		}
 
 		// Verify license is active for this domain before registering tickets
-		$license = AeroPaywall_SaaS_DB::get_license( $license_key );
+		$license = PressPaywall_SaaS_DB::get_license( $license_key );
 		if ( ! $license || $license->status !== 'active' ) {
 			return new WP_REST_Response( array(
 				'success' => false,
@@ -264,7 +263,7 @@ class PressPaywall_SaaS_Server {
 			), 403 );
 		}
 
-		$ticket_id = AeroPaywall_SaaS_DB::create_ticket( $license_key, $domain, $subject, $description, $priority );
+		$ticket_id = PressPaywall_SaaS_DB::create_ticket( $license_key, $domain, $subject, $description, $priority );
 
 		if ( ! $ticket_id ) {
 			return new WP_REST_Response( array(
@@ -288,7 +287,7 @@ class PressPaywall_SaaS_Server {
 		if ( $this->is_admin_request( $request ) ) {
 			return new WP_REST_Response( array(
 				'success' => true,
-				'tickets' => AeroPaywall_SaaS_DB::get_all_tickets(),
+				'tickets' => PressPaywall_SaaS_DB::get_all_tickets(),
 			), 200 );
 		}
 
@@ -301,7 +300,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$tickets = AeroPaywall_SaaS_DB::get_tickets_by_key( $license_key );
+		$tickets = PressPaywall_SaaS_DB::get_tickets_by_key( $license_key );
 
 		return new WP_REST_Response( array(
 			'success' => true,
@@ -323,7 +322,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$result = AeroPaywall_SaaS_DB::reply_to_ticket( $ticket_id, $reply );
+		$result = PressPaywall_SaaS_DB::reply_to_ticket( $ticket_id, $reply );
 
 		if ( ! $result ) {
 			return new WP_REST_Response( array(
@@ -346,9 +345,4 @@ class PressPaywall_SaaS_Server {
 			wp_schedule_event( time(), 'daily', 'presspaywall_saas_daily_cron' );
 		}
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_SaaS_Server' ) ) {
-	class_alias( 'PressPaywall_SaaS_Server', 'AeroPaywall_SaaS_Server' );
 }

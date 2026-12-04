@@ -21,7 +21,7 @@ class PressPaywall_Admin {
 	 */
 	public function add_admin_pages() {
 		$user_id = get_current_user_id();
-		$b2b_role = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
+		$b2b_role = get_user_meta( $user_id, '_presspaywall_b2b_role', true );
 		$is_b2b_admin = ( $b2b_role === 'admin' );
 		$is_site_admin = current_user_can( 'manage_options' );
 
@@ -30,53 +30,53 @@ class PressPaywall_Admin {
 				'PressPaywall',
 				'PressPaywall',
 				'manage_options',
-				'aeropaywall',
+				'presspaywall',
 				array( $this, 'render_admin_dashboard' ),
 				'dashicons-lock',
 				85
 			);
 
 			add_submenu_page(
-				'aeropaywall',
+				'presspaywall',
 				'Dashboard',
 				'Dashboard',
 				'manage_options',
-				'aeropaywall'
+				'presspaywall'
 			);
 
 			add_submenu_page(
-				'aeropaywall',
+				'presspaywall',
 				'Settings',
 				'Settings',
 				'manage_options',
-				'aeropaywall-settings',
+				'presspaywall-settings',
 				array( $this, 'render_admin_settings' )
 			);
 
 			add_submenu_page(
-				'aeropaywall',
+				'presspaywall',
 				'User Manager',
 				'User Manager',
 				'manage_options',
-				'aeropaywall-users',
+				'presspaywall-users',
 				array( $this, 'render_admin_users' )
 			);
 
 			add_submenu_page(
-				'aeropaywall',
+				'presspaywall',
 				'Migrate Users',
 				'Migrate Users',
 				'manage_options',
-				'aeropaywall-import',
+				'presspaywall-import',
 				array( $this, 'render_admin_import' )
 			);
 
 			add_submenu_page(
-				'aeropaywall',
+				'presspaywall',
 				'B2B Corporate Directory',
 				'B2B Directory',
 				'manage_options',
-				'aeropaywall-b2b-directory',
+				'presspaywall-b2b-directory',
 				array( $this, 'render_admin_b2b_directory' )
 			);
 		}
@@ -86,7 +86,7 @@ class PressPaywall_Admin {
 				'B2B Dashboard',
 				'B2B Dashboard',
 				'manage_options',
-				'aeropaywall-b2b-dashboard',
+				'presspaywall-b2b-dashboard',
 				array( $this, 'render_backend_b2b_dashboard' ),
 				'dashicons-groups',
 				86
@@ -99,9 +99,9 @@ class PressPaywall_Admin {
 	 */
 	public function render_backend_b2b_dashboard() {
 		?>
-		<div class="wrap aeropaywall-admin-wrap" style="background: #ffffff; padding: 30px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-top: 20px; max-width: 1200px;">
+		<div class="wrap presspaywall-admin-wrap" style="background: #ffffff; padding: 30px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-top: 20px; max-width: 1200px;">
 			<?php
-			$shortcodes = new AeroPaywall_Shortcodes();
+			$shortcodes = new PressPaywall_Shortcodes();
 			echo $shortcodes->render_b2b_shortcode();
 			?>
 		</div>
@@ -112,7 +112,7 @@ class PressPaywall_Admin {
 	 * Register default settings group.
 	 */
 	public function register_settings_options() {
-		register_setting( 'aeropaywall_options_group', 'aeropaywall_settings' );
+		register_setting( 'presspaywall_options_group', 'presspaywall_settings' );
 	}
 
 	/**
@@ -120,7 +120,7 @@ class PressPaywall_Admin {
 	 */
 	private function render_admin_tabs_header( $active_key ) {
 		?>
-		<div class="aeropaywall-admin-header">
+		<div class="presspaywall-admin-header">
 			<div class="header-logo-row">
 				<span class="logo-badge">Press</span>
 				<h1>PressPaywall Management Portal</h1>
@@ -129,14 +129,14 @@ class PressPaywall_Admin {
 		</div>
 
 		<h2 class="nav-tab-wrapper" style="margin-bottom: 25px; border-bottom: 1px solid #cbd5e1; padding-bottom: 0; display: flex; flex-wrap: wrap; gap: 4px;">
-			<a href="?page=aeropaywall&tab=overview" class="nav-tab <?php echo $active_key === 'overview' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600; margin-left: 0;">Overview & Revenue</a>
-			<a href="?page=aeropaywall&tab=reading-journeys" class="nav-tab <?php echo $active_key === 'reading-journeys' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Reading History & User Journeys</a>
-			<a href="?page=aeropaywall&tab=reports" class="nav-tab <?php echo $active_key === 'reports' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Reports & Funnels</a>
-			<a href="?page=aeropaywall&tab=promotions" class="nav-tab <?php echo $active_key === 'promotions' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Discounts & Promotions</a>
-			<a href="?page=aeropaywall-settings" class="nav-tab <?php echo $active_key === 'settings' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Settings</a>
-			<a href="?page=aeropaywall-users" class="nav-tab <?php echo $active_key === 'users' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">User Manager</a>
-			<a href="?page=aeropaywall-import" class="nav-tab <?php echo $active_key === 'import' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Migrate Users</a>
-			<a href="?page=aeropaywall-b2b-directory" class="nav-tab <?php echo $active_key === 'b2b-directory' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">B2B Directory</a>
+			<a href="?page=presspaywall&tab=overview" class="nav-tab <?php echo $active_key === 'overview' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600; margin-left: 0;">Overview & Revenue</a>
+			<a href="?page=presspaywall&tab=reading-journeys" class="nav-tab <?php echo $active_key === 'reading-journeys' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Reading History & User Journeys</a>
+			<a href="?page=presspaywall&tab=reports" class="nav-tab <?php echo $active_key === 'reports' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Reports & Funnels</a>
+			<a href="?page=presspaywall&tab=promotions" class="nav-tab <?php echo $active_key === 'promotions' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Discounts & Promotions</a>
+			<a href="?page=presspaywall-settings" class="nav-tab <?php echo $active_key === 'settings' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Settings</a>
+			<a href="?page=presspaywall-users" class="nav-tab <?php echo $active_key === 'users' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">User Manager</a>
+			<a href="?page=presspaywall-import" class="nav-tab <?php echo $active_key === 'import' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">Migrate Users</a>
+			<a href="?page=presspaywall-b2b-directory" class="nav-tab <?php echo $active_key === 'b2b-directory' ? 'nav-tab-active' : ''; ?>" style="font-weight: 600;">B2B Directory</a>
 		</h2>
 		<?php
 	}
@@ -149,8 +149,8 @@ class PressPaywall_Admin {
 
 		// Handle reset stats action
 		if ( isset( $_POST['ap_reset_promo_stats'] ) && isset( $_POST['ap_reset_promo_nonce'] ) ) {
-			if ( wp_verify_nonce( $_POST['ap_reset_promo_nonce'], 'aeropaywall_reset_promo_stats' ) ) {
-				delete_option( 'aeropaywall_promo_stats' );
+			if ( wp_verify_nonce( $_POST['ap_reset_promo_nonce'], 'presspaywall_reset_promo_stats' ) ) {
+				delete_option( 'presspaywall_promo_stats' );
 				echo '<div class="notice notice-success is-dismissible" style="margin-top: 15px;"><p>Promotional modal tracking statistics have been reset successfully.</p></div>';
 			}
 		}
@@ -160,48 +160,48 @@ class PressPaywall_Admin {
 		// 1. Gather stats from UserMeta (Fast index-based counts)
 		$total_readers = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->users" );
 		
-		$casual_count  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_aeropaywall_segment', 'casual' ) );
-		$engaged_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_aeropaywall_segment', 'engaged' ) );
-		$power_count   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_aeropaywall_segment', 'power' ) );
+		$casual_count  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_presspaywall_segment', 'casual' ) );
+		$engaged_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_presspaywall_segment', 'engaged' ) );
+		$power_count   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_presspaywall_segment', 'power' ) );
 
 		// If segments aren't set yet (or user just started), casual represents general readers
 		$unsegmented = $total_readers - ( $casual_count + $engaged_count + $power_count );
 		$casual_count += $unsegmented;
 
-		$b2b_admins  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_aeropaywall_b2b_role', 'admin' ) );
-		$b2b_members = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_aeropaywall_b2b_role', 'member' ) );
+		$b2b_admins  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_presspaywall_b2b_role', 'admin' ) );
+		$b2b_members = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s", '_presspaywall_b2b_role', 'member' ) );
 
 		// Active paid/cron subscribers broken down into segments
 		$now = time();
 		$three_days_later = $now + ( 3 * DAY_IN_SECONDS );
 
 		$active_subs = (int) $wpdb->get_var( $wpdb->prepare( 
-			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_aeropaywall_expire_date' AND CAST(meta_value AS UNSIGNED) > %d", 
+			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_presspaywall_expire_date' AND CAST(meta_value AS UNSIGNED) > %d", 
 			$three_days_later 
 		) );
 
 		$expiring_subs = (int) $wpdb->get_var( $wpdb->prepare( 
-			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_aeropaywall_expire_date' AND CAST(meta_value AS UNSIGNED) > %d AND CAST(meta_value AS UNSIGNED) <= %d", 
+			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_presspaywall_expire_date' AND CAST(meta_value AS UNSIGNED) > %d AND CAST(meta_value AS UNSIGNED) <= %d", 
 			$now, 
 			$three_days_later 
 		) );
 
 		$expired_subs = (int) $wpdb->get_var( $wpdb->prepare( 
-			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_aeropaywall_expire_date' AND CAST(meta_value AS UNSIGNED) <= %d AND CAST(meta_value AS UNSIGNED) > 0", 
+			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_presspaywall_expire_date' AND CAST(meta_value AS UNSIGNED) <= %d AND CAST(meta_value AS UNSIGNED) > 0", 
 			$now 
 		) );
 
 		$total_active = $active_subs + $expiring_subs;
 
 		// Calculate financial numbers
-		$settings  = get_option( 'aeropaywall_settings', array() );
+		$settings  = get_option( 'presspaywall_settings', array() );
 		$price     = isset( $settings['b2c_price'] ) ? (float) $settings['b2c_price'] : 9.99;
 		$currency  = isset( $settings['b2c_currency'] ) ? strtoupper( $settings['b2c_currency'] ) : 'USD';
 		$symbol    = ( $currency === 'EUR' ) ? '&euro;' : ( ( $currency === 'GBP' ) ? '&pound;' : ( ( $currency === 'NGN' ) ? '&#8358;' : '$' ) );
 		
 		$mrr       = $total_active * $price;
 
-		$billing_stats = get_option( 'aeropaywall_billing_stats', array() );
+		$billing_stats = get_option( 'presspaywall_billing_stats', array() );
 		$total_revenue = 0.0;
 		$stripe_sales  = 0;
 		$paypal_sales  = 0;
@@ -215,7 +215,7 @@ class PressPaywall_Admin {
 		}
 
 		// 2. Fetch daily traffic view stats
-		$stats = get_option( 'aeropaywall_stats', array() );
+		$stats = get_option( 'presspaywall_stats', array() );
 		ksort( $stats );
 
 		// Compute sums
@@ -249,7 +249,7 @@ class PressPaywall_Admin {
 		}
 
 		?>
-		<div class="wrap aeropaywall-admin-wrap">
+		<div class="wrap presspaywall-admin-wrap">
 			<?php $this->render_admin_tabs_header( $active_tab ); ?>
 
 			<?php if ( $active_tab === 'reading-journeys' ) : 
@@ -261,7 +261,7 @@ class PressPaywall_Admin {
 			else : ?>
 
 			<!-- Quick Stat Grid -->
-			<div class="aeropaywall-stats-grid">
+			<div class="presspaywall-stats-grid">
 				<div class="stat-card">
 					<div class="stat-card-header">
 						<span>Subscribers Breakdown</span>
@@ -309,7 +309,7 @@ class PressPaywall_Admin {
 				</div>
 			</div>
 
-			<div class="aeropaywall-main-grid">
+			<div class="presspaywall-main-grid">
 				<!-- Left Column: Interactive Line Chart -->
 				<div class="dashboard-panel panel-chart">
 					<div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
@@ -489,7 +489,7 @@ class PressPaywall_Admin {
 				</div>
 				<div style="padding: 24px;">
 					<?php
-					$article_stats = get_option( 'aeropaywall_article_conversions', array() );
+					$article_stats = get_option( 'presspaywall_article_conversions', array() );
 					if ( empty( $article_stats ) ) :
 					?>
 						<p style="color: #64748b; font-style: italic; margin: 0;">No article conversion data tracked yet. Users registering or subscribing from paywall pages will be logged here.</p>
@@ -523,7 +523,7 @@ class PressPaywall_Admin {
 			</div>
 
 			<!-- Helper Shortcode Cheat Sheet -->
-			<div class="aeropaywall-panel-cheatsheet">
+			<div class="presspaywall-panel-cheatsheet">
 				<h4>PressPaywall Shortcodes Guide</h4>
 				<p>Embed these shortcodes on page templates to customize the subscriber workflow completely on your front end:</p>
 				<table class="wp-list-table widefat fixed striped">
@@ -536,22 +536,22 @@ class PressPaywall_Admin {
 					</thead>
 					<tbody>
 						<tr>
-							<td><code>[aeropaywall_login]</code></td>
+							<td><code>[presspaywall_login]</code></td>
 							<td>Displays Custom Login, Forgot and Reset forms.</td>
 							<td>Create a page slugged <code>/login</code> and add this code.</td>
 						</tr>
 						<tr>
-							<td><code>[aeropaywall_signup]</code></td>
+							<td><code>[presspaywall_signup]</code></td>
 							<td>Sign up portal for B2C Readers & B2B Corp Admins.</td>
 							<td>Create a page slugged <code>/signup</code> and add this code.</td>
 						</tr>
 						<tr>
-							<td><code>[aeropaywall_profile]</code></td>
+							<td><code>[presspaywall_profile]</code></td>
 							<td>Security credentials & dynamic notification preferences toggles.</td>
 							<td>Create a page slugged <code>/profile</code> and add this code.</td>
 						</tr>
 						<tr>
-							<td><code>[aeropaywall_b2b]</code></td>
+							<td><code>[presspaywall_b2b]</code></td>
 							<td>Corporate management dashboard for domains & team invites.</td>
 							<td>Create a page slugged <code>/b2b-dashboard</code> and add this code.</td>
 						</tr>
@@ -568,10 +568,10 @@ class PressPaywall_Admin {
 	 */
 	public function render_admin_reading_journeys() {
 		global $wpdb;
-		$table_name = $wpdb->prefix . 'aeropaywall_article_reads';
+		$table_name = $wpdb->prefix . 'presspaywall_article_reads';
 
 		// Create table if not exists (self-heal fallback)
-		$paywall = new AeroPaywall_Paywall();
+		$paywall = new PressPaywall_Paywall();
 		$paywall->ensure_views_table();
 
 		// 1. Period-based Most Read Articles
@@ -628,11 +628,11 @@ class PressPaywall_Admin {
 			'meta_query' => array(
 				'relation' => 'OR',
 				array(
-					'key'     => '_aeropaywall_expire_date',
+					'key'     => '_presspaywall_expire_date',
 					'compare' => 'EXISTS',
 				),
 				array(
-					'key'     => '_aeropaywall_b2b_role',
+					'key'     => '_presspaywall_b2b_role',
 					'compare' => 'EXISTS',
 				)
 			)
@@ -646,13 +646,13 @@ class PressPaywall_Admin {
 
 		if ( $selected_user ) {
 			$reg_date    = $selected_user->user_registered;
-			$reg_src     = get_user_meta( $selected_user_id, '_aeropaywall_reg_src_post', true );
-			$discount    = get_user_meta( $selected_user_id, '_aeropaywall_discount_code', true );
-			$gateway     = get_user_meta( $selected_user_id, '_aeropaywall_subscription_gateway', true );
-			$sub_id      = get_user_meta( $selected_user_id, '_aeropaywall_subscription_id', true );
-			$expire_date = get_user_meta( $selected_user_id, '_aeropaywall_expire_date', true );
-			$b2b_role    = get_user_meta( $selected_user_id, '_aeropaywall_b2b_role', true );
-			$b2b_parent  = get_user_meta( $selected_user_id, '_aeropaywall_b2b_parent', true );
+			$reg_src     = get_user_meta( $selected_user_id, '_presspaywall_reg_src_post', true );
+			$discount    = get_user_meta( $selected_user_id, '_presspaywall_discount_code', true );
+			$gateway     = get_user_meta( $selected_user_id, '_presspaywall_subscription_gateway', true );
+			$sub_id      = get_user_meta( $selected_user_id, '_presspaywall_subscription_id', true );
+			$expire_date = get_user_meta( $selected_user_id, '_presspaywall_expire_date', true );
+			$b2b_role    = get_user_meta( $selected_user_id, '_presspaywall_b2b_role', true );
+			$b2b_parent  = get_user_meta( $selected_user_id, '_presspaywall_b2b_parent', true );
 
 			// Get all reads for this user
 			$user_reads = $wpdb->get_results( $wpdb->prepare(
@@ -718,7 +718,7 @@ class PressPaywall_Admin {
 		}
 
 		?>
-		<div class="aeropaywall-main-grid" style="grid-template-columns: 2fr 1fr; margin-top: 20px;">
+		<div class="presspaywall-main-grid" style="grid-template-columns: 2fr 1fr; margin-top: 20px;">
 			
 			<!-- Left Column: Reading Stats & Selected User Journey -->
 			<div style="display: flex; flex-direction: column; gap: 20px;">
@@ -851,7 +851,7 @@ class PressPaywall_Admin {
 				<p class="description" style="font-size: 12px; margin-top: 5px; color: #64748b;">Click on a subscriber to load their chronological user journey timeline.</p>
 				
 				<form method="get" style="margin-top: 15px; display: flex; gap: 5px;">
-					<input type="hidden" name="page" value="aeropaywall">
+					<input type="hidden" name="page" value="presspaywall">
 					<input type="hidden" name="tab" value="reading-journeys">
 					<input type="text" name="search_subscriber" value="<?php echo esc_attr( $search_query ); ?>" placeholder="Search by name/email..." style="flex: 1; padding: 5px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
 					<button type="submit" class="button">Search</button>
@@ -862,8 +862,8 @@ class PressPaywall_Admin {
 						<p style="text-align: center; color: #94a3b8; font-style: italic; padding: 20px 0;">No matching premium subscribers found.</p>
 					<?php else : ?>
 						<?php foreach ( $subscribers as $sub ) : 
-							$sub_b2b_role = get_user_meta( $sub->ID, '_aeropaywall_b2b_role', true );
-							$sub_expire   = get_user_meta( $sub->ID, '_aeropaywall_expire_date', true );
+							$sub_b2b_role = get_user_meta( $sub->ID, '_presspaywall_b2b_role', true );
+							$sub_expire   = get_user_meta( $sub->ID, '_presspaywall_expire_date', true );
 							
 							$status_label = 'Free Account';
 							$status_class = 'casual';
@@ -891,7 +891,7 @@ class PressPaywall_Admin {
 								</div>
 								<div style="display: flex; gap: 4px;">
 									<a href="<?php echo esc_url( add_query_arg( 'journey_user_id', $sub->ID ) ); ?>" class="button button-small" style="font-size: 11px;">Journey</a>
-									<a href="<?php echo esc_url( admin_url( 'admin.php?page=aeropaywall-users&action=edit&user_id=' . $sub->ID ) ); ?>" class="button button-small" style="font-size: 11px;">Manage</a>
+									<a href="<?php echo esc_url( admin_url( 'admin.php?page=presspaywall-users&action=edit&user_id=' . $sub->ID ) ); ?>" class="button button-small" style="font-size: 11px;">Manage</a>
 								</div>
 							</div>
 						<?php endforeach; ?>
@@ -908,7 +908,7 @@ class PressPaywall_Admin {
 	 */
 	public function render_admin_reports_tab() {
 		global $wpdb;
-		$table_name = $wpdb->prefix . 'aeropaywall_article_reads';
+		$table_name = $wpdb->prefix . 'presspaywall_article_reads';
 
 		// 1. Period-based Most Read Articles data
 		$period = isset( $_GET['report_period'] ) ? sanitize_key( $_GET['report_period'] ) : 'month';
@@ -974,24 +974,24 @@ class PressPaywall_Admin {
 		// 3. Payment Gateway counts
 		$gateway_stripe = (int) $wpdb->get_var( $wpdb->prepare(
 			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s",
-			'_aeropaywall_subscription_gateway',
+			'_presspaywall_subscription_gateway',
 			'stripe'
 		) );
 		$gateway_paypal = (int) $wpdb->get_var( $wpdb->prepare(
 			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s",
-			'_aeropaywall_subscription_gateway',
+			'_presspaywall_subscription_gateway',
 			'paypal'
 		) );
 		$gateway_corporate = (int) $wpdb->get_var( $wpdb->prepare(
 			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value = %s",
-			'_aeropaywall_b2b_role',
+			'_presspaywall_b2b_role',
 			'admin'
 		) );
 
 		// 4. Conversions from Metered Wall Funnel (Entry to Exit)
 		$funnel_views = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $table_name" );
 		
-		$stats = get_option( 'aeropaywall_stats', array() );
+		$stats = get_option( 'presspaywall_stats', array() );
 		$funnel_blocked = 0;
 		foreach ( $stats as $day => $d ) {
 			$funnel_blocked += isset( $d['blocked'] ) ? (int) $d['blocked'] : 0;
@@ -1002,7 +1002,7 @@ class PressPaywall_Admin {
 		// Active paid count (active B2C + B2B parents & members)
 		$now = time();
 		$active_subs = (int) $wpdb->get_var( $wpdb->prepare( 
-			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_aeropaywall_expire_date' AND CAST(meta_value AS UNSIGNED) > %d", 
+			"SELECT COUNT(*) FROM $wpdb->usermeta WHERE meta_key = '_presspaywall_expire_date' AND CAST(meta_value AS UNSIGNED) > %d", 
 			$now 
 		) );
 		$funnel_subscribed = $active_subs + $gateway_corporate;
@@ -1025,7 +1025,7 @@ class PressPaywall_Admin {
 
 		$overall_conversion = round( ( $funnel_subscribed / $safe_views ) * 100, 2 );
 		?>
-		<div class="aeropaywall-main-grid" style="grid-template-columns: 2fr 1fr; margin-top: 20px;">
+		<div class="presspaywall-main-grid" style="grid-template-columns: 2fr 1fr; margin-top: 20px;">
 			
 			<!-- Left Column: Charts and Funnels -->
 			<div style="display: flex; flex-direction: column; gap: 20px;">
@@ -1306,15 +1306,15 @@ class PressPaywall_Admin {
 
 		// Handle reset stats action inside tab as well if needed
 		if ( isset( $_POST['ap_reset_promo_stats'] ) && isset( $_POST['ap_reset_promo_nonce'] ) ) {
-			if ( wp_verify_nonce( $_POST['ap_reset_promo_nonce'], 'aeropaywall_reset_promo_stats' ) ) {
-				delete_option( 'aeropaywall_promo_stats' );
+			if ( wp_verify_nonce( $_POST['ap_reset_promo_nonce'], 'presspaywall_reset_promo_stats' ) ) {
+				delete_option( 'presspaywall_promo_stats' );
 				echo '<div class="notice notice-success is-dismissible" style="margin-top: 15px;"><p>Promotional modal tracking statistics have been reset successfully.</p></div>';
 			}
 		}
 
 		// Handle Create Discount Code
 		if ( isset( $_POST['ap_create_discount'] ) && isset( $_POST['ap_discount_nonce'] ) ) {
-			if ( wp_verify_nonce( $_POST['ap_discount_nonce'], 'aeropaywall_create_discount' ) ) {
+			if ( wp_verify_nonce( $_POST['ap_discount_nonce'], 'presspaywall_create_discount' ) ) {
 				$code   = strtoupper( sanitize_key( $_POST['discount_code'] ) );
 				$type   = sanitize_text_field( $_POST['discount_type'] );
 				$value  = (float) $_POST['discount_value'];
@@ -1322,7 +1322,7 @@ class PressPaywall_Admin {
 				$status = sanitize_text_field( $_POST['discount_status'] );
 				$type   = ( 'fixed' === $type ) ? 'fixed' : 'percentage';
 				// Fixed-amount coupons only apply to purchases in this currency
-				$currency = AeroPaywall_Gateways::normalize_currency( isset( $_POST['discount_currency'] ) ? $_POST['discount_currency'] : '' );
+				$currency = PressPaywall_Gateways::normalize_currency( isset( $_POST['discount_currency'] ) ? $_POST['discount_currency'] : '' );
 				if ( 'percentage' === $type ) {
 					$value = min( 100.0, $value );
 				}
@@ -1330,7 +1330,7 @@ class PressPaywall_Admin {
 				if ( empty( $code ) || $value <= 0 ) {
 					echo '<div class="notice notice-error is-dismissible" style="margin-top: 15px;"><p>Please enter a valid coupon code and positive discount value.</p></div>';
 				} else {
-					$discounts = get_option( 'aeropaywall_discounts', array() );
+					$discounts = get_option( 'presspaywall_discounts', array() );
 					$discounts[ $code ] = array(
 						'code'   => $code,
 						'type'   => $type,
@@ -1341,7 +1341,7 @@ class PressPaywall_Admin {
 					if ( 'fixed' === $type ) {
 						$discounts[ $code ]['currency'] = $currency ? $currency : 'USD';
 					}
-					update_option( 'aeropaywall_discounts', $discounts );
+					update_option( 'presspaywall_discounts', $discounts );
 					
 					// Initialize stats tracking for this code
 					// (adding 0 creates the rows so the code shows up in the tracking table straight away)
@@ -1356,12 +1356,12 @@ class PressPaywall_Admin {
 
 		// Handle Delete Discount Code
 		if ( isset( $_GET['delete_discount'] ) && isset( $_GET['ap_nonce'] ) ) {
-			if ( wp_verify_nonce( $_GET['ap_nonce'], 'aeropaywall_delete_discount' ) ) {
+			if ( wp_verify_nonce( $_GET['ap_nonce'], 'presspaywall_delete_discount' ) ) {
 				$del_code = strtoupper( sanitize_key( $_GET['delete_discount'] ) );
-				$discounts = get_option( 'aeropaywall_discounts', array() );
+				$discounts = get_option( 'presspaywall_discounts', array() );
 				if ( isset( $discounts[ $del_code ] ) ) {
 					unset( $discounts[ $del_code ] );
-					update_option( 'aeropaywall_discounts', $discounts );
+					update_option( 'presspaywall_discounts', $discounts );
 					echo '<div class="notice notice-success is-dismissible" style="margin-top: 15px;"><p>Discount coupon has been deleted.</p></div>';
 				}
 			}
@@ -1381,19 +1381,19 @@ class PressPaywall_Admin {
 						<li><strong>Session Sticky:</strong> A cookie stores the discount code for 30 days.</li>
 						<li><strong>Conversion Funnel:</strong> If they register or subscribe while the cookie is active, their user account is tagged, and conversions are aggregated in the report below.</li>
 					</ul>
-					<p style="margin-bottom: 0;">Configure modal layouts, target rules, and promo text under the <a href="?page=aeropaywall-settings&tab=promotions" style="color: #7c3aed; font-weight: 600; text-decoration: underline;">Settings &rarr; Promotions & Popups</a> tab.</p>
+					<p style="margin-bottom: 0;">Configure modal layouts, target rules, and promo text under the <a href="?page=presspaywall-settings&tab=promotions" style="color: #7c3aed; font-weight: 600; text-decoration: underline;">Settings &rarr; Promotions & Popups</a> tab.</p>
 				</div>
 			</div>
 
 			<!-- Create & Manage Campaign Discounts Panel -->
-			<div class="aeropaywall-main-grid" style="grid-template-columns: 1fr 2fr; gap: 30px; margin-bottom: 30px; display: grid;">
+			<div class="presspaywall-main-grid" style="grid-template-columns: 1fr 2fr; gap: 30px; margin-bottom: 30px; display: grid;">
 				<!-- Left Card: Create Discount -->
 				<div class="dashboard-panel" style="padding: 24px;">
 					<div class="panel-header" style="padding: 0 0 15px 0; border-bottom: 1px solid #f1f5f9; margin-bottom: 15px;">
 						<h4 style="margin: 0; font-size: 15px; font-weight: 700;">Create Discount Coupon</h4>
 					</div>
 					<form method="post" action="">
-						<?php wp_nonce_field( 'aeropaywall_create_discount', 'ap_discount_nonce' ); ?>
+						<?php wp_nonce_field( 'presspaywall_create_discount', 'ap_discount_nonce' ); ?>
 						<input type="hidden" name="ap_create_discount" value="1">
 						
 						<div style="margin-bottom: 15px;">
@@ -1449,7 +1449,7 @@ class PressPaywall_Admin {
 					</div>
 					
 					<?php
-					$discounts = get_option( 'aeropaywall_discounts', array() );
+					$discounts = get_option( 'presspaywall_discounts', array() );
 					if ( empty( $discounts ) ) :
 					?>
 						<p style="color: #64748b; font-style: italic; text-align: center; padding: 30px 0; margin: 0;">No coupon codes generated yet. Use the creation builder on the left to get started.</p>
@@ -1466,7 +1466,7 @@ class PressPaywall_Admin {
 							</thead>
 							<tbody>
 								<?php foreach ( $discounts as $code => $disc ) : 
-									$type_lbl = $disc['type'] === 'percentage' ? '%' : ' ' . AeroPaywall_Gateways::get_coupon_currency( $disc );
+									$type_lbl = $disc['type'] === 'percentage' ? '%' : ' ' . PressPaywall_Gateways::get_coupon_currency( $disc );
 									$expiry_lbl = ! empty( $disc['expiry'] ) ? date( 'Y-m-d', strtotime( $disc['expiry'] ) ) : 'Never';
 									$is_expired = ! empty( $disc['expiry'] ) && time() > strtotime( $disc['expiry'] . ' 23:59:59' );
 									
@@ -1495,7 +1495,7 @@ class PressPaywall_Admin {
 										</td>
 										<td style="padding: 12px 8px;">
 											<button type="button" class="button button-small ap-copy-link-btn" data-code="<?php echo esc_attr( $code ); ?>" style="font-weight: 500; padding: 2px 6px;">Copy Link</button>
-											<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'delete_discount' => $code ) ), 'aeropaywall_delete_discount', 'ap_nonce' ) ); ?>" class="button button-small button-link-delete" onclick="return confirm('Permanently delete this discount coupon?');" style="color: #ef4444; margin-left: 2px; padding: 2px 6px;">Delete</a>
+											<a href="<?php echo esc_url( wp_nonce_url( add_query_arg( array( 'delete_discount' => $code ) ), 'presspaywall_delete_discount', 'ap_nonce' ) ); ?>" class="button button-small button-link-delete" onclick="return confirm('Permanently delete this discount coupon?');" style="color: #ef4444; margin-left: 2px; padding: 2px 6px;">Delete</a>
 										</td>
 									</tr>
 								<?php endforeach; ?>
@@ -1531,13 +1531,13 @@ class PressPaywall_Admin {
 				<div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
 					<h4>Promotions & Conversion Performance</h4>
 					<form method="post" action="" style="margin: 0;">
-						<?php wp_nonce_field( 'aeropaywall_reset_promo_stats', 'ap_reset_promo_nonce' ); ?>
+						<?php wp_nonce_field( 'presspaywall_reset_promo_stats', 'ap_reset_promo_nonce' ); ?>
 						<input type="submit" name="ap_reset_promo_stats" class="button button-link-delete" value="Reset Stats" onclick="return confirm('Are you sure you want to reset all promotional modal tracking statistics?');" style="color: #ef4444; text-decoration: none; font-size: 13px; font-weight: 500; cursor: pointer; background: none; border: none; padding: 0;">
 					</form>
 				</div>
 				<div style="padding: 24px;">
 					<?php
-					$promo_stats = get_option( 'aeropaywall_promo_stats', array() );
+					$promo_stats = get_option( 'presspaywall_promo_stats', array() );
 					$segments_def = array(
 						'guest'         => array(
 							'label' => 'Guests (Default)',
@@ -1631,7 +1631,7 @@ class PressPaywall_Admin {
 				</div>
 				<div style="padding: 24px;">
 					<?php
-					$discount_stats = get_option( 'aeropaywall_discount_stats', array() );
+					$discount_stats = get_option( 'presspaywall_discount_stats', array() );
 					if ( empty( $discount_stats ) ) :
 					?>
 						<p style="color: #64748b; font-style: italic; margin: 0;">No discount links tracked yet. Share a link containing ?discount=CODE or ?coupon=CODE to track clicks and conversions.</p>
@@ -1674,7 +1674,7 @@ class PressPaywall_Admin {
 	 * RENDER: Admin Settings Page wrapper dashboard layout.
 	 */
 	public function render_admin_settings() {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 
 		// Set default fallbacks if missing
 		$limit          = isset( $settings['free_limit'] ) ? (int) $settings['free_limit'] : 3;
@@ -1784,7 +1784,7 @@ class PressPaywall_Admin {
 		$casual_limit   = isset( $settings['segment_casual'] ) ? (int) $settings['segment_casual'] : 3;
 		$engaged_limit  = isset( $settings['segment_engaged'] ) ? (int) $settings['segment_engaged'] : 8;
 
-		$webhook_endpoint = home_url( '/wp-json/aeropaywall/v1/webhook' );
+		$webhook_endpoint = home_url( '/wp-json/presspaywall/v1/webhook' );
 
 		// B2C Plan Customizer options
 		$b2c_plan_title    = isset( $settings['b2c_plan_title'] ) ? esc_attr( $settings['b2c_plan_title'] ) : 'Individual Premium';
@@ -1839,7 +1839,7 @@ class PressPaywall_Admin {
 
 
 		?>
-		<div class="wrap aeropaywall-admin-wrap">
+		<div class="wrap presspaywall-admin-wrap">
 			<?php $this->render_admin_tabs_header( 'settings' ); ?>
 
 			<!-- User-Friendly Settings Tabs Navigation -->
@@ -1853,8 +1853,8 @@ class PressPaywall_Admin {
 				<button type="button" class="tab-btn" data-tab="saas">SaaS Licensing</button>
 			</div>
 
-			<form method="post" action="options.php" class="aeropaywall-settings-form">
-				<?php settings_fields( 'aeropaywall_options_group' ); ?>
+			<form method="post" action="options.php" class="presspaywall-settings-form">
+				<?php settings_fields( 'presspaywall_options_group' ); ?>
 				
 				<!-- TAB 1: GENERAL & PAYWALLS -->
 				<div class="tab-content active" id="tab-general">
@@ -1866,7 +1866,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Master Paywall Switch</th>
 								<td>
-									<input name="aeropaywall_settings[global_paywall_enabled]" type="checkbox" id="global_paywall_enabled" value="1" <?php checked( $global_enabled, 1 ); ?>>
+									<input name="presspaywall_settings[global_paywall_enabled]" type="checkbox" id="global_paywall_enabled" value="1" <?php checked( $global_enabled, 1 ); ?>>
 									<label for="global_paywall_enabled"><strong>Enable Paywall locks globally across the site</strong></label>
 									<p class="description">Turn off to completely deactivate the paywall, leaving all premium content open and accessible to all readers.</p>
 								</td>
@@ -1874,7 +1874,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Metered Paywall Switch</th>
 								<td>
-									<input name="aeropaywall_settings[enable_metered_wall]" type="checkbox" id="enable_metered_wall" value="1" <?php checked( $enable_metered, 1 ); ?>>
+									<input name="presspaywall_settings[enable_metered_wall]" type="checkbox" id="enable_metered_wall" value="1" <?php checked( $enable_metered, 1 ); ?>>
 									<label for="enable_metered_wall"><strong>Enable soft metered reading limits</strong></label>
 									<p class="description">If enabled, readers receive a configurable number of free views. If disabled, non-subscribers are met with an **instant subscription lockout overlay** on any premium/restricted content.</p>
 								</td>
@@ -1882,14 +1882,14 @@ class PressPaywall_Admin {
 							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>
 								<th scope="row"><label for="free_limit">Free Article Limit</label></th>
 								<td>
-									<input name="aeropaywall_settings[free_limit]" type="number" id="free_limit" value="<?php echo $limit; ?>" class="small-text" min="1" required>
+									<input name="presspaywall_settings[free_limit]" type="number" id="free_limit" value="<?php echo $limit; ?>" class="small-text" min="1" required>
 									<p class="description">Number of free articles a guest or logged-in standard reader receives per tracking cycle.</p>
 								</td>
 							</tr>
 							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>
 								<th scope="row"><label for="reset_period">Tracking Cycle Duration</label></th>
 								<td>
-									<select name="aeropaywall_settings[reset_period]" id="reset_period">
+									<select name="presspaywall_settings[reset_period]" id="reset_period">
 										<option value="daily" <?php selected( $period, 'daily' ); ?>>Daily (24 Hours)</option>
 										<option value="weekly" <?php selected( $period, 'weekly' ); ?>>Weekly (7 Days)</option>
 										<option value="monthly" <?php selected( $period, 'monthly' ); ?>>Monthly (30 Days)</option>
@@ -1909,7 +1909,7 @@ class PressPaywall_Admin {
 											foreach ( $categories as $cat ) {
 												$checked = in_array( $cat->term_id, $paywall_cats ) ? 'checked' : '';
 												echo '<label style="display:block; margin-bottom: 6px; font-size:13px; color:#334155; cursor:pointer;">';
-												echo '<input type="checkbox" name="aeropaywall_settings[paywall_categories][]" value="' . esc_attr( $cat->term_id ) . '" ' . $checked . ' style="margin-right: 8px;">';
+												echo '<input type="checkbox" name="presspaywall_settings[paywall_categories][]" value="' . esc_attr( $cat->term_id ) . '" ' . $checked . ' style="margin-right: 8px;">';
 												echo esc_html( $cat->name ) . ' <span style="color:#94a3b8; font-size:11px;">(' . $cat->count . ' posts)</span>';
 												echo '</label>';
 											}
@@ -1931,7 +1931,7 @@ class PressPaywall_Admin {
 											foreach ( $tags as $tag ) {
 												$checked = in_array( $tag->term_id, $paywall_tags ) ? 'checked' : '';
 												echo '<label style="display:block; margin-bottom: 6px; font-size:13px; color:#334155; cursor:pointer;">';
-												echo '<input type="checkbox" name="aeropaywall_settings[paywall_tags][]" value="' . esc_attr( $tag->term_id ) . '" ' . $checked . ' style="margin-right: 8px;">';
+												echo '<input type="checkbox" name="presspaywall_settings[paywall_tags][]" value="' . esc_attr( $tag->term_id ) . '" ' . $checked . ' style="margin-right: 8px;">';
 												echo esc_html( $tag->name ) . ' <span style="color:#94a3b8; font-size:11px;">(' . $tag->count . ' posts)</span>';
 												echo '</label>';
 											}
@@ -1944,7 +1944,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Meter Scope & Lock Mode</th>
 								<td>
-									<select name="aeropaywall_settings[paywall_scope]" id="paywall_scope">
+									<select name="presspaywall_settings[paywall_scope]" id="paywall_scope">
 										<option value="restricted_only" <?php selected( $paywall_scope, 'restricted_only' ); ?>>Lock Restricted Categories Only (Ignore Free Content)</option>
 										<option value="hybrid_meter" <?php selected( $paywall_scope, 'hybrid_meter' ); ?>>Count All Views, But Lock Restricted Categories Only</option>
 										<option value="global_lock" <?php selected( $paywall_scope, 'global_lock' ); ?>>Count All Views, and Lock All Content Globally</option>
@@ -1959,7 +1959,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">High-Traffic Cache-Safe Mode</th>
 								<td>
-									<input name="aeropaywall_settings[high_traffic_mode]" type="checkbox" id="high_traffic_mode" value="1" <?php checked( $high_traffic_mode, 1 ); ?>>
+									<input name="presspaywall_settings[high_traffic_mode]" type="checkbox" id="high_traffic_mode" value="1" <?php checked( $high_traffic_mode, 1 ); ?>>
 									<label for="high_traffic_mode"><strong>Enable High-Traffic Cache-Safe Hybrid Paywall</strong></label>
 									<p class="description">Recommended for websites with high volume and server traffic using Page Caching (Cloudflare, Nginx, Varnish, Redis, or WP Super Cache).
 										<br>• <strong>How it works:</strong> Instead of executing full content checks server-side (which gets cached incorrectly), the server output is rendered in a cache-safe, obfuscated format. Fast client-side JavaScript then performs access verification.
@@ -1989,13 +1989,13 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="paywall_title">Paywall Lock Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[paywall_title]" type="text" id="paywall_title" value="<?php echo esc_attr( $title ); ?>" class="regular-text" required>
+									<input name="presspaywall_settings[paywall_title]" type="text" id="paywall_title" value="<?php echo esc_attr( $title ); ?>" class="regular-text" required>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paywall_message">Paywall Lock Message</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[paywall_message]" id="paywall_message" rows="4" class="large-text" required><?php echo esc_textarea( $message ); ?></textarea>
+									<textarea name="presspaywall_settings[paywall_message]" id="paywall_message" rows="4" class="large-text" required><?php echo esc_textarea( $message ); ?></textarea>
 								</td>
 							</tr>
 						</table>
@@ -2008,21 +2008,21 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Segmentation</th>
 								<td>
-									<input name="aeropaywall_settings[enable_segments]" type="checkbox" id="enable_segments" value="1" <?php checked( $enable_segments, 1 ); ?>>
+									<input name="presspaywall_settings[enable_segments]" type="checkbox" id="enable_segments" value="1" <?php checked( $enable_segments, 1 ); ?>>
 									<label for="enable_segments">Track reader segments dynamically</label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="segment_casual">Casual Segment Threshold (Reads)</label></th>
 								<td>
-									<input name="aeropaywall_settings[segment_casual]" type="number" id="segment_casual" value="<?php echo $casual_limit; ?>" class="small-text" min="1" required>
+									<input name="presspaywall_settings[segment_casual]" type="number" id="segment_casual" value="<?php echo $casual_limit; ?>" class="small-text" min="1" required>
 									<p class="description">Maximum lifetime article reads to classify as a "Casual Reader" (e.g. 3 reads).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="segment_engaged">Engaged Segment Threshold (Reads)</label></th>
 								<td>
-									<input name="aeropaywall_settings[segment_engaged]" type="number" id="segment_engaged" value="<?php echo $engaged_limit; ?>" class="small-text" min="1" required>
+									<input name="presspaywall_settings[segment_engaged]" type="number" id="segment_engaged" value="<?php echo $engaged_limit; ?>" class="small-text" min="1" required>
 									<p class="description">Maximum lifetime article reads to classify as an "Engaged Reader" (above this limit defaults to "Power Reader").</p>
 								</td>
 							</tr>
@@ -2037,28 +2037,28 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Collect Full Name</th>
 								<td>
-									<input name="aeropaywall_settings[reg_collect_name]" type="checkbox" id="reg_collect_name" value="1" <?php checked( $reg_collect_name, 1 ); ?>>
+									<input name="presspaywall_settings[reg_collect_name]" type="checkbox" id="reg_collect_name" value="1" <?php checked( $reg_collect_name, 1 ); ?>>
 									<label for="reg_collect_name"><strong>Require First Name & Last Name</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row">Collect Company Name</th>
 								<td>
-									<input name="aeropaywall_settings[reg_collect_company]" type="checkbox" id="reg_collect_company" value="1" <?php checked( $reg_collect_company, 1 ); ?>>
+									<input name="presspaywall_settings[reg_collect_company]" type="checkbox" id="reg_collect_company" value="1" <?php checked( $reg_collect_company, 1 ); ?>>
 									<label for="reg_collect_company"><strong>Require Company / Organization Name</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row">Collect Job Title</th>
 								<td>
-									<input name="aeropaywall_settings[reg_collect_job]" type="checkbox" id="reg_collect_job" value="1" <?php checked( $reg_collect_job, 1 ); ?>>
+									<input name="presspaywall_settings[reg_collect_job]" type="checkbox" id="reg_collect_job" value="1" <?php checked( $reg_collect_job, 1 ); ?>>
 									<label for="reg_collect_job"><strong>Require Professional Job Title</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row">Collect Phone Number</th>
 								<td>
-									<input name="aeropaywall_settings[reg_collect_phone]" type="checkbox" id="reg_collect_phone" value="1" <?php checked( $reg_collect_phone, 1 ); ?>>
+									<input name="presspaywall_settings[reg_collect_phone]" type="checkbox" id="reg_collect_phone" value="1" <?php checked( $reg_collect_phone, 1 ); ?>>
 									<label for="reg_collect_phone"><strong>Require Phone Number</strong></label>
 								</td>
 							</tr>
@@ -2077,14 +2077,14 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2c_plan_title">B2C Plan Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2c_plan_title]" type="text" id="b2c_plan_title" value="<?php echo $b2c_plan_title; ?>" class="regular-text" required placeholder="Individual Premium">
+									<input name="presspaywall_settings[b2c_plan_title]" type="text" id="b2c_plan_title" value="<?php echo $b2c_plan_title; ?>" class="regular-text" required placeholder="Individual Premium">
 									<p class="description">Main title displayed on your B2C Individual subscription card.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2c_plan_desc">B2C Plan Description</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2c_plan_desc]" type="text" id="b2c_plan_desc" value="<?php echo $b2c_plan_desc; ?>" class="large-text" placeholder="Unlock unlimited bypass access to all metered content." style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[b2c_plan_desc]" type="text" id="b2c_plan_desc" value="<?php echo $b2c_plan_desc; ?>" class="large-text" placeholder="Unlock unlimited bypass access to all metered content." style="width: 100%; max-width: 500px;">
 									<p class="description">Detailed subtitle explaining what individual readers get.</p>
 								</td>
 							</tr>
@@ -2095,85 +2095,85 @@ class PressPaywall_Admin {
 										
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
-												<input name="aeropaywall_settings[b2c_enable_monthly]" type="checkbox" id="b2c_enable_monthly" value="1" <?php checked( $b2c_enable_monthly, 1 ); ?>>
+												<input name="presspaywall_settings[b2c_enable_monthly]" type="checkbox" id="b2c_enable_monthly" value="1" <?php checked( $b2c_enable_monthly, 1 ); ?>>
 												Monthly Plan
 											</label>
 											<div style="display: flex; flex-direction: column; gap: 6px;">
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-													<input name="aeropaywall_settings[b2c_price_monthly]" type="number" step="0.01" value="<?php echo $b2c_price_monthly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_price_monthly]" type="number" step="0.01" value="<?php echo $b2c_price_monthly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-													<input name="aeropaywall_settings[b2c_ngn_price_monthly]" type="number" step="1" value="<?php echo $b2c_ngn_price_monthly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_ngn_price_monthly]" type="number" step="1" value="<?php echo $b2c_ngn_price_monthly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 											</div>
 										</div>
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
-												<input name="aeropaywall_settings[b2c_enable_quarterly]" type="checkbox" id="b2c_enable_quarterly" value="1" <?php checked( $b2c_enable_quarterly, 1 ); ?>>
+												<input name="presspaywall_settings[b2c_enable_quarterly]" type="checkbox" id="b2c_enable_quarterly" value="1" <?php checked( $b2c_enable_quarterly, 1 ); ?>>
 												Quarterly Plan
 											</label>
 											<div style="display: flex; flex-direction: column; gap: 6px;">
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-													<input name="aeropaywall_settings[b2c_price_quarterly]" type="number" step="0.01" value="<?php echo $b2c_price_quarterly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_price_quarterly]" type="number" step="0.01" value="<?php echo $b2c_price_quarterly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-													<input name="aeropaywall_settings[b2c_ngn_price_quarterly]" type="number" step="1" value="<?php echo $b2c_ngn_price_quarterly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_ngn_price_quarterly]" type="number" step="1" value="<?php echo $b2c_ngn_price_quarterly; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 											</div>
 										</div>
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
-												<input name="aeropaywall_settings[b2c_enable_biannually]" type="checkbox" id="b2c_enable_biannually" value="1" <?php checked( $b2c_enable_biannually, 1 ); ?>>
+												<input name="presspaywall_settings[b2c_enable_biannually]" type="checkbox" id="b2c_enable_biannually" value="1" <?php checked( $b2c_enable_biannually, 1 ); ?>>
 												Bi-Annually Plan
 											</label>
 											<div style="display: flex; flex-direction: column; gap: 6px;">
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-													<input name="aeropaywall_settings[b2c_price_biannually]" type="number" step="0.01" value="<?php echo $b2c_price_biannually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_price_biannually]" type="number" step="0.01" value="<?php echo $b2c_price_biannually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-													<input name="aeropaywall_settings[b2c_ngn_price_biannually]" type="number" step="1" value="<?php echo $b2c_ngn_price_biannually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_ngn_price_biannually]" type="number" step="1" value="<?php echo $b2c_ngn_price_biannually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 											</div>
 										</div>
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
-												<input name="aeropaywall_settings[b2c_enable_annually]" type="checkbox" id="b2c_enable_annually" value="1" <?php checked( $b2c_enable_annually, 1 ); ?>>
+												<input name="presspaywall_settings[b2c_enable_annually]" type="checkbox" id="b2c_enable_annually" value="1" <?php checked( $b2c_enable_annually, 1 ); ?>>
 												Annually Plan
 											</label>
 											<div style="display: flex; flex-direction: column; gap: 6px;">
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-													<input name="aeropaywall_settings[b2c_price_annually]" type="number" step="0.01" value="<?php echo $b2c_price_annually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_price_annually]" type="number" step="0.01" value="<?php echo $b2c_price_annually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-													<input name="aeropaywall_settings[b2c_ngn_price_annually]" type="number" step="1" value="<?php echo $b2c_ngn_price_annually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_ngn_price_annually]" type="number" step="1" value="<?php echo $b2c_ngn_price_annually; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 											</div>
 										</div>
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
-												<input name="aeropaywall_settings[b2c_enable_lifetime]" type="checkbox" id="b2c_enable_lifetime" value="1" <?php checked( $b2c_enable_lifetime, 1 ); ?>>
+												<input name="presspaywall_settings[b2c_enable_lifetime]" type="checkbox" id="b2c_enable_lifetime" value="1" <?php checked( $b2c_enable_lifetime, 1 ); ?>>
 												Lifetime Plan
 											</label>
 											<div style="display: flex; flex-direction: column; gap: 6px;">
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-													<input name="aeropaywall_settings[b2c_price_lifetime]" type="number" step="0.01" value="<?php echo $b2c_price_lifetime; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_price_lifetime]" type="number" step="0.01" value="<?php echo $b2c_price_lifetime; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 												<div style="display: flex; align-items: center; gap: 6px;">
 													<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-													<input name="aeropaywall_settings[b2c_ngn_price_lifetime]" type="number" step="1" value="<?php echo $b2c_ngn_price_lifetime; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
+													<input name="presspaywall_settings[b2c_ngn_price_lifetime]" type="number" step="1" value="<?php echo $b2c_ngn_price_lifetime; ?>" style="width: 80px; padding: 4px; font-size:12px;" required>
 												</div>
 											</div>
 										</div>
@@ -2185,20 +2185,20 @@ class PressPaywall_Admin {
 												<div class="ap-tier-editor-card custom-tier-card" style="border: 1px solid #10b981; padding: 12px; border-radius: 8px; background: #ecfdf5; position: relative;">
 													<button type="button" class="ap-delete-custom-plan" style="position: absolute; right: 8px; top: 8px; background: none; border: none; color: #ef4444; font-weight: bold; cursor: pointer; font-size: 14px; padding: 0;">&times;</button>
 													<div style="margin-bottom: 8px; padding-right: 15px;">
-														<input name="aeropaywall_settings[custom_plans][<?php echo $idx; ?>][name]" type="text" value="<?php echo esc_attr( $cplan['name'] ); ?>" placeholder="Plan Name (e.g. Weekly)" style="width: 100%; font-size:12px; font-weight:600; padding: 4px;" required>
+														<input name="presspaywall_settings[custom_plans][<?php echo $idx; ?>][name]" type="text" value="<?php echo esc_attr( $cplan['name'] ); ?>" placeholder="Plan Name (e.g. Weekly)" style="width: 100%; font-size:12px; font-weight:600; padding: 4px;" required>
 													</div>
 													<div style="display: flex; flex-direction: column; gap: 6px;">
 														<div style="display: flex; align-items: center; gap: 6px;">
 															<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">Days:</span>
-															<input name="aeropaywall_settings[custom_plans][<?php echo $idx; ?>][days]" type="number" min="1" value="<?php echo (int) $cplan['days']; ?>" placeholder="7" style="width: 80px; padding: 4px; font-size:12px;" required>
+															<input name="presspaywall_settings[custom_plans][<?php echo $idx; ?>][days]" type="number" min="1" value="<?php echo (int) $cplan['days']; ?>" placeholder="7" style="width: 80px; padding: 4px; font-size:12px;" required>
 														</div>
 														<div style="display: flex; align-items: center; gap: 6px;">
 															<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-															<input name="aeropaywall_settings[custom_plans][<?php echo $idx; ?>][price_usd]" type="number" step="0.01" value="<?php echo (float) $cplan['price_usd']; ?>" placeholder="2.99" style="width: 80px; padding: 4px; font-size:12px;" required>
+															<input name="presspaywall_settings[custom_plans][<?php echo $idx; ?>][price_usd]" type="number" step="0.01" value="<?php echo (float) $cplan['price_usd']; ?>" placeholder="2.99" style="width: 80px; padding: 4px; font-size:12px;" required>
 														</div>
 														<div style="display: flex; align-items: center; gap: 6px;">
 															<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-															<input name="aeropaywall_settings[custom_plans][<?php echo $idx; ?>][price_ngn]" type="number" step="1" value="<?php echo (float) $cplan['price_ngn']; ?>" placeholder="2500" style="width: 80px; padding: 4px; font-size:12px;" required>
+															<input name="presspaywall_settings[custom_plans][<?php echo $idx; ?>][price_ngn]" type="number" step="1" value="<?php echo (float) $cplan['price_ngn']; ?>" placeholder="2500" style="width: 80px; padding: 4px; font-size:12px;" required>
 														</div>
 													</div>
 												</div>
@@ -2217,7 +2217,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2c_currency">B2C Currency Code</label></th>
 								<td>
-									<select name="aeropaywall_settings[b2c_currency]" id="b2c_currency">
+									<select name="presspaywall_settings[b2c_currency]" id="b2c_currency">
 										<option value="USD" <?php selected( $b2c_currency, 'USD' ); ?>>USD ($)</option>
 										<option value="EUR" <?php selected( $b2c_currency, 'EUR' ); ?>>EUR (&euro;)</option>
 										<option value="GBP" <?php selected( $b2c_currency, 'GBP' ); ?>>GBP (&pound;)</option>
@@ -2228,14 +2228,14 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2c_plan_features">B2C Features List</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[b2c_plan_features]" id="b2c_plan_features" rows="5" class="large-text" placeholder="Unlimited article views&#10;Ad-free experience" style="width: 100%; max-width: 500px;"><?php echo $b2c_plan_features; ?></textarea>
+									<textarea name="presspaywall_settings[b2c_plan_features]" id="b2c_plan_features" rows="5" class="large-text" placeholder="Unlimited article views&#10;Ad-free experience" style="width: 100%; max-width: 500px;"><?php echo $b2c_plan_features; ?></textarea>
 									<p class="description">Features included in this plan (enter **one feature per line** to render beautiful checkmarks).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2c_plan_cta">B2C Button CTA Label</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2c_plan_cta]" type="text" id="b2c_plan_cta" value="<?php echo $b2c_plan_cta; ?>" class="regular-text" required placeholder="Upgrade Now">
+									<input name="presspaywall_settings[b2c_plan_cta]" type="text" id="b2c_plan_cta" value="<?php echo $b2c_plan_cta; ?>" class="regular-text" required placeholder="Upgrade Now">
 								</td>
 							</tr>
 						</table>
@@ -2250,8 +2250,8 @@ class PressPaywall_Admin {
 								<th scope="row">Show Corporate / B2B Plans</th>
 								<td>
 									<!-- Hidden 0 so that unticking the box is actually saved -->
-									<input type="hidden" name="aeropaywall_settings[show_b2b_plans]" value="0">
-									<input name="aeropaywall_settings[show_b2b_plans]" type="checkbox" id="show_b2b_plans" value="1" <?php checked( $show_b2b_plans ); ?>>
+									<input type="hidden" name="presspaywall_settings[show_b2b_plans]" value="0">
+									<input name="presspaywall_settings[show_b2b_plans]" type="checkbox" id="show_b2b_plans" value="1" <?php checked( $show_b2b_plans ); ?>>
 									<label for="show_b2b_plans"><strong>Display the corporate / B2B subscription plan on the frontend</strong></label>
 									<p class="description">Untick to hide the B2B plan from the pricing page, the "Corporate" option on the signup form and the B2B option in the reader's Upgrade Account tab. Existing corporate accounts and their teams keep working.</p>
 								</td>
@@ -2259,56 +2259,56 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2b_plan_title">B2B Plan Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_plan_title]" type="text" id="b2b_plan_title" value="<?php echo $b2b_plan_title; ?>" class="regular-text" required placeholder="Enterprise Corporate">
+									<input name="presspaywall_settings[b2b_plan_title]" type="text" id="b2b_plan_title" value="<?php echo $b2b_plan_title; ?>" class="regular-text" required placeholder="Enterprise Corporate">
 									<p class="description">Main title displayed on your B2B Corporate subscription card.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_plan_desc">B2B Plan Description</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_plan_desc]" type="text" id="b2b_plan_desc" value="<?php echo $b2b_plan_desc; ?>" class="large-text" placeholder="Sleek organizational bypass access with whitelisted domains." style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[b2b_plan_desc]" type="text" id="b2b_plan_desc" value="<?php echo $b2b_plan_desc; ?>" class="large-text" placeholder="Sleek organizational bypass access with whitelisted domains." style="width: 100%; max-width: 500px;">
 									<p class="description">Detailed subtitle explaining corporate seat benefits.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_plan_price">B2B Price Per Seat (USD)</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_plan_price]" type="number" step="0.01" id="b2b_plan_price" value="<?php echo $b2b_plan_price; ?>" class="small-text" required>
+									<input name="presspaywall_settings[b2b_plan_price]" type="number" step="0.01" id="b2b_plan_price" value="<?php echo $b2b_plan_price; ?>" class="small-text" required>
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">USD base price per user seat.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_ngn_plan_price">B2B Price Per Seat (NGN)</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_ngn_plan_price]" type="number" step="1" id="b2b_ngn_plan_price" value="<?php echo $b2b_ngn_plan_price; ?>" class="small-text" required>
+									<input name="presspaywall_settings[b2b_ngn_plan_price]" type="number" step="1" id="b2b_ngn_plan_price" value="<?php echo $b2b_ngn_plan_price; ?>" class="small-text" required>
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">NGN base price per user seat.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_discount_threshold">B2B Discount Threshold (Seats)</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_discount_threshold]" type="number" id="b2b_discount_threshold" value="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>" class="small-text" required>
+									<input name="presspaywall_settings[b2b_discount_threshold]" type="number" id="b2b_discount_threshold" value="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>" class="small-text" required>
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Seat count threshold where high volume discount takes effect.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_discount_low">Discount % Below Threshold</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_discount_low]" type="number" step="0.1" id="b2b_discount_low" value="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>" class="small-text" required>%
+									<input name="presspaywall_settings[b2b_discount_low]" type="number" step="0.1" id="b2b_discount_low" value="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>" class="small-text" required>%
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Discount applied for user counts below threshold.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_discount_high">Discount % At/Above Threshold</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_discount_high]" type="number" step="0.1" id="b2b_discount_high" value="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>" class="small-text" required>%
+									<input name="presspaywall_settings[b2b_discount_high]" type="number" step="0.1" id="b2b_discount_high" value="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>" class="small-text" required>%
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Discount applied for user counts at or above threshold.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_plan_cycle">B2B Billing Cycle</label></th>
 								<td>
-									<select name="aeropaywall_settings[b2b_plan_cycle]" id="b2b_plan_cycle">
+									<select name="presspaywall_settings[b2b_plan_cycle]" id="b2b_plan_cycle">
 										<option value="monthly" <?php selected( $b2b_plan_cycle, 'monthly' ); ?>>Monthly</option>
 										<option value="yearly" <?php selected( $b2b_plan_cycle, 'yearly' ); ?>>Yearly</option>
 									</select>
@@ -2317,14 +2317,14 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2b_plan_features">B2B Features List</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[b2b_plan_features]" id="b2b_plan_features" rows="5" class="large-text" placeholder="Unlimited seats whitelist&#10;Self-service portal" style="width: 100%; max-width: 500px;"><?php echo $b2b_plan_features; ?></textarea>
+									<textarea name="presspaywall_settings[b2b_plan_features]" id="b2b_plan_features" rows="5" class="large-text" placeholder="Unlimited seats whitelist&#10;Self-service portal" style="width: 100%; max-width: 500px;"><?php echo $b2b_plan_features; ?></textarea>
 									<p class="description">Features included in B2B plan (enter **one feature per line**).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_plan_cta">B2B Button CTA Label</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_plan_cta]" type="text" id="b2b_plan_cta" value="<?php echo $b2b_plan_cta; ?>" class="regular-text" required placeholder="Register Organization">
+									<input name="presspaywall_settings[b2b_plan_cta]" type="text" id="b2b_plan_cta" value="<?php echo $b2b_plan_cta; ?>" class="regular-text" required placeholder="Register Organization">
 								</td>
 							</tr>
 						</table>
@@ -2337,14 +2337,14 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2b_pricing_url">B2B Corporate Page URL</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_pricing_url]" type="url" id="b2b_pricing_url" value="<?php echo esc_url( $b2b_pricing ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing-corporate">
+									<input name="presspaywall_settings[b2b_pricing_url]" type="url" id="b2b_pricing_url" value="<?php echo esc_url( $b2b_pricing ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing-corporate">
 									<p class="description">If set, a corporate pitch/purchase button is integrated directly inside the paywall lock overlays.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_subscription_duration">B2B Subscription Duration (Days)</label></th>
 								<td>
-									<input name="aeropaywall_settings[b2b_subscription_duration]" type="number" id="b2b_subscription_duration" value="<?php echo $b2b_duration; ?>" class="small-text" min="1" required>
+									<input name="presspaywall_settings[b2b_subscription_duration]" type="number" id="b2b_subscription_duration" value="<?php echo $b2b_duration; ?>" class="small-text" min="1" required>
 									<p class="description">Validity period for corporate organization accounts upon B2B registration (defaults to 365 days).</p>
 								</td>
 							</tr>
@@ -2363,21 +2363,21 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="stripe_secret_key">Secret API Key</label></th>
 								<td>
-									<input name="aeropaywall_settings[stripe_secret_key]" type="password" id="stripe_secret_key" value="<?php echo $stripe_sec; ?>" class="regular-text">
+									<input name="presspaywall_settings[stripe_secret_key]" type="password" id="stripe_secret_key" value="<?php echo $stripe_sec; ?>" class="regular-text">
 									<p class="description">Stripe Account Secret Key (starts with <code>sk_</code>).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="stripe_publishable_key">Publishable API Key</label></th>
 								<td>
-									<input name="aeropaywall_settings[stripe_publishable_key]" type="text" id="stripe_publishable_key" value="<?php echo $stripe_pub; ?>" class="regular-text">
+									<input name="presspaywall_settings[stripe_publishable_key]" type="text" id="stripe_publishable_key" value="<?php echo $stripe_pub; ?>" class="regular-text">
 									<p class="description">Stripe Account Publishable Key (starts with <code>pk_</code>).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="stripe_webhook_secret">Webhook Signing Secret</label></th>
 								<td>
-									<input name="aeropaywall_settings[stripe_webhook_secret]" type="password" id="stripe_webhook_secret" value="<?php echo $stripe_web; ?>" class="regular-text">
+									<input name="presspaywall_settings[stripe_webhook_secret]" type="password" id="stripe_webhook_secret" value="<?php echo $stripe_web; ?>" class="regular-text">
 									<p class="description">Configure Stripe Webhook redirects to target your site's endpoint below. Signing Secret starts with <code>whsec_</code>.</p>
 									<p style="margin-top: 10px;"><code>Webhook Target Endpoint:</code> <strong style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 11px;"><?php echo esc_html( $webhook_endpoint ); ?></strong></p>
 								</td>
@@ -2392,19 +2392,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="paypal_client_id">Client ID</label></th>
 								<td>
-									<input name="aeropaywall_settings[paypal_client_id]" type="text" id="paypal_client_id" value="<?php echo $paypal_cid; ?>" class="regular-text">
+									<input name="presspaywall_settings[paypal_client_id]" type="text" id="paypal_client_id" value="<?php echo $paypal_cid; ?>" class="regular-text">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paypal_secret">Client Secret</label></th>
 								<td>
-									<input name="aeropaywall_settings[paypal_secret]" type="password" id="paypal_secret" value="<?php echo $paypal_sec; ?>" class="regular-text">
+									<input name="presspaywall_settings[paypal_secret]" type="password" id="paypal_secret" value="<?php echo $paypal_sec; ?>" class="regular-text">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row">Developer Sandbox</th>
 								<td>
-									<input name="aeropaywall_settings[paypal_sandbox]" type="checkbox" id="paypal_sandbox" value="1" <?php checked( $paypal_sand, 1 ); ?>>
+									<input name="presspaywall_settings[paypal_sandbox]" type="checkbox" id="paypal_sandbox" value="1" <?php checked( $paypal_sand, 1 ); ?>>
 									<label for="paypal_sandbox">Enable Sandbox/Testing Mode</label>
 								</td>
 							</tr>
@@ -2418,21 +2418,21 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Paystack</th>
 								<td>
-									<input name="aeropaywall_settings[paystack_enabled]" type="checkbox" id="paystack_enabled" value="1" <?php checked( $paystack_on, 1 ); ?>>
+									<input name="presspaywall_settings[paystack_enabled]" type="checkbox" id="paystack_enabled" value="1" <?php checked( $paystack_on, 1 ); ?>>
 									<label for="paystack_enabled"><strong>Enable Paystack payment option</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paystack_public_key">Public API Key</label></th>
 								<td>
-									<input name="aeropaywall_settings[paystack_public_key]" type="text" id="paystack_public_key" value="<?php echo $paystack_pub; ?>" class="regular-text">
+									<input name="presspaywall_settings[paystack_public_key]" type="text" id="paystack_public_key" value="<?php echo $paystack_pub; ?>" class="regular-text">
 									<p class="description">Paystack Public API Key (starts with <code>pk_</code>).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paystack_secret_key">Secret API Key</label></th>
 								<td>
-									<input name="aeropaywall_settings[paystack_secret_key]" type="password" id="paystack_secret_key" value="<?php echo $paystack_sec; ?>" class="regular-text">
+									<input name="presspaywall_settings[paystack_secret_key]" type="password" id="paystack_secret_key" value="<?php echo $paystack_sec; ?>" class="regular-text">
 									<p class="description">Paystack Secret API Key (starts with <code>sk_</code>).</p>
 								</td>
 							</tr>
@@ -2446,21 +2446,21 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Flutterwave</th>
 								<td>
-									<input name="aeropaywall_settings[flutterwave_enabled]" type="checkbox" id="flutterwave_enabled" value="1" <?php checked( $flutterwave_on, 1 ); ?>>
+									<input name="presspaywall_settings[flutterwave_enabled]" type="checkbox" id="flutterwave_enabled" value="1" <?php checked( $flutterwave_on, 1 ); ?>>
 									<label for="flutterwave_enabled"><strong>Enable Flutterwave payment option</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="flutterwave_public_key">Public API Key</label></th>
 								<td>
-									<input name="aeropaywall_settings[flutterwave_public_key]" type="text" id="flutterwave_public_key" value="<?php echo $flutterwave_pub; ?>" class="regular-text">
+									<input name="presspaywall_settings[flutterwave_public_key]" type="text" id="flutterwave_public_key" value="<?php echo $flutterwave_pub; ?>" class="regular-text">
 									<p class="description">Flutterwave Public API Key (starts with <code>FLWPUBK-</code>).</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="flutterwave_secret_key">Secret API Key</label></th>
 								<td>
-									<input name="aeropaywall_settings[flutterwave_secret_key]" type="password" id="flutterwave_secret_key" value="<?php echo $flutterwave_sec; ?>" class="regular-text">
+									<input name="presspaywall_settings[flutterwave_secret_key]" type="password" id="flutterwave_secret_key" value="<?php echo $flutterwave_sec; ?>" class="regular-text">
 									<p class="description">Flutterwave Secret API Key (starts with <code>FLWSECK-</code>).</p>
 								</td>
 							</tr>
@@ -2479,35 +2479,35 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="paywall_logo_url">Custom Branding Logo URL</label></th>
 								<td>
-									<input name="aeropaywall_settings[paywall_logo_url]" type="url" id="paywall_logo_url" value="<?php echo esc_url( $logo_url ); ?>" class="large-text" placeholder="https://yoursite.com/logo.png" style="width:100%; max-width: 500px;">
+									<input name="presspaywall_settings[paywall_logo_url]" type="url" id="paywall_logo_url" value="<?php echo esc_url( $logo_url ); ?>" class="large-text" placeholder="https://yoursite.com/logo.png" style="width:100%; max-width: 500px;">
 									<p class="description">Upload a logo image to the Media Library, copy the URL, and paste it here. It will replace the padlock icon at the top of the paywall overlay box.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paywall_accent_color">Primary Theme Color</label></th>
 								<td>
-									<input name="aeropaywall_settings[paywall_accent_color]" type="color" id="paywall_accent_color" value="<?php echo $accent_color; ?>" style="width: 60px; height: 35px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer;">
+									<input name="presspaywall_settings[paywall_accent_color]" type="color" id="paywall_accent_color" value="<?php echo $accent_color; ?>" style="width: 60px; height: 35px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer;">
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Choose your brand's highlight color (used for lock icons, action buttons, and links).</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paywall_btn_text_color">Primary Button Text Color</label></th>
 								<td>
-									<input name="aeropaywall_settings[paywall_btn_text_color]" type="color" id="paywall_btn_text_color" value="<?php echo $text_color; ?>" style="width: 60px; height: 35px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer;">
+									<input name="presspaywall_settings[paywall_btn_text_color]" type="color" id="paywall_btn_text_color" value="<?php echo $text_color; ?>" style="width: 60px; height: 35px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer;">
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Text color for primary action button labels.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paywall_bg_color">Overlay Backdrop Color</label></th>
 								<td>
-									<input name="aeropaywall_settings[paywall_bg_color]" type="color" id="paywall_bg_color" value="<?php echo $bg_color; ?>" style="width: 60px; height: 35px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer;">
+									<input name="presspaywall_settings[paywall_bg_color]" type="color" id="paywall_bg_color" value="<?php echo $bg_color; ?>" style="width: 60px; height: 35px; padding: 2px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer;">
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">The underlying backdrop tint for premium post locks mask overlays.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="paywall_opacity">Overlay Backdrop Opacity</label></th>
 								<td>
-									<input name="aeropaywall_settings[paywall_opacity]" type="range" id="paywall_opacity" min="0.0" max="1.0" step="0.05" value="<?php echo $opacity; ?>" style="width: 200px; vertical-align: middle;">
+									<input name="presspaywall_settings[paywall_opacity]" type="range" id="paywall_opacity" min="0.0" max="1.0" step="0.05" value="<?php echo $opacity; ?>" style="width: 200px; vertical-align: middle;">
 									<span id="opacity_val" style="margin-left: 10px; font-size: 13px; font-weight: 600; color: #334155; vertical-align: middle;"><?php echo number_format($opacity, 2); ?></span>
 									<p class="description">Set background opacity. `1.0` is completely solid, `0.0` is invisible overlay blur.</p>
 									<script>
@@ -2535,7 +2535,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Popup Modal</th>
 								<td>
-									<input name="aeropaywall_settings[promo_modal_enabled]" type="checkbox" id="promo_modal_enabled" value="1" <?php checked( $promo_enabled, 1 ); ?>>
+									<input name="presspaywall_settings[promo_modal_enabled]" type="checkbox" id="promo_modal_enabled" value="1" <?php checked( $promo_enabled, 1 ); ?>>
 									<label for="promo_modal_enabled"><strong>Display promotional modal popup to visitors</strong></label>
 									<p class="description">If checked, a premium announcement pop-up will overlay the site after a brief delay. Displays once per reader session (24h cookie/localStorage based).</p>
 								</td>
@@ -2543,8 +2543,8 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="promo_banner_url">Promo Banner Image</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_banner_url]" type="url" id="promo_banner_url" value="<?php echo esc_url( $promo_banner ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
-									<button type="button" class="button button-secondary" id="aeropaywall_upload_banner_btn">Upload Image</button>
+									<input name="presspaywall_settings[promo_banner_url]" type="url" id="promo_banner_url" value="<?php echo esc_url( $promo_banner ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
+									<button type="button" class="button button-secondary" id="presspaywall_upload_banner_btn">Upload Image</button>
 									<div id="promo_banner_preview_container" style="margin-top: 10px; <?php echo empty( $promo_banner ) ? 'display: none;' : ''; ?>">
 										<img id="promo_banner_preview" src="<?php echo esc_url( $promo_banner ); ?>" style="max-height: 120px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: cover;">
 									</div>
@@ -2554,21 +2554,21 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="promo_text">Announcement Text</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[promo_text]" id="promo_text" rows="4" class="large-text" placeholder="Special Offer: Use code AERO50 to get 50% off premium individual plans today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text ); ?></textarea>
+									<textarea name="presspaywall_settings[promo_text]" id="promo_text" rows="4" class="large-text" placeholder="Special Offer: Use code PRESS50 to get 50% off premium individual plans today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text ); ?></textarea>
 									<p class="description">Brief description or copy displayed inside the popup message box.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_text">Button CTA Text</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_text]" type="text" id="promo_cta_text" value="<?php echo $promo_cta_text; ?>" class="regular-text" placeholder="Learn More">
+									<input name="presspaywall_settings[promo_cta_text]" type="text" id="promo_cta_text" value="<?php echo $promo_cta_text; ?>" class="regular-text" placeholder="Learn More">
 									<p class="description">Text label displayed on the main Call-To-Action (CTA) link button inside the popup.</p>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_url">Button CTA Link URL</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_url]" type="url" id="promo_cta_url" value="<?php echo esc_url( $promo_cta_url ); ?>" class="regular-text" placeholder="https://yoursite.com/offer" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[promo_cta_url]" type="url" id="promo_cta_url" value="<?php echo esc_url( $promo_cta_url ); ?>" class="regular-text" placeholder="https://yoursite.com/offer" style="width: 100%; max-width: 500px;">
 									<p class="description">Hyperlink target for the button click (e.g. checkout link or landing page).</p>
 								</td>
 							</tr>
@@ -2583,15 +2583,15 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Custom Free Modal</th>
 								<td>
-									<input name="aeropaywall_settings[promo_enabled_free]" type="checkbox" id="promo_enabled_free" value="1" <?php checked( $promo_enabled_free, 1 ); ?>>
+									<input name="presspaywall_settings[promo_enabled_free]" type="checkbox" id="promo_enabled_free" value="1" <?php checked( $promo_enabled_free, 1 ); ?>>
 									<label for="promo_enabled_free"><strong>Display custom promotional modal to Free users</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_banner_url_free">Promo Banner Image</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_banner_free]" type="url" id="promo_banner_url_free" value="<?php echo esc_url( $promo_banner_free ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
-									<button type="button" class="button button-secondary" id="aeropaywall_upload_banner_btn_free">Upload Image</button>
+									<input name="presspaywall_settings[promo_banner_free]" type="url" id="promo_banner_url_free" value="<?php echo esc_url( $promo_banner_free ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
+									<button type="button" class="button button-secondary" id="presspaywall_upload_banner_btn_free">Upload Image</button>
 									<div id="promo_banner_preview_container_free" style="margin-top: 10px; <?php echo empty( $promo_banner_free ) ? 'display: none;' : ''; ?>">
 										<img id="promo_banner_preview_free" src="<?php echo esc_url( $promo_banner_free ); ?>" style="max-height: 120px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: cover;">
 									</div>
@@ -2600,19 +2600,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="promo_text_free">Announcement Text</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[promo_text_free]" id="promo_text_free" rows="4" class="large-text" placeholder="Upgrade to Individual Premium today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text_free ); ?></textarea>
+									<textarea name="presspaywall_settings[promo_text_free]" id="promo_text_free" rows="4" class="large-text" placeholder="Upgrade to Individual Premium today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text_free ); ?></textarea>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_text_free">Button CTA Text</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_text_free]" type="text" id="promo_cta_text_free" value="<?php echo $promo_cta_text_free; ?>" class="regular-text" placeholder="Upgrade Now">
+									<input name="presspaywall_settings[promo_cta_text_free]" type="text" id="promo_cta_text_free" value="<?php echo $promo_cta_text_free; ?>" class="regular-text" placeholder="Upgrade Now">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_url_free">Button CTA Link URL</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_url_free]" type="url" id="promo_cta_url_free" value="<?php echo esc_url( $promo_cta_url_free ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[promo_cta_url_free]" type="url" id="promo_cta_url_free" value="<?php echo esc_url( $promo_cta_url_free ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 						</table>
@@ -2626,15 +2626,15 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Custom Expired Modal</th>
 								<td>
-									<input name="aeropaywall_settings[promo_enabled_expired]" type="checkbox" id="promo_enabled_expired" value="1" <?php checked( $promo_enabled_expired, 1 ); ?>>
+									<input name="presspaywall_settings[promo_enabled_expired]" type="checkbox" id="promo_enabled_expired" value="1" <?php checked( $promo_enabled_expired, 1 ); ?>>
 									<label for="promo_enabled_expired"><strong>Display custom promotional modal to Expired users</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_banner_url_expired">Promo Banner Image</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_banner_expired]" type="url" id="promo_banner_url_expired" value="<?php echo esc_url( $promo_banner_expired ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
-									<button type="button" class="button button-secondary" id="aeropaywall_upload_banner_btn_expired">Upload Image</button>
+									<input name="presspaywall_settings[promo_banner_expired]" type="url" id="promo_banner_url_expired" value="<?php echo esc_url( $promo_banner_expired ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
+									<button type="button" class="button button-secondary" id="presspaywall_upload_banner_btn_expired">Upload Image</button>
 									<div id="promo_banner_preview_container_expired" style="margin-top: 10px; <?php echo empty( $promo_banner_expired ) ? 'display: none;' : ''; ?>">
 										<img id="promo_banner_preview_expired" src="<?php echo esc_url( $promo_banner_expired ); ?>" style="max-height: 120px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: cover;">
 									</div>
@@ -2643,19 +2643,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="promo_text_expired">Announcement Text</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[promo_text_expired]" id="promo_text_expired" rows="4" class="large-text" placeholder="Renew your Individual Premium today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text_expired ); ?></textarea>
+									<textarea name="presspaywall_settings[promo_text_expired]" id="promo_text_expired" rows="4" class="large-text" placeholder="Renew your Individual Premium today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text_expired ); ?></textarea>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_text_expired">Button CTA Text</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_text_expired]" type="text" id="promo_cta_text_expired" value="<?php echo $promo_cta_text_expired; ?>" class="regular-text" placeholder="Renew Now">
+									<input name="presspaywall_settings[promo_cta_text_expired]" type="text" id="promo_cta_text_expired" value="<?php echo $promo_cta_text_expired; ?>" class="regular-text" placeholder="Renew Now">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_url_expired">Button CTA Link URL</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_url_expired]" type="url" id="promo_cta_url_expired" value="<?php echo esc_url( $promo_cta_url_expired ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[promo_cta_url_expired]" type="url" id="promo_cta_url_expired" value="<?php echo esc_url( $promo_cta_url_expired ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 						</table>
@@ -2669,15 +2669,15 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Custom Expiry Warning Modal</th>
 								<td>
-									<input name="aeropaywall_settings[promo_enabled_about_expire]" type="checkbox" id="promo_enabled_about_expire" value="1" <?php checked( $promo_enabled_about_expire, 1 ); ?>>
+									<input name="presspaywall_settings[promo_enabled_about_expire]" type="checkbox" id="promo_enabled_about_expire" value="1" <?php checked( $promo_enabled_about_expire, 1 ); ?>>
 									<label for="promo_enabled_about_expire"><strong>Display warning promotional modal to users expiring soon</strong></label>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_banner_url_about_expire">Promo Banner Image</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_banner_about_expire]" type="url" id="promo_banner_url_about_expire" value="<?php echo esc_url( $promo_banner_about_expire ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
-									<button type="button" class="button button-secondary" id="aeropaywall_upload_banner_btn_about_expire">Upload Image</button>
+									<input name="presspaywall_settings[promo_banner_about_expire]" type="url" id="promo_banner_url_about_expire" value="<?php echo esc_url( $promo_banner_about_expire ); ?>" class="large-text" placeholder="https://yoursite.com/banner.png" style="width:70%; max-width: 500px;">
+									<button type="button" class="button button-secondary" id="presspaywall_upload_banner_btn_about_expire">Upload Image</button>
 									<div id="promo_banner_preview_container_about_expire" style="margin-top: 10px; <?php echo empty( $promo_banner_about_expire ) ? 'display: none;' : ''; ?>">
 										<img id="promo_banner_preview_about_expire" src="<?php echo esc_url( $promo_banner_about_expire ); ?>" style="max-height: 120px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: cover;">
 									</div>
@@ -2686,19 +2686,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="promo_text_about_expire">Announcement Text</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[promo_text_about_expire]" id="promo_text_about_expire" rows="4" class="large-text" placeholder="Your subscription is expiring soon. Extend access today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text_about_expire ); ?></textarea>
+									<textarea name="presspaywall_settings[promo_text_about_expire]" id="promo_text_about_expire" rows="4" class="large-text" placeholder="Your subscription is expiring soon. Extend access today!" style="width: 100%; max-width: 500px;"><?php echo esc_textarea( $promo_text_about_expire ); ?></textarea>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_text_about_expire">Button CTA Text</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_text_about_expire]" type="text" id="promo_cta_text_about_expire" value="<?php echo $promo_cta_text_about_expire; ?>" class="regular-text" placeholder="Extend Access">
+									<input name="presspaywall_settings[promo_cta_text_about_expire]" type="text" id="promo_cta_text_about_expire" value="<?php echo $promo_cta_text_about_expire; ?>" class="regular-text" placeholder="Extend Access">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="promo_cta_url_about_expire">Button CTA Link URL</label></th>
 								<td>
-									<input name="aeropaywall_settings[promo_cta_url_about_expire]" type="url" id="promo_cta_url_about_expire" value="<?php echo esc_url( $promo_cta_url_about_expire ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[promo_cta_url_about_expire]" type="url" id="promo_cta_url_about_expire" value="<?php echo esc_url( $promo_cta_url_about_expire ); ?>" class="regular-text" placeholder="https://yoursite.com/pricing" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 						</table>
@@ -2717,19 +2717,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="email_welcome_subject">Email Subject</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_welcome_subject]" type="text" id="email_welcome_subject" value="<?php echo $email_welcome_subject; ?>" class="regular-text" placeholder="Welcome to PressPaywall! (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_welcome_subject]" type="text" id="email_welcome_subject" value="<?php echo $email_welcome_subject; ?>" class="regular-text" placeholder="Welcome to PressPaywall! (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_welcome_title">Banner Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_welcome_title]" type="text" id="email_welcome_title" value="<?php echo $email_welcome_title; ?>" class="regular-text" placeholder="Welcome to Your Free Reader Account (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_welcome_title]" type="text" id="email_welcome_title" value="<?php echo $email_welcome_title; ?>" class="regular-text" placeholder="Welcome to Your Free Reader Account (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_welcome_body">HTML Body Content</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[email_welcome_body]" id="email_welcome_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_welcome_body; ?></textarea>
+									<textarea name="presspaywall_settings[email_welcome_body]" id="email_welcome_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_welcome_body; ?></textarea>
 									<p class="description">
 										<strong>Available Placeholders:</strong> <code>{username}</code>, <code>{email}</code>, <code>{free_limit}</code>, <code>{reset_period}</code>, <code>{site_title}</code>, <code>{site_url}</code>
 									</p>
@@ -2746,19 +2746,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="email_success_subject">Email Subject</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_success_subject]" type="text" id="email_success_subject" value="<?php echo $email_success_subject; ?>" class="regular-text" placeholder="Your Premium Access Invoice Receipt! (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_success_subject]" type="text" id="email_success_subject" value="<?php echo $email_success_subject; ?>" class="regular-text" placeholder="Your Premium Access Invoice Receipt! (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_success_title">Banner Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_success_title]" type="text" id="email_success_title" value="<?php echo $email_success_title; ?>" class="regular-text" placeholder="Premium Access Subscription Receipt (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_success_title]" type="text" id="email_success_title" value="<?php echo $email_success_title; ?>" class="regular-text" placeholder="Premium Access Subscription Receipt (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_success_body">HTML Body Content</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[email_success_body]" id="email_success_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_success_body; ?></textarea>
+									<textarea name="presspaywall_settings[email_success_body]" id="email_success_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_success_body; ?></textarea>
 									<p class="description">
 										<strong>Available Placeholders:</strong> <code>{username}</code>, <code>{email}</code>, <code>{invoice_id}</code>, <code>{gateway}</code>, <code>{amount}</code>, <code>{currency}</code>, <code>{interval}</code>, <code>{expire_date}</code>, <code>{site_title}</code>, <code>{site_url}</code>
 									</p>
@@ -2775,19 +2775,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="email_reminder_subject">Email Subject</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_reminder_subject]" type="text" id="email_reminder_subject" value="<?php echo $email_reminder_subject; ?>" class="regular-text" placeholder="Your Subscription Expires in {days} Days! (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_reminder_subject]" type="text" id="email_reminder_subject" value="<?php echo $email_reminder_subject; ?>" class="regular-text" placeholder="Your Subscription Expires in {days} Days! (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_reminder_title">Banner Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_reminder_title]" type="text" id="email_reminder_title" value="<?php echo $email_reminder_title; ?>" class="regular-text" placeholder="Renew Your Premium Access (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_reminder_title]" type="text" id="email_reminder_title" value="<?php echo $email_reminder_title; ?>" class="regular-text" placeholder="Renew Your Premium Access (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_reminder_body">HTML Body Content</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[email_reminder_body]" id="email_reminder_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_reminder_body; ?></textarea>
+									<textarea name="presspaywall_settings[email_reminder_body]" id="email_reminder_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_reminder_body; ?></textarea>
 									<p class="description">
 										<strong>Available Placeholders:</strong> <code>{username}</code>, <code>{email}</code>, <code>{days}</code>, <code>{expire_date}</code>, <code>{renew_url}</code>, <code>{site_title}</code>, <code>{site_url}</code>
 									</p>
@@ -2804,19 +2804,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="email_expired_subject">Email Subject</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_expired_subject]" type="text" id="email_expired_subject" value="<?php echo $email_expired_subject; ?>" class="regular-text" placeholder="Your Premium Access Has Expired! (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_expired_subject]" type="text" id="email_expired_subject" value="<?php echo $email_expired_subject; ?>" class="regular-text" placeholder="Your Premium Access Has Expired! (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_expired_title">Banner Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_expired_title]" type="text" id="email_expired_title" value="<?php echo $email_expired_title; ?>" class="regular-text" placeholder="Your Subscription Has Expired (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_expired_title]" type="text" id="email_expired_title" value="<?php echo $email_expired_title; ?>" class="regular-text" placeholder="Your Subscription Has Expired (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_expired_body">HTML Body Content</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[email_expired_body]" id="email_expired_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_expired_body; ?></textarea>
+									<textarea name="presspaywall_settings[email_expired_body]" id="email_expired_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_expired_body; ?></textarea>
 									<p class="description">
 										<strong>Available Placeholders:</strong> <code>{username}</code>, <code>{email}</code>, <code>{expire_date}</code>, <code>{renew_url}</code>, <code>{site_title}</code>, <code>{site_url}</code>
 									</p>
@@ -2833,19 +2833,19 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="email_reset_subject">Email Subject</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_reset_subject]" type="text" id="email_reset_subject" value="<?php echo $email_reset_subject; ?>" class="regular-text" placeholder="Password Reset Request (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_reset_subject]" type="text" id="email_reset_subject" value="<?php echo $email_reset_subject; ?>" class="regular-text" placeholder="Password Reset Request (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_reset_title">Banner Title</label></th>
 								<td>
-									<input name="aeropaywall_settings[email_reset_title]" type="text" id="email_reset_title" value="<?php echo $email_reset_title; ?>" class="regular-text" placeholder="Reset Your Password (Default)" style="width: 100%; max-width: 500px;">
+									<input name="presspaywall_settings[email_reset_title]" type="text" id="email_reset_title" value="<?php echo $email_reset_title; ?>" class="regular-text" placeholder="Reset Your Password (Default)" style="width: 100%; max-width: 500px;">
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="email_reset_body">HTML Body Content</label></th>
 								<td>
-									<textarea name="aeropaywall_settings[email_reset_body]" id="email_reset_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_reset_body; ?></textarea>
+									<textarea name="presspaywall_settings[email_reset_body]" id="email_reset_body" rows="8" class="large-text" placeholder="Custom email body content here..." style="width: 100%; max-width: 650px; font-family: monospace; font-size: 13px;"><?php echo $email_reset_body; ?></textarea>
 									<p class="description">
 										<strong>Available Placeholders:</strong> <code>{username}</code>, <code>{email}</code>, <code>{reset_url}</code>, <code>{site_title}</code>, <code>{site_url}</code>
 									</p>
@@ -2979,7 +2979,7 @@ class PressPaywall_Admin {
 							</thead>
 							<tbody>
 								<?php
-								$tickets = AeroPaywall::get_instance()->saas_client->get_client_support_tickets();
+								$tickets = PressPaywall::get_instance()->saas_client->get_client_support_tickets();
 								if ( empty( $tickets ) ) :
 								?>
 									<tr><td colspan="6" style="text-align:center; font-style:italic; padding:15px;">No support tickets logged.</td></tr>
@@ -3055,7 +3055,7 @@ class PressPaywall_Admin {
 				$end_timestamp   = ! empty( $filter_end ) ? strtotime( $filter_end . ' 23:59:59' ) : time();
 
 				global $wpdb;
-				$table_name = $wpdb->prefix . 'aeropaywall_article_reads';
+				$table_name = $wpdb->prefix . 'presspaywall_article_reads';
 
 				// Pageviews
 				$funnel_views = (int) $wpdb->get_var( $wpdb->prepare(
@@ -3065,7 +3065,7 @@ class PressPaywall_Admin {
 				) );
 
 				// Blocked
-				$stats = get_option( 'aeropaywall_stats', array() );
+				$stats = get_option( 'presspaywall_stats', array() );
 				$funnel_blocked = 0;
 				foreach ( $stats as $day => $d ) {
 					if ( ( empty( $filter_start ) || $day >= $filter_start ) && ( empty( $filter_end ) || $day <= $filter_end ) ) {
@@ -3084,7 +3084,7 @@ class PressPaywall_Admin {
 				$funnel_subscribed = 0;
 				$users = get_users();
 				foreach ( $users as $u ) {
-					$history = get_user_meta( $u->ID, '_aeropaywall_subscription_history', true );
+					$history = get_user_meta( $u->ID, '_presspaywall_subscription_history', true );
 					if ( is_array( $history ) ) {
 						foreach ( $history as $h ) {
 							$ts = isset( $h['timestamp'] ) ? (int) $h['timestamp'] : 0;
@@ -3095,9 +3095,9 @@ class PressPaywall_Admin {
 						}
 					} else {
 						// Fallback B2B parent start date
-						$b2b_role = get_user_meta( $u->ID, '_aeropaywall_b2b_role', true );
+						$b2b_role = get_user_meta( $u->ID, '_presspaywall_b2b_role', true );
 						if ( $b2b_role === 'admin' ) {
-							$start_ts = (int) get_user_meta( $u->ID, '_aeropaywall_subscription_start_date', true );
+							$start_ts = (int) get_user_meta( $u->ID, '_presspaywall_subscription_start_date', true );
 							if ( empty( $start_ts ) ) {
 								$start_ts = strtotime( $u->user_registered );
 							}
@@ -3128,7 +3128,7 @@ class PressPaywall_Admin {
 					ob_end_clean();
 				}
 				header( 'Content-Type: text/csv; charset=utf-8' );
-				header( 'Content-Disposition: attachment; filename=aeropaywall_conversion_funnel_export_' . date('Ymd_His') . '.csv' );
+				header( 'Content-Disposition: attachment; filename=presspaywall_conversion_funnel_export_' . date('Ymd_His') . '.csv' );
 
 				$out = fopen( 'php://output', 'w' );
 				fputcsv( $out, array( 'Funnel Stage', 'Event Count', 'Conversion Rate', 'Exit/Drop-off Count', 'Exit/Drop-off Rate' ) );
@@ -3152,7 +3152,7 @@ class PressPaywall_Admin {
 				$end_date_str   = ! empty( $filter_end ) ? $filter_end . ' 23:59:59' : date('Y-m-d H:i:s');
 
 				global $wpdb;
-				$table_name = $wpdb->prefix . 'aeropaywall_article_reads';
+				$table_name = $wpdb->prefix . 'presspaywall_article_reads';
 
 				$most_read = $wpdb->get_results( $wpdb->prepare(
 					"SELECT post_id, COUNT(id) as total_views, COUNT(DISTINCT user_id) as unique_readers
@@ -3168,7 +3168,7 @@ class PressPaywall_Admin {
 					ob_end_clean();
 				}
 				header( 'Content-Type: text/csv; charset=utf-8' );
-				header( 'Content-Disposition: attachment; filename=aeropaywall_top_reads_export_' . date('Ymd_His') . '.csv' );
+				header( 'Content-Disposition: attachment; filename=presspaywall_top_reads_export_' . date('Ymd_His') . '.csv' );
 
 				$out = fopen( 'php://output', 'w' );
 				fputcsv( $out, array( 'Rank', 'Article ID', 'Article Title', 'Permalink', 'Total Views', 'Unique Readers' ) );
@@ -3196,7 +3196,7 @@ class PressPaywall_Admin {
 				$channels_data = array();
 				$users = get_users();
 				foreach ( $users as $u ) {
-					$history = get_user_meta( $u->ID, '_aeropaywall_subscription_history', true );
+					$history = get_user_meta( $u->ID, '_presspaywall_subscription_history', true );
 					if ( is_array( $history ) ) {
 						foreach ( $history as $h ) {
 							$ts = isset( $h['timestamp'] ) ? (int) $h['timestamp'] : 0;
@@ -3220,15 +3220,15 @@ class PressPaywall_Admin {
 						}
 					} else {
 						// Check B2B parent registration/start date
-						$b2b_role = get_user_meta( $u->ID, '_aeropaywall_b2b_role', true );
+						$b2b_role = get_user_meta( $u->ID, '_presspaywall_b2b_role', true );
 						if ( $b2b_role === 'admin' ) {
-							$start_ts = (int) get_user_meta( $u->ID, '_aeropaywall_subscription_start_date', true );
+							$start_ts = (int) get_user_meta( $u->ID, '_presspaywall_subscription_start_date', true );
 							if ( empty( $start_ts ) ) {
 								$start_ts = strtotime( $u->user_registered );
 							}
 							if ( $start_ts >= $start_timestamp && $start_ts <= $end_timestamp ) {
-								$seats = (int) get_user_meta( $u->ID, '_aeropaywall_b2b_seats', true ) ?: 10;
-								$settings = get_option( 'aeropaywall_settings', array() );
+								$seats = (int) get_user_meta( $u->ID, '_presspaywall_b2b_seats', true ) ?: 10;
+								$settings = get_option( 'presspaywall_settings', array() );
 								$price_per_seat = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
 								$currency = isset( $settings['b2b_currency'] ) ? strtoupper( $settings['b2b_currency'] ) : 'USD';
 								$rev = $price_per_seat * $seats;
@@ -3253,7 +3253,7 @@ class PressPaywall_Admin {
 					ob_end_clean();
 				}
 				header( 'Content-Type: text/csv; charset=utf-8' );
-				header( 'Content-Disposition: attachment; filename=aeropaywall_subscription_channels_export_' . date('Ymd_His') . '.csv' );
+				header( 'Content-Disposition: attachment; filename=presspaywall_subscription_channels_export_' . date('Ymd_His') . '.csv' );
 
 				$out = fopen( 'php://output', 'w' );
 				fputcsv( $out, array( 'Channel Name', 'Currency', 'Subscriptions Count', 'Total Revenue' ) );
@@ -3333,18 +3333,18 @@ class PressPaywall_Admin {
 							wp_update_user( array( 'ID' => $user_id, 'display_name' => $username ) );
 							
 							$default_prefs = array( 'welcome' => 1, 'reminder' => 1, 'b2b_invites' => 1 );
-							update_user_meta( $user_id, '_aeropaywall_notification_prefs', $default_prefs );
+							update_user_meta( $user_id, '_presspaywall_notification_prefs', $default_prefs );
 
 							if ( $role === 'b2b_admin' || $role === 'b2b' ) {
-								update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
-								update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
+								update_user_meta( $user_id, '_presspaywall_b2b_role', 'admin' );
+								update_user_meta( $user_id, '_presspaywall_plan_tier', 'b2b' );
 								$expire_ts = time() + ( 365 * DAY_IN_SECONDS );
 							} else {
 								$expire_ts = time() + ( $exp_days * DAY_IN_SECONDS );
 							}
 
-							update_user_meta( $user_id, '_aeropaywall_expire_date', $expire_ts );
-							update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
+							update_user_meta( $user_id, '_presspaywall_expire_date', $expire_ts );
+							update_user_meta( $user_id, '_presspaywall_subscription_status', 'active' );
 
 							$imported++;
 						}
@@ -3385,7 +3385,7 @@ class PressPaywall_Admin {
 						wp_update_user( array( 'ID' => $user_id, 'display_name' => $username ) );
 						
 						$default_prefs = array( 'welcome' => 1, 'reminder' => 1, 'b2b_invites' => 1 );
-						update_user_meta( $user_id, '_aeropaywall_notification_prefs', $default_prefs );
+						update_user_meta( $user_id, '_presspaywall_notification_prefs', $default_prefs );
 
 						if ( $type === 'b2b' ) {
 							// Setup B2B Admin role and Whitelists
@@ -3399,19 +3399,19 @@ class PressPaywall_Admin {
 								}
 							}
 
-							$b2b = new AeroPaywall_B2B();
+							$b2b = new PressPaywall_B2B();
 							$b2b->setup_b2b_admin( $user_id, $domains );
 							
 							// B2B defaults to 365 days
 							$expire_ts = time() + ( 365 * DAY_IN_SECONDS );
-							update_user_meta( $user_id, '_aeropaywall_expire_date', $expire_ts );
-							update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
+							update_user_meta( $user_id, '_presspaywall_expire_date', $expire_ts );
+							update_user_meta( $user_id, '_presspaywall_subscription_status', 'active' );
 						} else {
 							// B2C Standard User
 							if ( $exp_days > 0 ) {
 								$expire_ts = time() + ( $exp_days * DAY_IN_SECONDS );
-								update_user_meta( $user_id, '_aeropaywall_expire_date', $expire_ts );
-								update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
+								update_user_meta( $user_id, '_presspaywall_expire_date', $expire_ts );
+								update_user_meta( $user_id, '_presspaywall_subscription_status', 'active' );
 							}
 						}
 
@@ -3438,18 +3438,18 @@ class PressPaywall_Admin {
 					// Reset Password
 					if ( ! empty( $new_pass ) ) {
 						wp_set_password( $new_pass, $user_id );
-						delete_user_meta( $user_id, '_aeropaywall_force_password_change' );
+						delete_user_meta( $user_id, '_presspaywall_force_password_change' );
 					}
 
 					// Update Expiration
 					if ( $exp_days === '0' || $exp_days === '' ) {
 						// Free Account
-						delete_user_meta( $user_id, '_aeropaywall_expire_date' );
-						delete_user_meta( $user_id, '_aeropaywall_subscription_status' );
+						delete_user_meta( $user_id, '_presspaywall_expire_date' );
+						delete_user_meta( $user_id, '_presspaywall_subscription_status' );
 					} else {
 						$expire_ts = time() + ( (int) $exp_days * DAY_IN_SECONDS );
-						update_user_meta( $user_id, '_aeropaywall_expire_date', $expire_ts );
-						update_user_meta( $user_id, '_aeropaywall_subscription_status', 'active' );
+						update_user_meta( $user_id, '_presspaywall_expire_date', $expire_ts );
+						update_user_meta( $user_id, '_presspaywall_subscription_status', 'active' );
 					}
 
 					$msg = 'User credentials and subscription parameters successfully updated!';
@@ -3474,9 +3474,9 @@ class PressPaywall_Admin {
 				} else {
 					wp_set_password( $new_pass, $target_uid );
 					if ( $force_chg ) {
-						update_user_meta( $target_uid, '_aeropaywall_force_password_change', 1 );
+						update_user_meta( $target_uid, '_presspaywall_force_password_change', 1 );
 					} else {
-						delete_user_meta( $target_uid, '_aeropaywall_force_password_change' );
+						delete_user_meta( $target_uid, '_presspaywall_force_password_change' );
 					}
 					$msg = sprintf( 'Password for user "%s" (%s) was updated successfully!', esc_html( $target_user->user_login ), esc_html( $target_user->user_email ) );
 				}
@@ -3576,14 +3576,14 @@ class PressPaywall_Admin {
 
 		foreach ( $users as $user ) {
 			$user_id     = $user->ID;
-			$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
-			$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
-			$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+			$expire_date = get_user_meta( $user_id, '_presspaywall_expire_date', true );
+			$b2b_role    = get_user_meta( $user_id, '_presspaywall_b2b_role', true );
+			$b2b_parent  = get_user_meta( $user_id, '_presspaywall_b2b_parent', true );
 
 			$is_corporate = ( $b2b_role === 'admin' || ! empty( $b2b_parent ) );
 			$parent_expire = 0;
 			if ( ! empty( $b2b_parent ) ) {
-				$parent_expire = get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
+				$parent_expire = get_user_meta( $b2b_parent, '_presspaywall_expire_date', true );
 			}
 			$effective_expire = $is_corporate ? ( $b2b_role === 'admin' ? $expire_date : $parent_expire ) : $expire_date;
 
@@ -3599,8 +3599,8 @@ class PressPaywall_Admin {
 				}
 			} else {
 				if ( empty( $effective_expire ) ) {
-					$views_count = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
-					$views_array = get_user_meta( $user_id, '_aeropaywall_views', true );
+					$views_count = (int) get_user_meta( $user_id, '_presspaywall_views_count', true );
+					$views_array = get_user_meta( $user_id, '_presspaywall_views', true );
 					if ( $views_count > 0 || ( is_array( $views_array ) && ! empty( $views_array ) ) ) {
 						$cat = 'metered';
 						$count_metered++;
@@ -3655,7 +3655,7 @@ class PressPaywall_Admin {
 		}
 
 		?>
-		<div class="wrap aeropaywall-admin-wrap">
+		<div class="wrap presspaywall-admin-wrap">
 			<?php $this->render_admin_tabs_header( 'users' ); ?>
 
 			<?php if ( ! empty( $error ) ) : ?>
@@ -3665,7 +3665,7 @@ class PressPaywall_Admin {
 				<div class="notice notice-success is-dismissible" style="margin: 0 0 20px 0;"><p><?php echo esc_html( $msg ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="aeropaywall-main-grid" style="grid-template-columns: 2fr 1fr;">
+			<div class="presspaywall-main-grid" style="grid-template-columns: 2fr 1fr;">
 				
 				<!-- Left Column: Registered Subscribers Table -->
 				<div class="dashboard-panel">
@@ -3675,14 +3675,14 @@ class PressPaywall_Admin {
 
 					<div style="padding: 15px 24px 0 24px;">
 						<ul class="subsubsub" style="margin: 0; padding: 0; list-style: none; font-size: 12px; color: #64748b; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 12px; line-height: 1.5;">
-							<li><a href="?page=aeropaywall-users&status_filter=all" style="text-decoration: none; font-weight: <?php echo $status_filter === 'all' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'all' ? '#2563eb' : '#475569'; ?>;">All (<?php echo $count_all; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=registered" style="text-decoration: none; font-weight: <?php echo $status_filter === 'registered' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'registered' ? '#2563eb' : '#475569'; ?>;">Registered Users (<?php echo $count_registered; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=metered" style="text-decoration: none; font-weight: <?php echo $status_filter === 'metered' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'metered' ? '#2563eb' : '#475569'; ?>;">Metered Users (<?php echo $count_metered; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=active_b2c" style="text-decoration: none; font-weight: <?php echo $status_filter === 'active_b2c' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'active_b2c' ? '#2563eb' : '#475569'; ?>;">Active B2C Users (<?php echo $count_active_b2c; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=about_expire" style="text-decoration: none; font-weight: <?php echo $status_filter === 'about_expire' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'about_expire' ? '#2563eb' : '#475569'; ?>;">About to Expire (<?php echo $count_about_expire; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=expired" style="text-decoration: none; font-weight: <?php echo $status_filter === 'expired' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'expired' ? '#2563eb' : '#475569'; ?>;">Expired (<?php echo $count_expired; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=b2b" style="text-decoration: none; font-weight: <?php echo $status_filter === 'b2b' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'b2b' ? '#2563eb' : '#475569'; ?>;">B2B Users (<?php echo $count_b2b; ?>)</a> |</li>
-							<li><a href="?page=aeropaywall-users&status_filter=expired_b2b" style="text-decoration: none; font-weight: <?php echo $status_filter === 'expired_b2b' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'expired_b2b' ? '#2563eb' : '#475569'; ?>;">Expired B2B (Corporate Subscription) (<?php echo $count_expired_b2b; ?>)</a></li>
+							<li><a href="?page=presspaywall-users&status_filter=all" style="text-decoration: none; font-weight: <?php echo $status_filter === 'all' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'all' ? '#2563eb' : '#475569'; ?>;">All (<?php echo $count_all; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=registered" style="text-decoration: none; font-weight: <?php echo $status_filter === 'registered' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'registered' ? '#2563eb' : '#475569'; ?>;">Registered Users (<?php echo $count_registered; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=metered" style="text-decoration: none; font-weight: <?php echo $status_filter === 'metered' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'metered' ? '#2563eb' : '#475569'; ?>;">Metered Users (<?php echo $count_metered; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=active_b2c" style="text-decoration: none; font-weight: <?php echo $status_filter === 'active_b2c' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'active_b2c' ? '#2563eb' : '#475569'; ?>;">Active B2C Users (<?php echo $count_active_b2c; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=about_expire" style="text-decoration: none; font-weight: <?php echo $status_filter === 'about_expire' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'about_expire' ? '#2563eb' : '#475569'; ?>;">About to Expire (<?php echo $count_about_expire; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=expired" style="text-decoration: none; font-weight: <?php echo $status_filter === 'expired' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'expired' ? '#2563eb' : '#475569'; ?>;">Expired (<?php echo $count_expired; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=b2b" style="text-decoration: none; font-weight: <?php echo $status_filter === 'b2b' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'b2b' ? '#2563eb' : '#475569'; ?>;">B2B Users (<?php echo $count_b2b; ?>)</a> |</li>
+							<li><a href="?page=presspaywall-users&status_filter=expired_b2b" style="text-decoration: none; font-weight: <?php echo $status_filter === 'expired_b2b' ? '700' : '500'; ?>; color: <?php echo $status_filter === 'expired_b2b' ? '#2563eb' : '#475569'; ?>;">Expired B2B (Corporate Subscription) (<?php echo $count_expired_b2b; ?>)</a></li>
 						</ul>
 					</div>
 
@@ -3693,16 +3693,16 @@ class PressPaywall_Admin {
 							<span>Export User Lists:</span>
 						</div>
 						<div style="display: flex; gap: 8px; flex-wrap: wrap;">
-							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=active' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #166534; border-color: #86efac; background: #f0fdf4;" title="Export all active subscribers (B2C & B2B)">
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=presspaywall-users&action=export_users&segment=active' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #166534; border-color: #86efac; background: #f0fdf4;" title="Export all active subscribers (B2C & B2B)">
 								📥 Active Subscribers (<?php echo ( $count_active_b2c + $count_b2b + $count_about_expire ); ?>)
 							</a>
-							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=about_expire' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #854d0e; border-color: #fde047; background: #fefce8;" title="Export subscribers expiring in the next 3 days">
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=presspaywall-users&action=export_users&segment=about_expire' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #854d0e; border-color: #fde047; background: #fefce8;" title="Export subscribers expiring in the next 3 days">
 								📥 About to Expire (<?php echo $count_about_expire; ?>)
 							</a>
-							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=expired' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #991b1b; border-color: #fca5a5; background: #fef2f2;" title="Export all expired subscribers (B2C & B2B)">
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=presspaywall-users&action=export_users&segment=expired' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600; color: #991b1b; border-color: #fca5a5; background: #fef2f2;" title="Export all expired subscribers (B2C & B2B)">
 								📥 Expired Subscribers (<?php echo ( $count_expired + $count_expired_b2b ); ?>)
 							</a>
-							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=aeropaywall-users&action=export_users&segment=all' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600;" title="Export complete user directory">
+							<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=presspaywall-users&action=export_users&segment=all' ), 'ap_admin_export_nonce', 'ap_nonce' ) ); ?>" class="button button-secondary" style="font-size: 11px; font-weight: 600;" title="Export complete user directory">
 								📥 All Users (<?php echo $count_all; ?>)
 							</a>
 						</div>
@@ -3727,14 +3727,14 @@ class PressPaywall_Admin {
 
 								foreach ( $filtered_users as $user ) : 
 									$user_id     = $user->ID;
-									$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
-									$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
-									$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+									$expire_date = get_user_meta( $user_id, '_presspaywall_expire_date', true );
+									$b2b_role    = get_user_meta( $user_id, '_presspaywall_b2b_role', true );
+									$b2b_parent  = get_user_meta( $user_id, '_presspaywall_b2b_parent', true );
 
 									$is_corporate = ( $b2b_role === 'admin' || ! empty( $b2b_parent ) );
 									$parent_expire = 0;
 									if ( ! empty( $b2b_parent ) ) {
-										$parent_expire = get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
+										$parent_expire = get_user_meta( $b2b_parent, '_presspaywall_expire_date', true );
 									}
 									$effective_expire = $is_corporate ? ( $b2b_role === 'admin' ? $expire_date : $parent_expire ) : $expire_date;
 
@@ -3751,8 +3751,8 @@ class PressPaywall_Admin {
 											$role_str = 'Expired B2C Subscriber';
 										}
 									} else {
-										$views_count = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
-										$views_array = get_user_meta( $user_id, '_aeropaywall_views', true );
+										$views_count = (int) get_user_meta( $user_id, '_presspaywall_views_count', true );
+										$views_array = get_user_meta( $user_id, '_presspaywall_views', true );
 										if ( $views_count > 0 || ( is_array( $views_array ) && ! empty( $views_array ) ) ) {
 											$role_str = 'Metered Free Reader';
 										} else {
@@ -3784,8 +3784,8 @@ class PressPaywall_Admin {
 											$status_str  = 'Expired';
 										}
 									} else {
-										$views_count = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
-										$views_array = get_user_meta( $user_id, '_aeropaywall_views', true );
+										$views_count = (int) get_user_meta( $user_id, '_presspaywall_views_count', true );
+										$views_array = get_user_meta( $user_id, '_presspaywall_views', true );
 										if ( $views_count > 0 || ( is_array( $views_array ) && ! empty( $views_array ) ) ) {
 											$badge_class = 'badge-engaged';
 											$status_str  = 'Metered';
@@ -3797,9 +3797,9 @@ class PressPaywall_Admin {
 
 									$first_name = get_user_meta( $user_id, 'first_name', true );
 									$last_name  = get_user_meta( $user_id, 'last_name', true );
-									$company    = get_user_meta( $user_id, '_aeropaywall_company', true );
-									$job_title  = get_user_meta( $user_id, '_aeropaywall_job_title', true );
-									$phone      = get_user_meta( $user_id, '_aeropaywall_phone', true );
+									$company    = get_user_meta( $user_id, '_presspaywall_company', true );
+									$job_title  = get_user_meta( $user_id, '_presspaywall_job_title', true );
+									$phone      = get_user_meta( $user_id, '_presspaywall_phone', true );
 									?>
 								<tr>
 									<td>
@@ -3849,7 +3849,7 @@ class PressPaywall_Admin {
 				<!-- Right Column: Context Action Forms (Add / Edit Panels) -->
 				<div>
 					<?php if ( $edit_user ) : 
-						$user_expire = get_user_meta( $edit_user->ID, '_aeropaywall_expire_date', true );
+						$user_expire = get_user_meta( $edit_user->ID, '_presspaywall_expire_date', true );
 						$remain_days = 0;
 						if ( ! empty( $user_expire ) && $user_expire > time() ) {
 							$remain_days = ceil( ( $user_expire - time() ) / DAY_IN_SECONDS );
@@ -3879,7 +3879,7 @@ class PressPaywall_Admin {
 										</div>
 										<p class="description" style="font-size: 11px; margin-top: 4px;">Set a new password directly for this user. Click "Generate" to create a strong password.</p>
 										<label style="display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 6px; color: #475569;">
-											<input type="checkbox" name="force_password_change" value="1" <?php checked( (int) get_user_meta( $edit_user->ID, '_aeropaywall_force_password_change', true ), 1 ); ?>>
+											<input type="checkbox" name="force_password_change" value="1" <?php checked( (int) get_user_meta( $edit_user->ID, '_presspaywall_force_password_change', true ), 1 ); ?>>
 											Require user to change password on next login
 										</label>
 									</div>
@@ -4186,7 +4186,7 @@ class PressPaywall_Admin {
 				ob_end_clean();
 			}
 			header( 'Content-Type: text/csv; charset=utf-8' );
-			header( 'Content-Disposition: attachment; filename=aeropaywall_users_import_template.csv' );
+			header( 'Content-Disposition: attachment; filename=presspaywall_users_import_template.csv' );
 			$out = fopen( 'php://output', 'w' );
 			fputcsv( $out, array( 'username', 'email', 'password', 'first_name', 'last_name', 'company', 'job_title', 'phone', 'role', 'expire_date' ) );
 			fputcsv( $out, array( 'corporate_bob', 'bob@company.com', 'raw_or_hashed_password', 'Bob', 'Johnson', 'Acme Corp', 'VP Marketing', '+15551234', 'b2b_admin', '2027-12-31' ) );
@@ -4317,37 +4317,37 @@ class PressPaywall_Admin {
 							) );
 
 							if ( ! empty( $company ) ) {
-								update_user_meta( $user_id, '_aeropaywall_company', $company );
+								update_user_meta( $user_id, '_presspaywall_company', $company );
 							}
 							if ( ! empty( $job_title ) ) {
-								update_user_meta( $user_id, '_aeropaywall_job_title', $job_title );
+								update_user_meta( $user_id, '_presspaywall_job_title', $job_title );
 							}
 							if ( ! empty( $phone ) ) {
-								update_user_meta( $user_id, '_aeropaywall_phone', $phone );
+								update_user_meta( $user_id, '_presspaywall_phone', $phone );
 							}
 
 							// Expiration overrides
 							if ( ! empty( $expire ) ) {
 								$expire_ts = is_numeric( $expire ) ? (int) $expire : strtotime( $expire );
 								if ( $expire_ts ) {
-									update_user_meta( $user_id, '_aeropaywall_expire_date', $expire_ts );
+									update_user_meta( $user_id, '_presspaywall_expire_date', $expire_ts );
 								}
 							}
 
 							// Preferences & default segmentation
 							$default_prefs = array( 'welcome' => 1, 'reminder' => 1, 'b2b_invites' => 1 );
-							update_user_meta( $user_id, '_aeropaywall_notification_prefs', $default_prefs );
+							update_user_meta( $user_id, '_presspaywall_notification_prefs', $default_prefs );
 
 							if ( $role === 'b2b_admin' || $role === 'b2b' ) {
-								update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
-								update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
+								update_user_meta( $user_id, '_presspaywall_b2b_role', 'admin' );
+								update_user_meta( $user_id, '_presspaywall_plan_tier', 'b2b' );
 							}
 
 							// Force password change check
 							if ( $force_temp_pass ) {
-								update_user_meta( $user_id, '_aeropaywall_force_password_change', 1 );
+								update_user_meta( $user_id, '_presspaywall_force_password_change', 1 );
 
-								$emails = new AeroPaywall_Emails();
+								$emails = new PressPaywall_Emails();
 								$subject = 'Your account has been migrated - Action Required';
 								$title   = 'Account Migrated';
 								$login_url = home_url( '/login' );
@@ -4372,7 +4372,7 @@ class PressPaywall_Admin {
 		}
 
 		?>
-		<div class="wrap aeropaywall-admin-wrap">
+		<div class="wrap presspaywall-admin-wrap">
 			<?php $this->render_admin_tabs_header( 'import' ); ?>
 
 			<?php if ( ! empty( $error ) ) : ?>
@@ -4382,7 +4382,7 @@ class PressPaywall_Admin {
 				<div class="notice notice-success is-dismissible" style="margin: 0 0 20px 0;"><p><?php echo esc_html( $msg ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="aeropaywall-main-grid" style="grid-template-columns: 2fr 1fr;">
+			<div class="presspaywall-main-grid" style="grid-template-columns: 2fr 1fr;">
 				
 				<!-- Left Column: Upload Form -->
 				<div class="dashboard-panel">
@@ -4471,7 +4471,7 @@ class PressPaywall_Admin {
 		$error = '';
 		$msg   = '';
 
-		$b2b = new AeroPaywall_B2B();
+		$b2b = new PressPaywall_B2B();
 
 		// ----------------------------------------------------
 		// 1. Process POST Actions
@@ -4488,7 +4488,7 @@ class PressPaywall_Admin {
 				$error = 'Please provide a valid B2B Corporate Parent and Email address.';
 			} else {
 				$parent_user = get_userdata( $parent_id );
-				$parent_role = get_user_meta( $parent_id, '_aeropaywall_b2b_role', true );
+				$parent_role = get_user_meta( $parent_id, '_presspaywall_b2b_role', true );
 
 				if ( ! $parent_user || $parent_role !== 'admin' ) {
 					$error = 'The selected Corporate Parent is invalid.';
@@ -4497,7 +4497,7 @@ class PressPaywall_Admin {
 					$existing_user = get_user_by( 'email', $email );
 
 					// Sync/inherit expiration date from parent
-					$parent_expire = get_user_meta( $parent_id, '_aeropaywall_expire_date', true );
+					$parent_expire = get_user_meta( $parent_id, '_presspaywall_expire_date', true );
 					if ( empty( $parent_expire ) ) {
 						// Fallback to 1 year
 						$parent_expire = time() + ( 365 * DAY_IN_SECONDS );
@@ -4505,10 +4505,10 @@ class PressPaywall_Admin {
 
 					if ( $existing_user ) {
 						// Link existing user
-						update_user_meta( $existing_user->ID, '_aeropaywall_b2b_role', 'member' );
-						update_user_meta( $existing_user->ID, '_aeropaywall_b2b_parent', $parent_id );
-						update_user_meta( $existing_user->ID, '_aeropaywall_expire_date', $parent_expire );
-						update_user_meta( $existing_user->ID, '_aeropaywall_subscription_status', 'active' );
+						update_user_meta( $existing_user->ID, '_presspaywall_b2b_role', 'member' );
+						update_user_meta( $existing_user->ID, '_presspaywall_b2b_parent', $parent_id );
+						update_user_meta( $existing_user->ID, '_presspaywall_expire_date', $parent_expire );
+						update_user_meta( $existing_user->ID, '_presspaywall_subscription_status', 'active' );
 
 						// Also remove from pending invites of this parent if exists
 						$b2b->remove_invite_record( $parent_id, $email );
@@ -4541,12 +4541,12 @@ class PressPaywall_Admin {
 							) );
 
 							$default_prefs = array( 'welcome' => 1, 'reminder' => 1, 'b2b_invites' => 1 );
-							update_user_meta( $new_user_id, '_aeropaywall_notification_prefs', $default_prefs );
+							update_user_meta( $new_user_id, '_presspaywall_notification_prefs', $default_prefs );
 
-							update_user_meta( $new_user_id, '_aeropaywall_b2b_role', 'member' );
-							update_user_meta( $new_user_id, '_aeropaywall_b2b_parent', $parent_id );
-							update_user_meta( $new_user_id, '_aeropaywall_expire_date', $parent_expire );
-							update_user_meta( $new_user_id, '_aeropaywall_subscription_status', 'active' );
+							update_user_meta( $new_user_id, '_presspaywall_b2b_role', 'member' );
+							update_user_meta( $new_user_id, '_presspaywall_b2b_parent', $parent_id );
+							update_user_meta( $new_user_id, '_presspaywall_expire_date', $parent_expire );
+							update_user_meta( $new_user_id, '_presspaywall_subscription_status', 'active' );
 
 							// Remove from pending invites of this parent if exists
 							$b2b->remove_invite_record( $parent_id, $email );
@@ -4600,14 +4600,14 @@ class PressPaywall_Admin {
 						}
 
 						// Save metadata for B2B Corporate Parent
-						update_user_meta( $new_admin_id, '_aeropaywall_b2b_role', 'admin' );
-						update_user_meta( $new_admin_id, '_aeropaywall_b2b_company', $company_name );
-						update_user_meta( $new_admin_id, '_aeropaywall_company', $company_name );
-						update_user_meta( $new_admin_id, '_aeropaywall_b2b_seats', $seats );
-						update_user_meta( $new_admin_id, '_aeropaywall_b2b_domains', $domains );
-						update_user_meta( $new_admin_id, '_aeropaywall_expire_date', time() + ( $duration * DAY_IN_SECONDS ) );
-						update_user_meta( $new_admin_id, '_aeropaywall_subscription_status', 'active' );
-						update_user_meta( $new_admin_id, '_aeropaywall_subscription_start_date', time() );
+						update_user_meta( $new_admin_id, '_presspaywall_b2b_role', 'admin' );
+						update_user_meta( $new_admin_id, '_presspaywall_b2b_company', $company_name );
+						update_user_meta( $new_admin_id, '_presspaywall_company', $company_name );
+						update_user_meta( $new_admin_id, '_presspaywall_b2b_seats', $seats );
+						update_user_meta( $new_admin_id, '_presspaywall_b2b_domains', $domains );
+						update_user_meta( $new_admin_id, '_presspaywall_expire_date', time() + ( $duration * DAY_IN_SECONDS ) );
+						update_user_meta( $new_admin_id, '_presspaywall_subscription_status', 'active' );
+						update_user_meta( $new_admin_id, '_presspaywall_subscription_start_date', time() );
 
 						wp_update_user( array(
 							'ID'           => $new_admin_id,
@@ -4615,7 +4615,7 @@ class PressPaywall_Admin {
 						) );
 
 						$default_prefs = array( 'welcome' => 1, 'reminder' => 1, 'b2b_invites' => 1 );
-						update_user_meta( $new_admin_id, '_aeropaywall_notification_prefs', $default_prefs );
+						update_user_meta( $new_admin_id, '_presspaywall_notification_prefs', $default_prefs );
 
 						$msg = sprintf( 'Successfully registered B2B corporate company "%s". Admin account "%s" created with %d seats allocation.', $company_name, $admin_email, $seats );
 					}
@@ -4665,14 +4665,14 @@ class PressPaywall_Admin {
 
 		// Fetch all corporate parents (B2B Admin accounts)
 		$parents = get_users( array(
-			'meta_key'   => '_aeropaywall_b2b_role',
+			'meta_key'   => '_presspaywall_b2b_role',
 			'meta_value' => 'admin',
 			'orderby'    => 'ID',
 			'order'      => 'DESC',
 		) );
 
 		?>
-		<div class="wrap aeropaywall-admin-wrap">
+		<div class="wrap presspaywall-admin-wrap">
 			<?php $this->render_admin_tabs_header( 'b2b-directory' ); ?>
 
 			<?php if ( ! empty( $error ) ) : ?>
@@ -4682,7 +4682,7 @@ class PressPaywall_Admin {
 				<div class="notice notice-success is-dismissible" style="margin: 0 0 20px 0;"><p><?php echo esc_html( $msg ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="aeropaywall-main-grid" style="grid-template-columns: 2fr 1fr;">
+			<div class="presspaywall-main-grid" style="grid-template-columns: 2fr 1fr;">
 				
 				<!-- Left Column: Active Corporate Accounts Directory -->
 				<div class="dashboard-panel">
@@ -4706,13 +4706,13 @@ class PressPaywall_Admin {
 								<tbody>
 									<?php foreach ( $parents as $parent ) :
 										$parent_id = $parent->ID;
-										$seats_limit = (int) get_user_meta( $parent_id, '_aeropaywall_b2b_seats', true );
-										$domains = get_user_meta( $parent_id, '_aeropaywall_b2b_domains', true );
+										$seats_limit = (int) get_user_meta( $parent_id, '_presspaywall_b2b_seats', true );
+										$domains = get_user_meta( $parent_id, '_presspaywall_b2b_domains', true );
 										if ( ! is_array( $domains ) ) {
 											$domains = array();
 										}
 										$members = $b2b->get_team_members( $parent_id );
-										$invites = get_user_meta( $parent_id, '_aeropaywall_b2b_invites', true );
+										$invites = get_user_meta( $parent_id, '_presspaywall_b2b_invites', true );
 										if ( ! is_array( $invites ) ) {
 											$invites = array();
 										}
@@ -4917,15 +4917,15 @@ class PressPaywall_Admin {
 				continue;
 			}
 
-			$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
-			$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
-			$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+			$expire_date = get_user_meta( $user_id, '_presspaywall_expire_date', true );
+			$b2b_role    = get_user_meta( $user_id, '_presspaywall_b2b_role', true );
+			$b2b_parent  = get_user_meta( $user_id, '_presspaywall_b2b_parent', true );
 
 			// Determine segment
 			$is_corporate  = ( $b2b_role === 'admin' || ! empty( $b2b_parent ) );
 			$parent_expire = 0;
 			if ( ! empty( $b2b_parent ) ) {
-				$parent_expire = get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
+				$parent_expire = get_user_meta( $b2b_parent, '_presspaywall_expire_date', true );
 			}
 			$effective_expire = $is_corporate ? ( $b2b_role === 'admin' ? $expire_date : $parent_expire ) : $expire_date;
 
@@ -4940,8 +4940,8 @@ class PressPaywall_Admin {
 				}
 			} else {
 				if ( empty( $effective_expire ) ) {
-					$views_count = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
-					$views_array = get_user_meta( $user_id, '_aeropaywall_views', true );
+					$views_count = (int) get_user_meta( $user_id, '_presspaywall_views_count', true );
+					$views_array = get_user_meta( $user_id, '_presspaywall_views', true );
 					if ( $views_count > 0 || ( is_array( $views_array ) && ! empty( $views_array ) ) ) {
 						$cat = 'metered';
 					} else {
@@ -5002,14 +5002,14 @@ class PressPaywall_Admin {
 			// Fetch other details
 			$first_name = get_user_meta( $user_id, 'first_name', true );
 			$last_name  = get_user_meta( $user_id, 'last_name', true );
-			$company    = get_user_meta( $user_id, '_aeropaywall_b2b_company', true );
+			$company    = get_user_meta( $user_id, '_presspaywall_b2b_company', true );
 			if ( empty( $company ) && ! empty( $b2b_parent ) ) {
-				$company = get_user_meta( $b2b_parent, '_aeropaywall_b2b_company', true );
+				$company = get_user_meta( $b2b_parent, '_presspaywall_b2b_company', true );
 			}
-			$phone = get_user_meta( $user_id, '_aeropaywall_phone', true );
+			$phone = get_user_meta( $user_id, '_presspaywall_phone', true );
 
 			// Resolve start date
-			$start_ts = get_user_meta( $user_id, '_aeropaywall_subscription_start_date', true );
+			$start_ts = get_user_meta( $user_id, '_presspaywall_subscription_start_date', true );
 			if ( empty( $start_ts ) ) {
 				$start_str = $user->user_registered;
 			} else {
@@ -5079,7 +5079,7 @@ class PressPaywall_Admin {
 			ob_end_clean();
 		}
 		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename=aeropaywall_users_export_' . $segment . '_' . $format . '_' . date( 'Ymd_His' ) . '.csv' );
+		header( 'Content-Disposition: attachment; filename=presspaywall_users_export_' . $segment . '_' . $format . '_' . date( 'Ymd_His' ) . '.csv' );
 
 		$out = fopen( 'php://output', 'w' );
 		fputcsv( $out, $headers );
@@ -5104,7 +5104,7 @@ class PressPaywall_Admin {
 			require_once ABSPATH . 'wp-admin/includes/dashboard.php';
 		}
 		wp_add_dashboard_widget(
-			'aeropaywall_b2b_dashboard_widget',
+			'presspaywall_b2b_dashboard_widget',
 			'PressPaywall - B2B Corporate Overview',
 			array( $this, 'render_b2b_dashboard_widget' )
 		);
@@ -5115,20 +5115,20 @@ class PressPaywall_Admin {
 	 */
 	public function render_b2b_dashboard_widget() {
 		$parents = get_users( array(
-			'meta_key'   => '_aeropaywall_b2b_role',
+			'meta_key'   => '_presspaywall_b2b_role',
 			'meta_value' => 'admin',
 		) );
 		$parent_count = count( $parents );
 
 		$members = get_users( array(
-			'meta_key'   => '_aeropaywall_b2b_role',
+			'meta_key'   => '_presspaywall_b2b_role',
 			'meta_value' => 'member',
 		) );
 		$member_count = count( $members );
 
 		$all_domains = array();
 		foreach ( $parents as $p ) {
-			$domains = get_user_meta( $p->ID, '_aeropaywall_b2b_domains', true );
+			$domains = get_user_meta( $p->ID, '_presspaywall_b2b_domains', true );
 			if ( is_array( $domains ) ) {
 				$all_domains = array_merge( $all_domains, $domains );
 			}
@@ -5136,7 +5136,7 @@ class PressPaywall_Admin {
 		$unique_domains = array_unique( array_filter( $all_domains ) );
 		$domain_count = count( $unique_domains );
 		?>
-		<div class="aeropaywall-widget-container" style="font-family: inherit;">
+		<div class="presspaywall-widget-container" style="font-family: inherit;">
 			<p style="color: #64748b; margin-top: 0; font-size: 13px;">Quick statistics for corporate B2B subscriptions managed under PressPaywall.</p>
 			<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
 				<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px;">
@@ -5158,14 +5158,9 @@ class PressPaywall_Admin {
 					</div>
 				</div>
 			</div>
-			<a href="<?php echo esc_url( admin_url( 'admin.php?page=aeropaywall-b2b-directory' ) ); ?>" class="button button-primary" style="display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8) !important; border: none !important; border-radius: 6px !important; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.15) !important; color: #ffffff !important; padding: 6px 14px !important; height: auto !important; font-size: 12px !important; text-decoration: none !important; line-height: 1.5 !important;">Manage B2B Corporate Directory &rarr;</a>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=presspaywall-b2b-directory' ) ); ?>" class="button button-primary" style="display: inline-block; background: linear-gradient(135deg, #2563eb, #1d4ed8) !important; border: none !important; border-radius: 6px !important; box-shadow: 0 4px 10px rgba(37, 99, 235, 0.15) !important; color: #ffffff !important; padding: 6px 14px !important; height: auto !important; font-size: 12px !important; text-decoration: none !important; line-height: 1.5 !important;">Manage B2B Corporate Directory &rarr;</a>
 		</div>
 		<?php
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_Admin' ) ) {
-	class_alias( 'PressPaywall_Admin', 'AeroPaywall_Admin' );
 }
 

@@ -33,10 +33,10 @@ error_reporting( E_ALL & ~E_NOTICE & ~E_WARNING );
 
 // Define test helper to clear guest views cookie
 function clear_guest_views() {
-	if ( isset( $_COOKIE['aeropaywall_g_views'] ) ) {
-		unset( $_COOKIE['aeropaywall_g_views'] );
+	if ( isset( $_COOKIE['presspaywall_g_views'] ) ) {
+		unset( $_COOKIE['presspaywall_g_views'] );
 	}
-	$_COOKIE['aeropaywall_g_views'] = '';
+	$_COOKIE['presspaywall_g_views'] = '';
 	
 	// Also clear from headers if any
 	header_remove('Set-Cookie');
@@ -62,7 +62,7 @@ function sync_cookies_from_headers() {
 
 // Helper to inspect current guest views count
 function get_guest_views_count() {
-	$cookie_val = isset( $_COOKIE['aeropaywall_g_views'] ) ? $_COOKIE['aeropaywall_g_views'] : '';
+	$cookie_val = isset( $_COOKIE['presspaywall_g_views'] ) ? $_COOKIE['presspaywall_g_views'] : '';
 	if ( empty( $cookie_val ) ) {
 		return 0;
 	}
@@ -92,14 +92,14 @@ function test_ajax_call( $paywall, $post_id ) {
 }
 
 echo "==================================================\n";
-echo "AeroPaywall: Starting High-Traffic Integration Tests\n";
+echo "PressPaywall: Starting High-Traffic Integration Tests\n";
 echo "==================================================\n\n";
 
 // Backup original settings
-$original_settings = get_option( 'aeropaywall_settings', array() );
+$original_settings = get_option( 'presspaywall_settings', array() );
 
 // Instanciate the Paywall Engine
-$paywall = new AeroPaywall_Paywall();
+$paywall = new PressPaywall_Paywall();
 
 try {
 	// ----------------------------------------------------
@@ -114,7 +114,7 @@ try {
 		'paywall_scope'          => 'restricted_only',
 		'paywall_categories'     => array( 3, 4 ), // Category 3 and 4 are Premium/Restricted
 	);
-	update_option( 'aeropaywall_settings', $test_settings );
+	update_option( 'presspaywall_settings', $test_settings );
 
 	clear_guest_views();
 
@@ -169,7 +169,7 @@ try {
 	echo "--- Running Test 2: Scope = hybrid_meter ---\n";
 	
 	$test_settings['paywall_scope'] = 'hybrid_meter';
-	update_option( 'aeropaywall_settings', $test_settings );
+	update_option( 'presspaywall_settings', $test_settings );
 
 	clear_guest_views();
 
@@ -206,7 +206,7 @@ try {
 	echo "--- Running Test 3: Scope = global_lock ---\n";
 	
 	$test_settings['paywall_scope'] = 'global_lock';
-	update_option( 'aeropaywall_settings', $test_settings );
+	update_option( 'presspaywall_settings', $test_settings );
 
 	clear_guest_views();
 
@@ -243,7 +243,7 @@ try {
 
 	// Set up global lock settings
 	$test_settings['paywall_scope'] = 'global_lock';
-	update_option( 'aeropaywall_settings', $test_settings );
+	update_option( 'presspaywall_settings', $test_settings );
 
 	// Hook both normal and AJAX die handlers to throw exceptions
 	$die_exception_handler = function($h) {
@@ -290,7 +290,7 @@ try {
 }
 
 // Restore original settings
-update_option( 'aeropaywall_settings', $original_settings );
+update_option( 'presspaywall_settings', $original_settings );
 
 // Flush buffer and exit
 ob_end_flush();

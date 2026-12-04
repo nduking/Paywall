@@ -33,8 +33,6 @@ class PressPaywall_Paywall {
 		// Track promotional modal impressions and clicks
 		add_action( 'wp_ajax_presspaywall_track_promo', array( $this, 'track_promo' ) );
 		add_action( 'wp_ajax_nopriv_presspaywall_track_promo', array( $this, 'track_promo' ) );
-		add_action( 'wp_ajax_aeropaywall_track_promo', array( $this, 'track_promo' ) );
-		add_action( 'wp_ajax_nopriv_aeropaywall_track_promo', array( $this, 'track_promo' ) );
 
 		// Track incoming discount links
 		add_action( 'init', array( $this, 'track_discount_links' ) );
@@ -55,8 +53,8 @@ class PressPaywall_Paywall {
 		add_action( 'template_redirect', array( $this, 'setup_ad_blocking' ), 5 );
 
 		// AJAX endpoint for High-Traffic Cache-Safe access checks
-		add_action( 'wp_ajax_aeropaywall_check_high_traffic_access', array( $this, 'ajax_check_high_traffic_access' ) );
-		add_action( 'wp_ajax_nopriv_aeropaywall_check_high_traffic_access', array( $this, 'ajax_check_high_traffic_access' ) );
+		add_action( 'wp_ajax_presspaywall_check_high_traffic_access', array( $this, 'ajax_check_high_traffic_access' ) );
+		add_action( 'wp_ajax_nopriv_presspaywall_check_high_traffic_access', array( $this, 'ajax_check_high_traffic_access' ) );
 	}
 
 	/**
@@ -162,7 +160,7 @@ class PressPaywall_Paywall {
 	 * paywall off, privileged/editing user, verified crawler, unlicensed site, free post, or active subscriber.
 	 */
 	public function can_access_without_meter( $post_id ) {
-		$settings       = get_option( 'aeropaywall_settings', array() );
+		$settings       = get_option( 'presspaywall_settings', array() );
 		$global_enabled = isset( $settings['global_paywall_enabled'] ) ? (int) $settings['global_paywall_enabled'] : 1;
 		if ( ! $global_enabled ) {
 			return true;
@@ -193,7 +191,7 @@ class PressPaywall_Paywall {
 	private function build_locked_teaser( $content, $post_id ) {
 		$teaser = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 55, '&hellip;' );
 		$link   = sprintf(
-			'<p class="aeropaywall-continue"><a href="%s">%s</a></p>',
+			'<p class="presspaywall-continue"><a href="%s">%s</a></p>',
 			esc_url( get_permalink( $post_id ) ),
 			esc_html__( 'Continue reading', 'presspaywall' )
 		);
@@ -208,7 +206,7 @@ class PressPaywall_Paywall {
 		if ( ! is_singular( 'post' ) ) {
 			return;
 		}
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		if ( empty( $settings['high_traffic_mode'] ) ) {
 			return;
 		}
@@ -228,7 +226,7 @@ class PressPaywall_Paywall {
 		if ( ! is_singular( 'post' ) ) {
 			return;
 		}
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		if ( isset( $settings['global_paywall_enabled'] ) && ! (int) $settings['global_paywall_enabled'] ) {
 			return;
 		}
@@ -259,7 +257,7 @@ class PressPaywall_Paywall {
 	 * Whether this IP has used up its allowance for $action.
 	 */
 	public static function throttle_exceeded( $action, $limit ) {
-		$limit = (int) apply_filters( 'aeropaywall_throttle_limit', $limit, $action );
+		$limit = (int) apply_filters( 'presspaywall_throttle_limit', $limit, $action );
 		if ( $limit <= 0 ) {
 			return false;
 		}
@@ -304,7 +302,7 @@ class PressPaywall_Paywall {
 			return $this->build_locked_teaser( $content, $post_id );
 		}
 
-		$settings       = get_option( 'aeropaywall_settings', array() );
+		$settings       = get_option( 'presspaywall_settings', array() );
 		$global_enabled = isset( $settings['global_paywall_enabled'] ) ? (int) $settings['global_paywall_enabled'] : 1;
 		if ( ! $global_enabled ) {
 			return $content;
@@ -338,13 +336,13 @@ class PressPaywall_Paywall {
 			}
 
 			// The full article is NOT embedded in the page. The client asks the server for it
-			// (aeropaywall_check_high_traffic_access), which meters the view and returns the
+			// (presspaywall_check_high_traffic_access), which meters the view and returns the
 			// content only when the reader is allowed to see it.
 			ob_start();
 			?>
-			<div class="aeropaywall-high-traffic-container" data-post-id="<?php echo esc_attr( $post_id ); ?>">
-				<div class="aeropaywall-truncated-wrapper"><?php echo $truncated_content; ?></div>
-				<div class="aeropaywall-lock-placeholder"></div>
+			<div class="presspaywall-high-traffic-container" data-post-id="<?php echo esc_attr( $post_id ); ?>">
+				<div class="presspaywall-truncated-wrapper"><?php echo $truncated_content; ?></div>
+				<div class="presspaywall-lock-placeholder"></div>
 			</div>
 			<?php
 			return ob_get_clean();
@@ -373,7 +371,7 @@ class PressPaywall_Paywall {
 		// Add beautiful lock box
 		$paywall_box = $this->render_paywall_lock();
 
-		return '<div class="aeropaywall-truncated-wrapper">' . $truncated_content . '</div>' . $paywall_box;
+		return '<div class="presspaywall-truncated-wrapper">' . $truncated_content . '</div>' . $paywall_box;
 	}
 
 	/**
@@ -396,7 +394,7 @@ class PressPaywall_Paywall {
 
 		$post_id = get_the_ID();
 
-		$settings      = get_option( 'aeropaywall_settings', array() );
+		$settings      = get_option( 'presspaywall_settings', array() );
 		$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 		
 		// If scope is restricted_only, check if this post is actually restricted before tracking
@@ -423,7 +421,7 @@ class PressPaywall_Paywall {
 
 		// Free allowance used up and nothing left to unlock (no registration/profile step): go to plans.
 		if ( is_user_logged_in() && 'subscribe' === $this->get_lock_stage( $post_id ) ) {
-			$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+			$profile_page_id = $this->find_page_with_shortcode( 'presspaywall_profile' );
 			$redirect = $profile_page_id ? get_permalink( $profile_page_id ) : home_url( '/profile' );
 			$redirect = add_query_arg( 'registered_from_paywall', '1', $redirect );
 			$redirect .= '#subscribe';
@@ -440,10 +438,10 @@ class PressPaywall_Paywall {
 	 * @return array { guest: int, member: int }
 	 */
 	public function get_free_limits() {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$member   = isset( $settings['free_limit'] ) ? max( 1, (int) $settings['free_limit'] ) : 3;
 		return array(
-			'guest'  => (int) apply_filters( 'aeropaywall_guest_free_limit', min( 1, $member ) ),
+			'guest'  => (int) apply_filters( 'presspaywall_guest_free_limit', min( 1, $member ) ),
 			'member' => $member,
 		);
 	}
@@ -458,11 +456,11 @@ class PressPaywall_Paywall {
 	 */
 	public function get_meter_views() {
 		if ( is_user_logged_in() ) {
-			$views = get_user_meta( get_current_user_id(), '_aeropaywall_views', true );
+			$views = get_user_meta( get_current_user_id(), '_presspaywall_views', true );
 			return $this->clean_expired_views( is_array( $views ) ? $views : array() );
 		}
 
-		$cookie_val = isset( $_COOKIE['aeropaywall_g_views'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['aeropaywall_g_views'] ) ) : '';
+		$cookie_val = isset( $_COOKIE['presspaywall_g_views'] ) ? sanitize_text_field( wp_unslash( $_COOKIE['presspaywall_g_views'] ) ) : '';
 		$views      = array();
 		if ( ! empty( $cookie_val ) ) {
 			foreach ( explode( '|', $cookie_val ) as $part ) {
@@ -482,8 +480,8 @@ class PressPaywall_Paywall {
 		$user_id = get_current_user_id();
 		$user    = wp_get_current_user();
 		return ! empty( $user->last_name )
-			&& '' !== (string) get_user_meta( $user_id, '_aeropaywall_phone', true )
-			&& '' !== (string) get_user_meta( $user_id, '_aeropaywall_company', true );
+			&& '' !== (string) get_user_meta( $user_id, '_presspaywall_phone', true )
+			&& '' !== (string) get_user_meta( $user_id, '_presspaywall_company', true );
 	}
 
 	/**
@@ -529,7 +527,7 @@ class PressPaywall_Paywall {
 	 * Slide-in reminder text for the number of free articles left (HTML, safe to inject).
 	 */
 	public function build_remaining_message( $remaining, $is_logged ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$periods  = array( 'daily' => 'today', 'weekly' => 'this week', 'monthly' => 'this month' );
 		$reset    = isset( $settings['reset_period'] ) ? $settings['reset_period'] : 'monthly';
 		$period   = isset( $periods[ $reset ] ) ? $periods[ $reset ] : 'this month';
@@ -559,7 +557,7 @@ class PressPaywall_Paywall {
 			return;
 		}
 
-		$settings      = get_option( 'aeropaywall_settings', array() );
+		$settings      = get_option( 'presspaywall_settings', array() );
 		$paywall_scope = isset( $settings['paywall_scope'] ) ? $settings['paywall_scope'] : 'restricted_only';
 		
 		// If scope is restricted_only, check if this post is actually restricted before tracking
@@ -577,7 +575,7 @@ class PressPaywall_Paywall {
 
 		if ( $is_logged_in ) {
 			$user_id = get_current_user_id();
-			$views   = get_user_meta( $user_id, '_aeropaywall_views', true );
+			$views   = get_user_meta( $user_id, '_presspaywall_views', true );
 			if ( ! is_array( $views ) ) {
 				$views = array();
 			}
@@ -588,19 +586,19 @@ class PressPaywall_Paywall {
 			// Check if this is a new view
 			if ( ! isset( $views[ $post_id ] ) ) {
 				$views[ $post_id ] = time();
-				update_user_meta( $user_id, '_aeropaywall_views', $views );
+				update_user_meta( $user_id, '_presspaywall_views', $views );
 				
 				// Track lifetime count for segmentation
-				$total_views = (int) get_user_meta( $user_id, '_aeropaywall_views_count', true );
+				$total_views = (int) get_user_meta( $user_id, '_presspaywall_views_count', true );
 				$total_views++;
-				update_user_meta( $user_id, '_aeropaywall_views_count', $total_views );
+				update_user_meta( $user_id, '_presspaywall_views_count', $total_views );
 
 				// Run auto-segmentation
 				$this->auto_segment_user( $user_id, $total_views );
 			}
 		} else {
 			// Guest tracking via cookies
-			$cookie_name = 'aeropaywall_g_views';
+			$cookie_name = 'presspaywall_g_views';
 			$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
 			$views       = array();
 
@@ -644,7 +642,7 @@ class PressPaywall_Paywall {
 	 * @return bool True if restricted by category/tag rules, false otherwise.
 	 */
 	public function is_post_restricted( $post_id ) {
-		$settings     = get_option( 'aeropaywall_settings', array() );
+		$settings     = get_option( 'presspaywall_settings', array() );
 		$paywall_cats = isset( $settings['paywall_categories'] ) ? (array) $settings['paywall_categories'] : array();
 		$paywall_tags = isset( $settings['paywall_tags'] ) ? (array) $settings['paywall_tags'] : array();
 
@@ -685,7 +683,7 @@ class PressPaywall_Paywall {
 			return true;
 		}
 
-		$settings       = get_option( 'aeropaywall_settings', array() );
+		$settings       = get_option( 'presspaywall_settings', array() );
 		$global_enabled = isset( $settings['global_paywall_enabled'] ) ? (int) $settings['global_paywall_enabled'] : 1;
 		if ( ! $global_enabled ) {
 			return true;
@@ -731,18 +729,18 @@ class PressPaywall_Paywall {
 			return false;
 		}
 
-		$expire_date = (int) get_user_meta( $user_id, '_aeropaywall_expire_date', true );
+		$expire_date = (int) get_user_meta( $user_id, '_presspaywall_expire_date', true );
 		if ( $expire_date > time() ) {
 			return true;
 		}
 
-		$b2b_parent = (int) get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+		$b2b_parent = (int) get_user_meta( $user_id, '_presspaywall_b2b_parent', true );
 		if ( $b2b_parent > 0 && $b2b_parent !== $user_id ) {
-			$parent_role   = get_user_meta( $b2b_parent, '_aeropaywall_b2b_role', true );
-			$parent_expire = (int) get_user_meta( $b2b_parent, '_aeropaywall_expire_date', true );
+			$parent_role   = get_user_meta( $b2b_parent, '_presspaywall_b2b_role', true );
+			$parent_expire = (int) get_user_meta( $b2b_parent, '_presspaywall_expire_date', true );
 			// The parent's current term must be a corporate one: a lapsed B2B admin who buys a personal
 			// plan gets access for themselves only, not for the whole team. (Empty = legacy accounts.)
-			$parent_tier   = (string) get_user_meta( $b2b_parent, '_aeropaywall_plan_tier', true );
+			$parent_tier   = (string) get_user_meta( $b2b_parent, '_presspaywall_plan_tier', true );
 			if ( 'admin' === $parent_role && $parent_expire > time() && ( 'b2b' === $parent_tier || '' === $parent_tier ) ) {
 				return true;
 			}
@@ -759,7 +757,7 @@ class PressPaywall_Paywall {
 			return array();
 		}
 
-		$settings     = get_option( 'aeropaywall_settings', array() );
+		$settings     = get_option( 'presspaywall_settings', array() );
 		$reset_period = isset( $settings['reset_period'] ) ? $settings['reset_period'] : 'monthly';
 		
 		switch ( $reset_period ) {
@@ -791,7 +789,7 @@ class PressPaywall_Paywall {
 	 * Automatically segment users based on active views.
 	 */
 	public function auto_segment_user( $user_id, $total_views ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		if ( empty( $settings['enable_segments'] ) ) {
 			return;
 		}
@@ -807,14 +805,14 @@ class PressPaywall_Paywall {
 			$segment = 'power';
 		}
 
-		update_user_meta( $user_id, '_aeropaywall_segment', $segment );
+		update_user_meta( $user_id, '_presspaywall_segment', $segment );
 	}
 
 	/**
 	 * Build the dynamic, absolutely stunning frontend paywall lock container.
 	 */
 	private function render_paywall_lock( $post_id = 0 ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$current_post_id = $post_id ? (int) $post_id : get_the_ID();
 
 		// Which step the reader is blocked at. 'allow' only reaches here when metering is off (instant lock).
@@ -824,7 +822,7 @@ class PressPaywall_Paywall {
 		}
 
 		$login_url = esc_url( wp_login_url() );
-		$login_page_id = $this->find_page_with_shortcode( 'aeropaywall_login' );
+		$login_page_id = $this->find_page_with_shortcode( 'presspaywall_login' );
 		if ( $login_page_id ) {
 			$login_url = get_permalink( $login_page_id );
 		}
@@ -834,49 +832,59 @@ class PressPaywall_Paywall {
 
 		$logo_url = isset( $settings['paywall_logo_url'] ) ? esc_url( $settings['paywall_logo_url'] ) : '';
 
+		$reopen_labels = array(
+			'register'  => 'Register to continue reading',
+			'profile'   => 'Complete your profile to continue',
+			'subscribe' => 'Subscribe to continue reading',
+		);
+		$reopen_label = isset( $reopen_labels[ $stage ] ) ? $reopen_labels[ $stage ] : $reopen_labels['subscribe'];
+
+		// Closing the gate only hides it: the full article is never sent to a blocked reader, and nothing
+		// remembers the dismissal, so the gate shows again on the next blocked article until they register.
 		ob_start();
 		?>
-		<div class="ap-promo-modal-backdrop show" style="background: rgba(15, 23, 42, 0.75);">
+		<div class="ap-promo-modal-backdrop show presspaywall-gate" role="dialog" aria-modal="true" aria-labelledby="presspaywall-gate-title" style="background: rgba(15, 23, 42, 0.75);">
 			<div class="ap-promo-modal-box" style="transform: scale(1) translateY(0); max-width: 450px;">
+				<button type="button" class="ap-promo-modal-close presspaywall-gate-close" aria-label="Close" title="Close (Esc)">&times;</button>
 				<div class="ap-promo-modal-content" style="padding: 30px; text-align: center;">
 					
 					<?php if ( ! empty( $logo_url ) ) : ?>
-						<img src="<?php echo $logo_url; ?>" class="aeropaywall-custom-logo" alt="Logo" style="max-height: 50px; margin-bottom: 20px; display: block; margin-left: auto; margin-right: auto; object-fit: contain;">
+						<img src="<?php echo $logo_url; ?>" class="presspaywall-custom-logo" alt="Logo" style="max-height: 50px; margin-bottom: 20px; display: block; margin-left: auto; margin-right: auto; object-fit: contain;">
 					<?php endif; ?>
 
 					<?php if ( ! is_user_logged_in() ) : ?>
 						<!-- Stage 2: Guest Registration Modal -->
 						<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">🔑</div>
-						<h3 class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Register to Continue Reading</h3>
+						<h3 id="presspaywall-gate-title" class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Register to Continue Reading</h3>
 						<p class="ap-promo-modal-text" style="font-family: 'Outfit', sans-serif; font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 20px !important;">You have read your first free article. Please create a free account to unlock your next article.</p>
 
 						<?php if ( isset( $_GET['ap_error'] ) ) : ?>
-							<div class="aeropaywall-alert aeropaywall-alert-error" style="margin-bottom: 15px; font-size: 13px; text-align: left;"><?php echo esc_html( urldecode( $_GET['ap_error'] ) ); ?></div>
+							<div class="presspaywall-alert presspaywall-alert-error" style="margin-bottom: 15px; font-size: 13px; text-align: left;"><?php echo esc_html( urldecode( $_GET['ap_error'] ) ); ?></div>
 						<?php endif; ?>
 
-						<form action="" method="post" class="aeropaywall-form-embedded" style="text-align: left; width: 100%;">
+						<form action="" method="post" class="presspaywall-form-embedded" style="text-align: left; width: 100%;">
 							<input type="hidden" name="ap_action" value="guest_register">
 							<?php wp_nonce_field( 'ap_guest_register', 'ap_guest_nonce' ); ?>
-							<div class="aeropaywall-field-group" style="margin-bottom: 15px;">
+							<div class="presspaywall-field-group" style="margin-bottom: 15px;">
 								<label for="ap_first_name" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">First Name</label>
 								<input type="text" name="ap_first_name" id="ap_first_name" required placeholder="John" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
 							</div>
-							<div class="aeropaywall-field-group" style="margin-bottom: 20px;">
+							<div class="presspaywall-field-group" style="margin-bottom: 20px;">
 								<label for="ap_email" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Email Address</label>
 								<input type="email" name="ap_email" id="ap_email" required placeholder="john@example.com" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
 							</div>
 							<button type="submit" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff;">Register & Continue Reading</button>
 						</form>
 
-						<div class="aeropaywall-lock-b2b" style="margin-top: 20px; font-size: 13px; color: #64748b;">
+						<div class="presspaywall-lock-b2b" style="margin-top: 20px; font-size: 13px; color: #64748b;">
 							<span>Already registered?</span>
 							<a href="<?php echo esc_url( $login_url ); ?>" style="color: #2563eb; font-weight: 600; text-decoration: none;">Sign In</a>
 						</div>
 
 					<?php else : 
 						$user_id   = get_current_user_id();
-						$phone     = get_user_meta( $user_id, '_aeropaywall_phone', true );
-						$company   = get_user_meta( $user_id, '_aeropaywall_company', true );
+						$phone     = get_user_meta( $user_id, '_presspaywall_phone', true );
+						$company   = get_user_meta( $user_id, '_presspaywall_company', true );
 						$user      = wp_get_current_user();
 						$last_name = $user ? $user->last_name : '';
 						
@@ -884,39 +892,39 @@ class PressPaywall_Paywall {
 					?>
 						<!-- Stage 3: Profile Completion Modal -->
 						<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">📝</div>
-						<h3 class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Complete Your Reader Profile</h3>
+						<h3 id="presspaywall-gate-title" class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Complete Your Reader Profile</h3>
 						<p class="ap-promo-modal-text" style="font-family: 'Outfit', sans-serif; font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 20px !important;">Please provide the following details to proceed and unlock your third free article.</p>
 
 						<?php if ( isset( $_GET['ap_error'] ) ) : ?>
-							<div class="aeropaywall-alert aeropaywall-alert-error" style="margin-bottom: 15px; font-size: 13px; text-align: left;"><?php echo esc_html( urldecode( $_GET['ap_error'] ) ); ?></div>
+							<div class="presspaywall-alert presspaywall-alert-error" style="margin-bottom: 15px; font-size: 13px; text-align: left;"><?php echo esc_html( urldecode( $_GET['ap_error'] ) ); ?></div>
 						<?php endif; ?>
 
-						<form action="" method="post" class="aeropaywall-form-embedded" style="text-align: left; width: 100%;">
+						<form action="" method="post" class="presspaywall-form-embedded" style="text-align: left; width: 100%;">
 							<input type="hidden" name="ap_action" value="update_profile_paywall">
 							<?php wp_nonce_field( 'ap_paywall_profile', 'ap_profile_nonce' ); ?>
-							<div class="aeropaywall-field-group" style="margin-bottom: 12px;">
+							<div class="presspaywall-field-group" style="margin-bottom: 12px;">
 								<label for="ap_last_name" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Last Name</label>
 								<input type="text" name="ap_last_name" id="ap_last_name" required placeholder="Doe" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
 							</div>
-							<div class="aeropaywall-field-group" style="margin-bottom: 12px;">
+							<div class="presspaywall-field-group" style="margin-bottom: 12px;">
 								<label for="ap_phone" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Phone Number</label>
 								<input type="tel" name="ap_phone" id="ap_phone" required placeholder="+234 801 234 5678" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
 							</div>
-							<div class="aeropaywall-field-group" style="margin-bottom: 20px;">
+							<div class="presspaywall-field-group" style="margin-bottom: 20px;">
 								<label for="ap_company" style="display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px;">Company / Organization</label>
 								<input type="text" name="ap_company" id="ap_company" required placeholder="Acme Corp" style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px;">
 							</div>
 							<button type="submit" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff;">Update Profile & Continue</button>
 						</form>
 					<?php else : 
-						$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+						$profile_page_id = $this->find_page_with_shortcode( 'presspaywall_profile' );
 						$subscribe_url   = $profile_page_id ? get_permalink( $profile_page_id ) : home_url( '/profile' );
 						$subscribe_url   = add_query_arg( 'registered_from_paywall', '1', $subscribe_url );
 						$subscribe_url  .= '#subscribe';
 					?>
 						<!-- Stage 4: Paid Subscriptions Lock -->
 						<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">⭐</div>
-						<h3 class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Subscribe to Continue Reading</h3>
+						<h3 id="presspaywall-gate-title" class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Subscribe to Continue Reading</h3>
 						<p class="ap-promo-modal-text" style="font-family: 'Outfit', sans-serif; font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 20px !important;">You have reached your limit of free articles. Please subscribe to a premium plan for unlimited access to all content.</p>
 						<a href="<?php echo esc_url( $subscribe_url ); ?>" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff; text-decoration: none; box-sizing: border-box;">View Subscription Plans</a>
 					<?php endif; ?>
@@ -924,6 +932,9 @@ class PressPaywall_Paywall {
 
 				</div>
 			</div>
+		</div>
+		<div class="presspaywall-gate-reopen" hidden>
+			<button type="button" class="ap-promo-modal-cta-btn presspaywall-gate-reopen-btn"><?php echo esc_html( $reopen_label ); ?></button>
 		</div>
 		<?php
 		return ob_get_clean();
@@ -962,7 +973,7 @@ class PressPaywall_Paywall {
 	 * Inject custom CSS custom variables into the document head dynamically based on setting parameters.
 	 */
 	public function inject_paywall_custom_styles() {
-		$settings     = get_option( 'aeropaywall_settings', array() );
+		$settings     = get_option( 'presspaywall_settings', array() );
 		$accent_color = isset( $settings['paywall_accent_color'] ) ? sanitize_hex_color( $settings['paywall_accent_color'] ) : '#2563eb';
 		$text_color   = isset( $settings['paywall_btn_text_color'] ) ? sanitize_hex_color( $settings['paywall_btn_text_color'] ) : '#ffffff';
 		$bg_color     = isset( $settings['paywall_bg_color'] ) ? sanitize_hex_color( $settings['paywall_bg_color'] ) : '#0f172a';
@@ -981,7 +992,7 @@ class PressPaywall_Paywall {
 		}
 		$bg_rgb = $r . ',' . $g . ',' . $b;
 		?>
-		<style id="aeropaywall-custom-styles">
+		<style id="presspaywall-custom-styles">
 			:root {
 				--ap-accent-color: <?php echo esc_attr( $accent_color ); ?>;
 				--ap-btn-text-color: <?php echo esc_attr( $text_color ); ?>;
@@ -992,7 +1003,7 @@ class PressPaywall_Paywall {
 		<?php
 		if ( $this->is_active_subscriber() ) :
 		?>
-		<style id="aeropaywall-adblock-styles">
+		<style id="presspaywall-adblock-styles">
 			.adsbygoogle, ins.adsbygoogle, div.google-ads, [class*="google-ad"], [id*="google-ad"] {
 				display: none !important;
 				visibility: hidden !important;
@@ -1002,11 +1013,11 @@ class PressPaywall_Paywall {
 				pointer-events: none !important;
 			}
 		</style>
-		<script id="aeropaywall-adblock-js">
+		<script id="presspaywall-adblock-js">
 			// Mock window.adsbygoogle early
 			window.adsbygoogle = window.adsbygoogle || [];
 			window.adsbygoogle.push = function() {
-				console.log('[AeroPaywall] Google Ad push intercepted (Premium subscriber active).');
+				console.log('[PressPaywall] Google Ad push intercepted (Premium subscriber active).');
 			};
 		</script>
 		<?php
@@ -1017,7 +1028,7 @@ class PressPaywall_Paywall {
 	 * Render the promotional & announcement modal popup in the footer.
 	 */
 	public function render_promo_modal() {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		
 		// Determine targeted segment and load appropriate settings
 		$enabled    = 0;
@@ -1029,16 +1040,16 @@ class PressPaywall_Paywall {
 
 		// Dynamic pricing page locator fallback
 		$pricing_url = home_url( '/pricing/' );
-		$pricing_page_id = $this->find_page_with_shortcode( 'aeropaywall_pricing' );
+		$pricing_page_id = $this->find_page_with_shortcode( 'presspaywall_pricing' );
 		if ( $pricing_page_id ) {
 			$pricing_url = get_permalink( $pricing_page_id );
 		}
 
 		if ( is_user_logged_in() ) {
 			$user_id     = get_current_user_id();
-			$expire_date = get_user_meta( $user_id, '_aeropaywall_expire_date', true );
-			$b2b_role    = get_user_meta( $user_id, '_aeropaywall_b2b_role', true );
-			$b2b_parent  = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+			$expire_date = get_user_meta( $user_id, '_presspaywall_expire_date', true );
+			$b2b_role    = get_user_meta( $user_id, '_presspaywall_b2b_role', true );
+			$b2b_parent  = get_user_meta( $user_id, '_presspaywall_b2b_parent', true );
 
 			// Exclude corporate accounts with active bypass
 			$is_corporate = ( $b2b_role === 'admin' || ! empty( $b2b_parent ) );
@@ -1121,7 +1132,7 @@ class PressPaywall_Paywall {
 	 */
 	public function track_promo() {
 		// Verify nonce
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		$track_action = isset( $_POST['track_action'] ) ? sanitize_text_field( $_POST['track_action'] ) : '';
 		$segment      = isset( $_POST['segment'] ) ? sanitize_text_field( $_POST['segment'] ) : 'guest';
@@ -1163,7 +1174,7 @@ class PressPaywall_Paywall {
 
 			// Only track codes that actually exist. Previously any ?discount=XYZ value created a new
 			// stats entry, so anyone could grow the option without limit.
-			$discounts = get_option( 'aeropaywall_discounts', array() );
+			$discounts = get_option( 'presspaywall_discounts', array() );
 			if ( ! is_array( $discounts ) || ! isset( $discounts[ $coupon ] ) ) {
 				return;
 			}
@@ -1181,7 +1192,7 @@ class PressPaywall_Paywall {
 	 */
 	public function ensure_views_table() {
 		global $wpdb;
-		$table_name = $wpdb->prefix . 'aeropaywall_article_reads';
+		$table_name = $wpdb->prefix . 'presspaywall_article_reads';
 		if ( $wpdb->get_var( "SHOW TABLES LIKE '$table_name'" ) !== $table_name ) {
 			$charset_collate = $wpdb->get_charset_collate();
 			$sql = "CREATE TABLE $table_name (
@@ -1206,7 +1217,7 @@ class PressPaywall_Paywall {
 	 */
 	private function log_article_view( $post_id ) {
 		global $wpdb;
-		$table_name = $wpdb->prefix . 'aeropaywall_article_reads';
+		$table_name = $wpdb->prefix . 'presspaywall_article_reads';
 		
 		// Make sure table exists
 		$this->ensure_views_table();
@@ -1266,7 +1277,7 @@ class PressPaywall_Paywall {
 		$ip            = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 		$throttle_key  = 'ap_greg_' . md5( $ip );
 		$recent_count  = (int) get_transient( $throttle_key );
-		$hourly_limit  = (int) apply_filters( 'aeropaywall_guest_register_hourly_limit', 5 );
+		$hourly_limit  = (int) apply_filters( 'presspaywall_guest_register_hourly_limit', 5 );
 		if ( $hourly_limit > 0 && $recent_count >= $hourly_limit ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Too many new accounts from your network. Please try again later or sign in.' ), $redirect ) );
 			exit;
@@ -1322,7 +1333,7 @@ class PressPaywall_Paywall {
 		) );
 
 		// Migrate guest views to user meta
-		$cookie_name = 'aeropaywall_g_views';
+		$cookie_name = 'presspaywall_g_views';
 		$cookie_val  = isset( $_COOKIE[ $cookie_name ] ) ? sanitize_text_field( $_COOKIE[ $cookie_name ] ) : '';
 		$views       = array();
 
@@ -1342,12 +1353,12 @@ class PressPaywall_Paywall {
 			$views[ $current_post_id ] = time();
 		}
 
-		update_user_meta( $user_id, '_aeropaywall_views', $views );
-		update_user_meta( $user_id, '_aeropaywall_views_count', count( $views ) );
+		update_user_meta( $user_id, '_presspaywall_views', $views );
+		update_user_meta( $user_id, '_presspaywall_views_count', count( $views ) );
 
 		// Set default notification preferences
 		$default_prefs = array( 'welcome' => 1, 'reminder' => 1, 'b2b_invites' => 1 );
-		update_user_meta( $user_id, '_aeropaywall_notification_prefs', $default_prefs );
+		update_user_meta( $user_id, '_presspaywall_notification_prefs', $default_prefs );
 
 		// Set billing currency default based on timezone
 		$selected_currency = 'USD';
@@ -1355,7 +1366,7 @@ class PressPaywall_Paywall {
 		if ( $tz === 'Africa/Lagos' ) {
 			$selected_currency = 'NGN';
 		}
-		update_user_meta( $user_id, '_aeropaywall_billing_currency', $selected_currency );
+		update_user_meta( $user_id, '_presspaywall_billing_currency', $selected_currency );
 
 		// Auto sign-in
 		$creds                  = array();
@@ -1405,8 +1416,8 @@ class PressPaywall_Paywall {
 			'last_name' => $last_name,
 		) );
 
-		update_user_meta( $user_id, '_aeropaywall_phone', $phone );
-		update_user_meta( $user_id, '_aeropaywall_company', $company );
+		update_user_meta( $user_id, '_presspaywall_phone', $phone );
+		update_user_meta( $user_id, '_presspaywall_company', $company );
 
 		// Redirect back to the post
 		wp_safe_redirect( remove_query_arg( array( 'ap_error', 'ap_msg' ), $redirect ) );
@@ -1454,7 +1465,7 @@ class PressPaywall_Paywall {
 		$html = preg_replace( '/<script\b[^>]*>\s*\(?adsbygoogle\s*=\s*window\.adsbygoogle\s*\|\|\s*\[\]\)?\.push\([^)]*\);\s*<\/script>/is', '', $html );
 		
 		// Strip ins class="adsbygoogle" container elements
-		$html = preg_replace( '/<ins\b[^>]*class=["\'][^"\']*adsbygoogle[^"\']*["\'][^>]*>.*?<\/ins>/is', '<!-- AeroPaywall Blocked Ad -->', $html );
+		$html = preg_replace( '/<ins\b[^>]*class=["\'][^"\']*adsbygoogle[^"\']*["\'][^>]*>.*?<\/ins>/is', '<!-- PressPaywall Blocked Ad -->', $html );
 		
 		return $html;
 	}
@@ -1463,7 +1474,7 @@ class PressPaywall_Paywall {
 	 * AJAX endpoint to check post access in High-Traffic Cache-Safe Mode.
 	 */
 	public function ajax_check_high_traffic_access() {
-		check_ajax_referer( 'aeropaywall_nonce', 'nonce' );
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
 
 		$post_id = isset( $_POST['post_id'] ) ? (int) $_POST['post_id'] : 0;
 		$post    = $post_id ? get_post( $post_id ) : null;
@@ -1548,25 +1559,28 @@ class PressPaywall_Paywall {
 			return;
 		}
 
-		$settings     = get_option( 'aeropaywall_settings', array() );
+		$settings     = get_option( 'presspaywall_settings', array() );
 		$high_traffic = isset( $settings['high_traffic_mode'] ) ? (int) $settings['high_traffic_mode'] : 0;
+		$post_id      = get_the_ID();
+
+		// Standard mode: a blocked page shows the lock box instead, so it gets no slide-in at all.
+		// (High-traffic pages are cached, so there the AJAX response decides whether to show it.)
+		if ( ! $high_traffic && ! $this->can_view_post( $post_id ) ) {
+			return;
+		}
 
 		?>
-		<div id="aeropaywall-slidein-notification" class="aeropaywall-slidein-box">
-			<span class="aeropaywall-slidein-close" onclick="document.getElementById('aeropaywall-slidein-notification').classList.remove('show')">×</span>
-			<div class="aeropaywall-slidein-content">
+		<div id="presspaywall-slidein-notification" class="presspaywall-slidein-box">
+			<span class="presspaywall-slidein-close" onclick="document.getElementById('presspaywall-slidein-notification').classList.remove('show')">×</span>
+			<div class="presspaywall-slidein-content">
 				<span class="slidein-icon">📖</span>
-				<p id="aeropaywall-slidein-message">Remaining articles loading...</p>
+				<p id="presspaywall-slidein-message">Remaining articles loading...</p>
 			</div>
 		</div>
 		<?php
 
 		if ( ! $high_traffic ) {
 			// In standard mode, calculate remaining count and slide it in on load
-			$post_id = get_the_ID();
-			if ( ! $this->can_view_post( $post_id ) ) {
-				return; // Blocked page: lock box handles it, do not show slide-in reminder
-			}
 
 			// Views are already recorded for logged-in readers; a guest's cookie only updates on the next request.
 			$views     = $this->get_meter_views();
@@ -1579,8 +1593,8 @@ class PressPaywall_Paywall {
 				document.addEventListener('DOMContentLoaded', function() {
 					var msg = <?php echo wp_json_encode( $message ); ?>;
 					setTimeout(function() {
-						var box = document.getElementById('aeropaywall-slidein-notification');
-						var msgEl = document.getElementById('aeropaywall-slidein-message');
+						var box = document.getElementById('presspaywall-slidein-notification');
+						var msgEl = document.getElementById('presspaywall-slidein-message');
 						if (box && msgEl) {
 							msgEl.innerHTML = msg;
 							box.classList.add('show');
@@ -1591,9 +1605,4 @@ class PressPaywall_Paywall {
 			<?php
 		}
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_Paywall' ) ) {
-	class_alias( 'PressPaywall_Paywall', 'AeroPaywall_Paywall' );
 }

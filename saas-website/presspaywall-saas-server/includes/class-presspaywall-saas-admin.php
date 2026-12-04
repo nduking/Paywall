@@ -37,12 +37,12 @@ class PressPaywall_SaaS_Admin {
 	 * Render the server dashboard in WP-Admin.
 	 */
 	public function render_saas_dashboard() {
-		$licenses = AeroPaywall_SaaS_DB::get_all_licenses();
+		$licenses = PressPaywall_SaaS_DB::get_all_licenses();
 		$success  = isset( $_GET['success_msg'] ) ? sanitize_text_field( $_GET['success_msg'] ) : '';
 		$error    = isset( $_GET['error_msg'] ) ? sanitize_text_field( $_GET['error_msg'] ) : '';
 		?>
 		<div class="wrap" style="max-width:1200px;">
-			<h1 style="font-family:'Outfit', sans-serif; font-weight:700; margin-bottom:20px;">AeroPaywall SaaS Central Server</h1>
+			<h1 style="font-family:'Outfit', sans-serif; font-weight:700; margin-bottom:20px;">PressPaywall SaaS Central Server</h1>
 			
 			<?php if ( ! empty( $success ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( $success ); ?></p></div>
@@ -60,7 +60,7 @@ class PressPaywall_SaaS_Admin {
 							Open the premium standalone dashboard page. Featuring beautiful dark-theme interfaces, real-time activation telemetry charts, API latency monitors, and billing stats.
 						</p>
 					</div>
-					<a href="<?php echo esc_url( AEROPAYWALL_SAAS_SERVER_URL . 'saas-dashboard/index.html' ); ?>" target="_blank" class="button button-primary" style="background:#2563eb; border-color:#2563eb; color:#fff; font-weight:600; padding:6px 20px; height:auto; line-height:2.2; border-radius:6px; font-size:14px;">Launch Dashboard Portal 🔌</a>
+					<a href="<?php echo esc_url( PRESSPAYWALL_SAAS_SERVER_URL . 'saas-dashboard/index.html' ); ?>" target="_blank" class="button button-primary" style="background:#2563eb; border-color:#2563eb; color:#fff; font-weight:600; padding:6px 20px; height:auto; line-height:2.2; border-radius:6px; font-size:14px;">Launch Dashboard Portal 🔌</a>
 				</div>
 			</div>
 
@@ -208,9 +208,9 @@ class PressPaywall_SaaS_Admin {
 			}
 
 			// Generate Key format AP-XXXX-XXXX-XXXX-XXXX (CSPRNG)
-			$key = AeroPaywall_SaaS_DB::generate_license_key();
+			$key = PressPaywall_SaaS_DB::generate_license_key();
 
-			$result = AeroPaywall_SaaS_DB::add_license( $key, $email, $plan, $duration );
+			$result = PressPaywall_SaaS_DB::add_license( $key, $email, $plan, $duration );
 
 			if ( $result ) {
 				wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'License key generated successfully: ' . $key ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
@@ -234,7 +234,7 @@ class PressPaywall_SaaS_Admin {
 			check_admin_referer( 'saas_action_nonce' );
 
 			$id      = isset( $_GET['license_id'] ) ? (int) $_GET['license_id'] : 0;
-			$table   = AeroPaywall_SaaS_DB::get_table_name();
+			$table   = PressPaywall_SaaS_DB::get_table_name();
 			global $wpdb;
 
 			$license = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table WHERE id = %d", $id ) );
@@ -259,9 +259,4 @@ class PressPaywall_SaaS_Admin {
 			exit;
 		}
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_SaaS_Admin' ) ) {
-	class_alias( 'PressPaywall_SaaS_Admin', 'AeroPaywall_SaaS_Admin' );
 }

@@ -1,5 +1,5 @@
 /**
- * AeroPaywall Frontend Javascript
+ * PressPaywall Frontend Javascript
  * Handles B2C/B2B interactive selection cards, and form verification alerts.
  */
 
@@ -21,7 +21,7 @@
 		// Mock Google AdsSense push handler to block ads gracefully
 		window.adsbygoogle = window.adsbygoogle || [];
 		window.adsbygoogle.push = function() {
-			console.log('[AeroPaywall] Google Ad push blocked client-side.');
+			console.log('[PressPaywall] Google Ad push blocked client-side.');
 		};
 
 		// Define observer to strip newly injected ads or scripts
@@ -129,19 +129,19 @@
 	// Run check on DOM ready for guest users on protected pages
 	$(document).ready(function() {
 		// Check if we are on a singular post page and the user is a guest (not logged in)
-		var isProtected = $('.aeropaywall-high-traffic-container').length > 0 || $('.ap-paywall-locked').length > 0;
-		var isGuest = typeof aeropaywall_vars !== 'undefined' && !aeropaywall_vars.is_logged_in;
+		var isProtected = $('.presspaywall-high-traffic-container').length > 0 || $('.ap-paywall-locked').length > 0;
+		var isGuest = typeof presspaywall_vars !== 'undefined' && !presspaywall_vars.is_logged_in;
 
 		if (isProtected && isGuest) {
 			checkPrivateMode(function(isIncognito) {
 				if (isIncognito) {
 					// 1. Hide the high traffic content container immediately
-					$('.aeropaywall-high-traffic-container').hide();
+					$('.presspaywall-high-traffic-container').hide();
 					$('.ap-paywall-locked').hide();
 					
 					// 2. Build the beautiful Incognito blocking overlay
-					var logoUrl = aeropaywall_vars.logo_url || '';
-					var logoHtml = logoUrl ? '<img src="' + logoUrl + '" class="aeropaywall-custom-logo" alt="Logo" style="max-height: 50px; margin-bottom: 20px; display: block; margin-left: auto; margin-right: auto; object-fit: contain;">' : '';
+					var logoUrl = presspaywall_vars.logo_url || '';
+					var logoHtml = logoUrl ? '<img src="' + logoUrl + '" class="presspaywall-custom-logo" alt="Logo" style="max-height: 50px; margin-bottom: 20px; display: block; margin-left: auto; margin-right: auto; object-fit: contain;">' : '';
 					
 					var incognitoOverlay = $(`
 						<div class="ap-incognito-backdrop" style="background: rgba(15, 23, 42, 0.95); position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 999999; display: flex; align-items: center; justify-content: center; box-sizing: border-box; font-family: 'Outfit', sans-serif;">
@@ -151,8 +151,8 @@
 									<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">🕶️</div>
 									<h3 class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700; line-height: 1.3;">Private Browsing Blocked</h3>
 									<p class="ap-promo-modal-text" style="font-family: 'Outfit', sans-serif; font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 20px !important;">To prevent metered paywall bypasses, reading articles in Incognito or Private Browsing mode is not supported. Please sign in or browse in standard mode to continue.</p>
-									<a href="${aeropaywall_vars.login_url}" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff; background: var(--ap-accent-color, #2563eb); text-decoration: none; box-sizing: border-box; margin-bottom: 15px;">Sign In to Your Account</a>
-									<a href="${aeropaywall_vars.signup_url}" style="color: #475569; font-weight: 600; text-decoration: none; font-size: 13px;">Register for Free Account</a>
+									<a href="${presspaywall_vars.login_url}" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff; background: var(--ap-accent-color, #2563eb); text-decoration: none; box-sizing: border-box; margin-bottom: 15px;">Sign In to Your Account</a>
+									<a href="${presspaywall_vars.signup_url}" style="color: #475569; font-weight: 600; text-decoration: none; font-size: 13px;">Register for Free Account</a>
 								</div>
 							</div>
 						</div>
@@ -196,8 +196,8 @@ jQuery(document).ready(function($) {
 	});
 
 	// B2C individual radio cards styling highlight
-	$(document).on('click', '.b2c-package-selector .aeropaywall-radio-card', function() {
-		$('.b2c-package-selector .aeropaywall-radio-card').removeClass('active');
+	$(document).on('click', '.b2c-package-selector .presspaywall-radio-card', function() {
+		$('.b2c-package-selector .presspaywall-radio-card').removeClass('active');
 		$(this).addClass('active');
 		$(this).find('input[type="radio"]').prop('checked', true);
 	});
@@ -278,7 +278,7 @@ jQuery(document).ready(function($) {
 	}
 
 	// 2. Client-side password mismatch verification
-	$('#aeropaywall-signup-form').on('submit', function(e) {
+	$('#presspaywall-signup-form').on('submit', function(e) {
 		var password = $('#ap_password').val();
 		if (password && password.length < 8) {
 			alert('Security Policy: Your password must be at least 8 characters long.');
@@ -310,15 +310,52 @@ jQuery(document).ready(function($) {
 	});
 
 	// Close alert notifications smoothly
-	$(document).on('click', '.aeropaywall-alert', function() {
+	$(document).on('click', '.presspaywall-alert', function() {
 		$(this).fadeOut(300);
+	});
+
+	// Paywall gate (register / profile / subscribe): close with the X or Esc, reopen from the teaser.
+	// Closing only hides it. The server never sent the full article, and the gate renders again
+	// on the next blocked article, so nothing about the dismissal is stored.
+	function closePaywallGate($gate) {
+		$gate.removeClass('show');
+		var $reopen = $gate.nextAll('.presspaywall-gate-reopen').first();
+		$reopen.prop('hidden', false);
+		$reopen.find('.presspaywall-gate-reopen-btn').trigger('focus');
+	}
+
+	function openPaywallGate($gate) {
+		$gate.nextAll('.presspaywall-gate-reopen').first().prop('hidden', true);
+		$gate.addClass('show');
+		// Wait a frame: the backdrop is still visibility:hidden as the class flips, and hidden elements can't take focus.
+		setTimeout(function() {
+			$gate.find('input:not([type="hidden"]), a[href], button').not('.presspaywall-gate-close').first().trigger('focus');
+		}, 50);
+	}
+
+	$(document).on('click', '.presspaywall-gate-close', function() {
+		closePaywallGate($(this).closest('.presspaywall-gate'));
+	});
+
+	$(document).on('click', '.presspaywall-gate-reopen-btn', function() {
+		openPaywallGate($(this).closest('.presspaywall-gate-reopen').prevAll('.presspaywall-gate').first());
+	});
+
+	$(document).on('keydown', function(e) {
+		if (e.key !== 'Escape' && e.key !== 'Esc') {
+			return;
+		}
+		var $gate = $('.presspaywall-gate.show').last();
+		if ($gate.length) {
+			closePaywallGate($gate);
+		}
 	});
 
 	// 3. Promotional Modal Popup Logic
 	var $promoModal = $('#ap-promo-modal');
 	if ($promoModal.length > 0) {
 		// Check if dismissed in the last 24 hours
-		var lastDismissed = localStorage.getItem('aeropaywall_promo_dismissed_time');
+		var lastDismissed = localStorage.getItem('presspaywall_promo_dismissed_time');
 		var isDismissed = false;
 		
 		if (lastDismissed) {
@@ -336,13 +373,13 @@ jQuery(document).ready(function($) {
 				// Track impression!
 				var segment = $promoModal.attr('data-segment') || 'guest';
 				$.ajax({
-					url: aeropaywall_vars.ajax_url,
+					url: presspaywall_vars.ajax_url,
 					type: 'POST',
 					data: {
-						action: 'aeropaywall_track_promo',
+						action: 'presspaywall_track_promo',
 						track_action: 'impression',
 						segment: segment,
-						nonce: aeropaywall_vars.nonce
+						nonce: presspaywall_vars.nonce
 					}
 				});
 			}, 1500);
@@ -351,7 +388,7 @@ jQuery(document).ready(function($) {
 		// Close Modal handlers
 		function closePromoModal() {
 			$promoModal.removeClass('show');
-			localStorage.setItem('aeropaywall_promo_dismissed_time', Date.now());
+			localStorage.setItem('presspaywall_promo_dismissed_time', Date.now());
 		}
 
 		$promoModal.find('.ap-promo-modal-close').on('click', function() {
@@ -373,17 +410,17 @@ jQuery(document).ready(function($) {
 			if (ctaUrl && ctaUrl !== '#' && !ctaUrl.startsWith('javascript:')) {
 				e.preventDefault(); // Prevent immediate redirect to let tracking ajax run
 
-				localStorage.setItem('aeropaywall_promo_dismissed_time', Date.now());
+				localStorage.setItem('presspaywall_promo_dismissed_time', Date.now());
 				$promoModal.removeClass('show');
 
 				$.ajax({
-					url: aeropaywall_vars.ajax_url,
+					url: presspaywall_vars.ajax_url,
 					type: 'POST',
 					data: {
-						action: 'aeropaywall_track_promo',
+						action: 'presspaywall_track_promo',
 						track_action: 'click',
 						segment: segment,
-						nonce: aeropaywall_vars.nonce
+						nonce: presspaywall_vars.nonce
 					},
 					complete: function() {
 						window.location.href = ctaUrl;
@@ -396,17 +433,17 @@ jQuery(document).ready(function($) {
 				}, 400);
 			} else {
 				// Fallback if there is no redirect
-				localStorage.setItem('aeropaywall_promo_dismissed_time', Date.now());
+				localStorage.setItem('presspaywall_promo_dismissed_time', Date.now());
 				$promoModal.removeClass('show');
 
 				$.ajax({
-					url: aeropaywall_vars.ajax_url,
+					url: presspaywall_vars.ajax_url,
 					type: 'POST',
 					data: {
-						action: 'aeropaywall_track_promo',
+						action: 'presspaywall_track_promo',
 						track_action: 'click',
 						segment: segment,
-						nonce: aeropaywall_vars.nonce
+						nonce: presspaywall_vars.nonce
 					}
 				});
 			}
@@ -431,14 +468,14 @@ jQuery(document).ready(function($) {
 		}
 
 		$.ajax({
-			url: aeropaywall_vars.ajax_url,
+			url: presspaywall_vars.ajax_url,
 			type: 'POST',
 			data: {
-				action: 'aeropaywall_validate_coupon',
+				action: 'presspaywall_validate_coupon',
 				coupon: couponCode,
 				tier: selectedTier,
 				currency: currency,
-				nonce: aeropaywall_vars.nonce
+				nonce: presspaywall_vars.nonce
 			},
 			success: function(response) {
 				if (response.success) {
@@ -633,20 +670,20 @@ jQuery(document).ready(function($) {
 
 	// 8. High-Traffic Cache-Safe Paywall: the cached page only holds a teaser.
 	// The server meters the view and returns the full article only if this reader is allowed to see it.
-	$('.aeropaywall-high-traffic-container').each(function() {
+	$('.presspaywall-high-traffic-container').each(function() {
 		var $container = $(this);
 		var postId = $container.data('post-id');
 
 		if (!postId) return;
 
 		$.ajax({
-				url: aeropaywall_vars.ajax_url,
+				url: presspaywall_vars.ajax_url,
 				type: 'POST',
 				dataType: 'json',
 				data: {
-					action: 'aeropaywall_check_high_traffic_access',
+					action: 'presspaywall_check_high_traffic_access',
 					post_id: postId,
-					nonce: aeropaywall_vars.nonce
+					nonce: presspaywall_vars.nonce
 				},
 				success: function(response) {
 					if (response.success && response.data) {
@@ -659,17 +696,17 @@ jQuery(document).ready(function($) {
 							// Show slide-in "free articles left" reminder (message built server-side from the real limit)
 							if (response.data.slidein_message) {
 								setTimeout(function() {
-									$('#aeropaywall-slidein-message').html(response.data.slidein_message);
-									$('#aeropaywall-slidein-notification').addClass('show');
+									$('#presspaywall-slidein-message').html(response.data.slidein_message);
+									$('#presspaywall-slidein-notification').addClass('show');
 								}, 1500);
 							}
 						} else {
-							$container.find('.aeropaywall-lock-placeholder').html(response.data.paywall_html);
+							$container.find('.presspaywall-lock-placeholder').html(response.data.paywall_html);
 						}
 					}
 				},
 				error: function(xhr, status, error) {
-					console.error("AeroPaywall: AJAX check failed", error);
+					console.error("PressPaywall: AJAX check failed", error);
 				}
 			});
 	});

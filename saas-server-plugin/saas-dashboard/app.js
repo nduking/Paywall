@@ -227,7 +227,7 @@ function handleAuthSubmit(e) {
 		state.adminToken = adminToken;
 
 		// Perform remote validation check
-		fetch(`${serverUrl}/wp-json/aeropaywall/v1/validate`, {
+		fetch(`${serverUrl}/wp-json/presspaywall/v1/validate`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ license_key: adminToken, client_domain: window.location.hostname })
@@ -365,7 +365,7 @@ function launchDashboard() {
 // SERVER REST QUERIES (LIVE API INTEGRATION)
 // ----------------------------------------------------
 function queryServerLicenses() {
-	fetch(`${state.serverUrl}/wp-json/aeropaywall/v1/validate`, {
+	fetch(`${state.serverUrl}/wp-json/presspaywall/v1/validate`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
@@ -684,7 +684,7 @@ function updateChartsData() {
 // TICKET SERVER QUERIES & RENDERERS
 // ----------------------------------------------------
 function queryServerTickets() {
-	fetch(`${state.serverUrl}/wp-json/aeropaywall/v1/tickets/list`, {
+	fetch(`${state.serverUrl}/wp-json/presspaywall/v1/tickets/list`, {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
@@ -706,7 +706,7 @@ function queryServerTickets() {
 }
 
 function queryCustomerTickets() {
-	fetch(`${state.serverUrl}/wp-json/aeropaywall/v1/tickets/list`, {
+	fetch(`${state.serverUrl}/wp-json/presspaywall/v1/tickets/list`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ license_key: state.customerKey })
@@ -820,7 +820,7 @@ function handleCustomerTicketSubmit(e) {
 		DOM.custDesc.value = '';
 		renderCustomerTicketsTable();
 	} else {
-		fetch(`${state.serverUrl}/wp-json/aeropaywall/v1/tickets/create`, {
+		fetch(`${state.serverUrl}/wp-json/presspaywall/v1/tickets/create`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({
@@ -874,7 +874,7 @@ function handleAdminReplySubmit(e) {
 			renderAdminTicketsTable();
 		}
 	} else {
-		fetch(`${state.serverUrl}/wp-json/aeropaywall/v1/tickets/reply`, {
+		fetch(`${state.serverUrl}/wp-json/presspaywall/v1/tickets/reply`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
@@ -909,7 +909,7 @@ window.closeTicket = function(id) {
 			renderAdminTicketsTable();
 		}
 	} else {
-		fetch(`${state.serverUrl}/wp-json/aeropaywall/v1/tickets/reply`, {
+		fetch(`${state.serverUrl}/wp-json/presspaywall/v1/tickets/reply`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',

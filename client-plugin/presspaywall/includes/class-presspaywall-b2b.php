@@ -35,7 +35,7 @@ class PressPaywall_B2B {
 	 * Public/free email providers that can never be claimed as a corporate domain.
 	 */
 	public static function get_free_email_domains() {
-		return apply_filters( 'aeropaywall_free_email_domains', array(
+		return apply_filters( 'presspaywall_free_email_domains', array(
 			'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'hotmail.com', 'hotmail.co.uk',
 			'outlook.com', 'live.com', 'msn.com', 'aol.com', 'icloud.com', 'me.com', 'mac.com', 'mail.com',
 			'gmx.com', 'gmx.net', 'proton.me', 'protonmail.com', 'zoho.com', 'yandex.com', 'yandex.ru',
@@ -89,15 +89,15 @@ class PressPaywall_B2B {
 	 * Paid seat allowance for a B2B admin.
 	 */
 	public static function get_seat_limit( $admin_id ) {
-		$seats = (int) get_user_meta( $admin_id, '_aeropaywall_b2b_seats', true );
-		return $seats > 0 ? $seats : (int) apply_filters( 'aeropaywall_default_b2b_seats', self::DEFAULT_SEATS, $admin_id );
+		$seats = (int) get_user_meta( $admin_id, '_presspaywall_b2b_seats', true );
+		return $seats > 0 ? $seats : (int) apply_filters( 'presspaywall_default_b2b_seats', self::DEFAULT_SEATS, $admin_id );
 	}
 
 	/**
 	 * Whether the admin has a free seat (members + pending invites count against the limit).
 	 */
 	public function has_free_seat( $admin_id ) {
-		$invites = get_user_meta( $admin_id, '_aeropaywall_b2b_invites', true );
+		$invites = get_user_meta( $admin_id, '_presspaywall_b2b_invites', true );
 		$invites = is_array( $invites ) ? $invites : array();
 		return ( count( $this->get_team_members( $admin_id ) ) + count( $invites ) ) < self::get_seat_limit( $admin_id );
 	}
@@ -107,9 +107,9 @@ class PressPaywall_B2B {
 	 * PressPaywall_Paywall::user_has_active_access), so the member's own subscription data is left untouched.
 	 */
 	private function attach_member( $user_id, $parent_id ) {
-		update_user_meta( $user_id, '_aeropaywall_b2b_role', 'member' );
-		update_user_meta( $user_id, '_aeropaywall_b2b_parent', $parent_id );
-		do_action( 'aeropaywall_b2b_member_added', $user_id, $parent_id );
+		update_user_meta( $user_id, '_presspaywall_b2b_role', 'member' );
+		update_user_meta( $user_id, '_presspaywall_b2b_parent', $parent_id );
+		do_action( 'presspaywall_b2b_member_added', $user_id, $parent_id );
 	}
 
 	/**
@@ -142,14 +142,14 @@ class PressPaywall_B2B {
 		$user  = get_userdata( $user_id );
 		$token = wp_generate_password( 40, false );
 
-		update_user_meta( $user_id, '_aeropaywall_b2b_join_request', array(
+		update_user_meta( $user_id, '_presspaywall_b2b_join_request', array(
 			'parent'  => (int) $parent_id,
 			'hash'    => wp_hash( $token ),
 			'expires' => time() + self::JOIN_LINK_TTL,
 		) );
 
 		$url     = add_query_arg( array( 'ap_b2b_join' => $token, 'ap_uid' => (int) $user_id ), home_url( '/' ) );
-		$company = get_user_meta( $parent_id, '_aeropaywall_company', true );
+		$company = get_user_meta( $parent_id, '_presspaywall_company', true );
 		$site    = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 
 		$subject = sprintf( '[%s] Confirm your email to join %s', $site, $company ? $company : 'your team' );
@@ -170,7 +170,7 @@ class PressPaywall_B2B {
 
 		$user_id = (int) $_GET['ap_uid'];
 		$token   = sanitize_text_field( wp_unslash( $_GET['ap_b2b_join'] ) );
-		$request = get_user_meta( $user_id, '_aeropaywall_b2b_join_request', true );
+		$request = get_user_meta( $user_id, '_presspaywall_b2b_join_request', true );
 
 		$fail = home_url( '/' );
 		if ( ! is_array( $request ) || empty( $request['hash'] ) || ! hash_equals( $request['hash'], wp_hash( $token ) ) ) {
@@ -178,7 +178,7 @@ class PressPaywall_B2B {
 			exit;
 		}
 
-		delete_user_meta( $user_id, '_aeropaywall_b2b_join_request' );
+		delete_user_meta( $user_id, '_presspaywall_b2b_join_request' );
 
 		if ( (int) $request['expires'] < time() ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'This confirmation link has expired. Ask your company admin to invite you.' ), $fail ) );
@@ -190,7 +190,7 @@ class PressPaywall_B2B {
 
 		// Re-check everything: the whitelist or seats may have changed since the email was sent.
 		if ( ! $user || $this->find_parent_by_domain( $user->user_email ) !== $parent_id || ! $this->has_free_seat( $parent_id )
-			|| get_user_meta( $user_id, '_aeropaywall_b2b_parent', true ) || 'admin' === get_user_meta( $user_id, '_aeropaywall_b2b_role', true ) ) {
+			|| get_user_meta( $user_id, '_presspaywall_b2b_parent', true ) || 'admin' === get_user_meta( $user_id, '_presspaywall_b2b_role', true ) ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'We could not add you to this team. Ask your company admin to invite you.' ), $fail ) );
 			exit;
 		}
@@ -210,7 +210,7 @@ class PressPaywall_B2B {
 		// Query user meta to find any B2B admins with this email in their invites
 		$query = $wpdb->prepare(
 			"SELECT user_id FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value LIKE %s",
-			'_aeropaywall_b2b_invites',
+			'_presspaywall_b2b_invites',
 			'%' . $wpdb->esc_like( $email ) . '%'
 		);
 
@@ -218,7 +218,7 @@ class PressPaywall_B2B {
 
 		if ( ! empty( $results ) ) {
 			foreach ( $results as $admin_id ) {
-				$invites = get_user_meta( $admin_id, '_aeropaywall_b2b_invites', true );
+				$invites = get_user_meta( $admin_id, '_presspaywall_b2b_invites', true );
 				if ( is_array( $invites ) && in_array( $email, $invites, true ) ) {
 					return (int) $admin_id;
 				}
@@ -242,7 +242,7 @@ class PressPaywall_B2B {
 
 		$query = $wpdb->prepare(
 			"SELECT user_id FROM $wpdb->usermeta WHERE meta_key = %s AND meta_value LIKE %s",
-			'_aeropaywall_b2b_domains',
+			'_presspaywall_b2b_domains',
 			'%' . $wpdb->esc_like( $domain ) . '%'
 		);
 
@@ -250,10 +250,10 @@ class PressPaywall_B2B {
 
 		if ( ! empty( $results ) ) {
 			foreach ( $results as $admin_id ) {
-				if ( 'admin' !== get_user_meta( $admin_id, '_aeropaywall_b2b_role', true ) ) {
+				if ( 'admin' !== get_user_meta( $admin_id, '_presspaywall_b2b_role', true ) ) {
 					continue;
 				}
-				$domains = get_user_meta( $admin_id, '_aeropaywall_b2b_domains', true );
+				$domains = get_user_meta( $admin_id, '_presspaywall_b2b_domains', true );
 				if ( is_array( $domains ) && in_array( $domain, $domains, true ) ) {
 					return (int) $admin_id;
 				}
@@ -267,15 +267,15 @@ class PressPaywall_B2B {
 	 * Setup a new B2B Admin Account. Used by site administrators in wp-admin (trusted, no payment check).
 	 */
 	public function setup_b2b_admin( $user_id, $domains = array() ) {
-		update_user_meta( $user_id, '_aeropaywall_b2b_role', 'admin' );
-		update_user_meta( $user_id, '_aeropaywall_plan_tier', 'b2b' );
-		update_user_meta( $user_id, '_aeropaywall_b2b_domains', $domains );
-		update_user_meta( $user_id, '_aeropaywall_b2b_invites', array() );
+		update_user_meta( $user_id, '_presspaywall_b2b_role', 'admin' );
+		update_user_meta( $user_id, '_presspaywall_plan_tier', 'b2b' );
+		update_user_meta( $user_id, '_presspaywall_b2b_domains', $domains );
+		update_user_meta( $user_id, '_presspaywall_b2b_invites', array() );
 
 		// Set default 1 year corporate expiration
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$duration = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
-		update_user_meta( $user_id, '_aeropaywall_expire_date', time() + ( $duration * DAY_IN_SECONDS ) );
+		update_user_meta( $user_id, '_presspaywall_expire_date', time() + ( $duration * DAY_IN_SECONDS ) );
 	}
 
 	/**
@@ -283,7 +283,7 @@ class PressPaywall_B2B {
 	 */
 	public function get_team_members( $admin_id ) {
 		$users = get_users( array(
-			'meta_key'   => '_aeropaywall_b2b_parent',
+			'meta_key'   => '_presspaywall_b2b_parent',
 			'meta_value' => $admin_id,
 		) );
 		return $users;
@@ -310,8 +310,8 @@ class PressPaywall_B2B {
 				return new WP_Error( 'self_invite', 'You are already the administrator of this team.' );
 			}
 
-			$current_parent = (int) get_user_meta( $existing_user->ID, '_aeropaywall_b2b_parent', true );
-			$current_role   = get_user_meta( $existing_user->ID, '_aeropaywall_b2b_role', true );
+			$current_parent = (int) get_user_meta( $existing_user->ID, '_presspaywall_b2b_parent', true );
+			$current_role   = get_user_meta( $existing_user->ID, '_presspaywall_b2b_role', true );
 			if ( $current_parent === (int) $admin_id ) {
 				return true; // Already on this team
 			}
@@ -325,44 +325,44 @@ class PressPaywall_B2B {
 			return true;
 		}
 
-		$invites = get_user_meta( $admin_id, '_aeropaywall_b2b_invites', true );
+		$invites = get_user_meta( $admin_id, '_presspaywall_b2b_invites', true );
 		if ( ! is_array( $invites ) ) {
 			$invites = array();
 		}
 
 		if ( ! in_array( $email, $invites, true ) ) {
 			$invites[] = $email;
-			update_user_meta( $admin_id, '_aeropaywall_b2b_invites', $invites );
+			update_user_meta( $admin_id, '_presspaywall_b2b_invites', $invites );
 
 			// Trigger invite notification (Sends out registration link to employee)
-			do_action( 'aeropaywall_b2b_invite_sent', $email, $admin_id );
+			do_action( 'presspaywall_b2b_invite_sent', $email, $admin_id );
 		}
 
 		return true;
 	}
 
 	public function remove_member( $admin_id, $member_id ) {
-		$parent = get_user_meta( $member_id, '_aeropaywall_b2b_parent', true );
+		$parent = get_user_meta( $member_id, '_presspaywall_b2b_parent', true );
 		if ( (int) $parent !== (int) $admin_id ) {
 			return false;
 		}
 
 		// Detach the user from the B2B team rather than permanently deleting the WordPress account
-		delete_user_meta( $member_id, '_aeropaywall_b2b_parent' );
-		delete_user_meta( $member_id, '_aeropaywall_b2b_role' );
+		delete_user_meta( $member_id, '_presspaywall_b2b_parent' );
+		delete_user_meta( $member_id, '_presspaywall_b2b_role' );
 
 		// Older versions copied the parent's expiry onto members. Remove only that inherited copy;
 		// a member's own paid subscription must survive leaving the team.
-		$member_expire = (int) get_user_meta( $member_id, '_aeropaywall_expire_date', true );
-		$parent_expire = (int) get_user_meta( $admin_id, '_aeropaywall_expire_date', true );
-		$own_gateway   = get_user_meta( $member_id, '_aeropaywall_subscription_gateway', true );
+		$member_expire = (int) get_user_meta( $member_id, '_presspaywall_expire_date', true );
+		$parent_expire = (int) get_user_meta( $admin_id, '_presspaywall_expire_date', true );
+		$own_gateway   = get_user_meta( $member_id, '_presspaywall_subscription_gateway', true );
 		if ( $member_expire && $member_expire === $parent_expire && empty( $own_gateway ) ) {
-			delete_user_meta( $member_id, '_aeropaywall_expire_date' );
+			delete_user_meta( $member_id, '_presspaywall_expire_date' );
 			$member_expire = 0;
 		}
 
 		if ( $member_expire <= time() ) {
-			update_user_meta( $member_id, '_aeropaywall_subscription_status', 'inactive' );
+			update_user_meta( $member_id, '_presspaywall_subscription_status', 'inactive' );
 		}
 
 		return true;
@@ -373,18 +373,13 @@ class PressPaywall_B2B {
 	 */
 	public function remove_invite_record( $admin_id, $email ) {
 		$email   = strtolower( trim( $email ) );
-		$invites = get_user_meta( $admin_id, '_aeropaywall_b2b_invites', true );
+		$invites = get_user_meta( $admin_id, '_presspaywall_b2b_invites', true );
 		if ( is_array( $invites ) ) {
 			$key = array_search( $email, $invites, true );
 			if ( $key !== false ) {
 				unset( $invites[ $key ] );
-				update_user_meta( $admin_id, '_aeropaywall_b2b_invites', array_values( $invites ) );
+				update_user_meta( $admin_id, '_presspaywall_b2b_invites', array_values( $invites ) );
 			}
 		}
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_B2B' ) ) {
-	class_alias( 'PressPaywall_B2B', 'AeroPaywall_B2B' );
 }

@@ -1,18 +1,18 @@
 /**
- * AeroPaywall Admin Dashboard & Settings Style
+ * PressPaywall Admin Dashboard & Settings Style
  * Premium visual cards, smooth gradients, dynamic custom SVG stats bars, and custom layouts.
  */
 
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
 
-.aeropaywall-admin-wrap {
+.presspaywall-admin-wrap {
 	font-family: 'Outfit', sans-serif !important;
 	padding: 20px 20px 0 0;
 	box-sizing: border-box;
 }
 
 /* Header Banner */
-.aeropaywall-admin-header {
+.presspaywall-admin-header {
 	margin-bottom: 30px;
 	text-align: left;
 }
@@ -34,7 +34,7 @@
 	box-shadow: 0 4px 8px rgba(37, 99, 235, 0.15);
 }
 
-.aeropaywall-admin-header h1 {
+.presspaywall-admin-header h1 {
 	font-size: 28px;
 	font-weight: 700;
 	color: #0f172a;
@@ -43,14 +43,14 @@
 	letter-spacing: -0.5px;
 }
 
-.aeropaywall-admin-header .subtitle {
+.presspaywall-admin-header .subtitle {
 	font-size: 14px;
 	color: #64748b;
 	margin: 6px 0 0 0;
 }
 
 /* Stats Cards Grid */
-.aeropaywall-stats-grid {
+.presspaywall-stats-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 	gap: 20px;
@@ -157,7 +157,7 @@
 }
 
 /* Main Grid: Chart & Segments */
-.aeropaywall-main-grid {
+.presspaywall-main-grid {
 	display: grid;
 	grid-template-columns: 2fr 1fr;
 	gap: 25px;
@@ -165,7 +165,7 @@
 }
 
 @media (max-width: 960px) {
-	.aeropaywall-main-grid {
+	.presspaywall-main-grid {
 		grid-template-columns: 1fr;
 	}
 }
@@ -307,7 +307,7 @@
 }
 
 /* Cheatsheet Guide */
-.aeropaywall-panel-cheatsheet {
+.presspaywall-panel-cheatsheet {
 	background: #ffffff;
 	border: 1px solid #e2e8f0;
 	border-radius: 16px;
@@ -317,20 +317,20 @@
 	margin-bottom: 30px;
 }
 
-.aeropaywall-panel-cheatsheet h4 {
+.presspaywall-panel-cheatsheet h4 {
 	font-size: 16px;
 	font-weight: 700;
 	color: #0f172a;
 	margin: 0 0 8px 0 !important;
 }
 
-.aeropaywall-panel-cheatsheet p {
+.presspaywall-panel-cheatsheet p {
 	font-size: 13px;
 	color: #64748b;
 	margin: 0 0 20px 0 !important;
 }
 
-.aeropaywall-panel-cheatsheet table code {
+.presspaywall-panel-cheatsheet table code {
 	background: #f1f5f9;
 	color: #0f172a;
 	padding: 3px 6px;
@@ -359,7 +359,7 @@
 	padding-bottom: 12px;
 }
 
-.aeropaywall-settings-form table.form-table th {
+.presspaywall-settings-form table.form-table th {
 	font-family: 'Outfit', sans-serif;
 	font-weight: 600;
 	color: #334155;
@@ -368,15 +368,15 @@
 	padding: 20px 10px 20px 0;
 }
 
-.aeropaywall-settings-form table.form-table td {
+.presspaywall-settings-form table.form-table td {
 	padding: 15px 10px;
 }
 
-.aeropaywall-settings-form table.form-table input[type="text"],
-.aeropaywall-settings-form table.form-table input[type="number"],
-.aeropaywall-settings-form table.form-table input[type="url"],
-.aeropaywall-settings-form table.form-table textarea,
-.aeropaywall-settings-form table.form-table select {
+.presspaywall-settings-form table.form-table input[type="text"],
+.presspaywall-settings-form table.form-table input[type="number"],
+.presspaywall-settings-form table.form-table input[type="url"],
+.presspaywall-settings-form table.form-table textarea,
+.presspaywall-settings-form table.form-table select {
 	font-family: 'Outfit', sans-serif;
 	border: 1px solid #cbd5e1;
 	border-radius: 8px;
@@ -388,15 +388,15 @@
 	transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.aeropaywall-settings-form table.form-table input:focus,
-.aeropaywall-settings-form table.form-table textarea:focus,
-.aeropaywall-settings-form table.form-table select:focus {
+.presspaywall-settings-form table.form-table input:focus,
+.presspaywall-settings-form table.form-table textarea:focus,
+.presspaywall-settings-form table.form-table select:focus {
 	border-color: #2563eb;
 	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 	outline: none;
 }
 
-.aeropaywall-settings-form table.form-table .description {
+.presspaywall-settings-form table.form-table .description {
 	font-family: 'Outfit', sans-serif;
 	font-size: 12px;
 	color: #64748b;
@@ -404,7 +404,7 @@
 }
 
 /* Overriding default WP Admin Primary Button */
-.aeropaywall-settings-form input[type="submit"] {
+.presspaywall-settings-form input[type="submit"] {
 	font-family: 'Outfit', sans-serif !important;
 	font-size: 14px !important;
 	font-weight: 600 !important;
@@ -419,7 +419,7 @@
 	transition: all 0.25s !important;
 }
 
-.aeropaywall-settings-form input[type="submit"]:hover {
+.presspaywall-settings-form input[type="submit"]:hover {
 	background: linear-gradient(135deg, #1d4ed8, #1e40af) !important;
 	transform: translateY(-1px);
 	box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3) !important;

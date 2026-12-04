@@ -31,7 +31,7 @@ class PressPaywall_SaaS_Client {
 	 * Check if the client site has a valid active license.
 	 */
 	public function is_license_valid() {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$mode     = isset( $settings['saas_mode'] ) ? $settings['saas_mode'] : 'client';
 
 		// If running in Server Mode or standalone (none), license is implicitly valid
@@ -39,7 +39,7 @@ class PressPaywall_SaaS_Client {
 			return true;
 		}
 
-		$status = get_transient( 'aeropaywall_license_valid' );
+		$status = get_transient( 'presspaywall_license_valid' );
 
 		if ( $status === 'valid' ) {
 			return true;
@@ -57,12 +57,12 @@ class PressPaywall_SaaS_Client {
 	 * Run validation request against central server.
 	 */
 	public function validate_license_with_server() {
-		$settings   = get_option( 'aeropaywall_settings', array() );
+		$settings   = get_option( 'presspaywall_settings', array() );
 		$server_url = isset( $settings['saas_server_url'] ) ? esc_url_raw( $settings['saas_server_url'] ) : '';
 		$license_key = isset( $settings['saas_license_key'] ) ? sanitize_text_field( $settings['saas_license_key'] ) : '';
 
 		if ( empty( $server_url ) || empty( $license_key ) ) {
-			set_transient( 'aeropaywall_license_valid', 'invalid', 12 * HOUR_IN_SECONDS );
+			set_transient( 'presspaywall_license_valid', 'invalid', 12 * HOUR_IN_SECONDS );
 			return false;
 		}
 
@@ -70,10 +70,10 @@ class PressPaywall_SaaS_Client {
 
 		// Request validation endpoint
 		$response = wp_remote_post(
-			$server_url . '/wp-json/aeropaywall/v1/validate',
+			$server_url . '/wp-json/presspaywall/v1/validate',
 			array(
 				'timeout'   => 10,
-				'sslverify' => apply_filters( 'aeropaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
 					'license_key'   => $license_key,
@@ -84,14 +84,14 @@ class PressPaywall_SaaS_Client {
 
 		if ( is_wp_error( $response ) ) {
 			// Server is offline: Fall back to local grace cache to avoid breaking client site
-			$grace_count = (int) get_option( 'aeropaywall_license_grace_count', 0 );
+			$grace_count = (int) get_option( 'presspaywall_license_grace_count', 0 );
 			if ( $grace_count < 5 ) {
 				// Allow reading for up to 5 validation intervals (2.5 days total offline limit)
-				update_option( 'aeropaywall_license_grace_count', $grace_count + 1 );
-				set_transient( 'aeropaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
+				update_option( 'presspaywall_license_grace_count', $grace_count + 1 );
+				set_transient( 'presspaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
 				return true;
 			}
-			set_transient( 'aeropaywall_license_valid', 'invalid', 12 * HOUR_IN_SECONDS );
+			set_transient( 'presspaywall_license_valid', 'invalid', 12 * HOUR_IN_SECONDS );
 			return false;
 		}
 
@@ -99,20 +99,20 @@ class PressPaywall_SaaS_Client {
 
 		if ( ! empty( $body['valid'] ) && $body['valid'] === true ) {
 			// Validation succeeded
-			delete_option( 'aeropaywall_license_grace_count' );
+			delete_option( 'presspaywall_license_grace_count' );
 			
 			// Store expiration date returned
 			if ( isset( $body['expire_date'] ) ) {
 				$settings['saas_license_expiry'] = $body['expire_date'];
-				update_option( 'aeropaywall_settings', $settings );
+				update_option( 'presspaywall_settings', $settings );
 			}
 
-			set_transient( 'aeropaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
+			set_transient( 'presspaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
 			return true;
 		}
 
 		// Validation failed
-		set_transient( 'aeropaywall_license_valid', 'invalid', 12 * HOUR_IN_SECONDS );
+		set_transient( 'presspaywall_license_valid', 'invalid', 12 * HOUR_IN_SECONDS );
 		return false;
 	}
 
@@ -150,10 +150,10 @@ class PressPaywall_SaaS_Client {
 
 		// Call central activate route
 		$response = wp_remote_post(
-			$server_url . '/wp-json/aeropaywall/v1/activate',
+			$server_url . '/wp-json/presspaywall/v1/activate',
 			array(
 				'timeout'   => 15,
-				'sslverify' => apply_filters( 'aeropaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
 					'license_key'   => $license_key,
@@ -177,18 +177,18 @@ class PressPaywall_SaaS_Client {
 		}
 
 		// Activation succeeded! Save settings
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$settings['saas_server_url']     = $server_url;
 		$settings['saas_license_key']    = $license_key;
 		$settings['saas_license_status'] = 'active';
 		$settings['saas_license_expiry'] = isset( $body['expire_date'] ) ? $body['expire_date'] : '';
 		$settings['saas_plan_tier']      = isset( $body['plan_tier'] ) ? $body['plan_tier'] : 'Standard SaaS';
 		// Proof that this site performed the activation; the server requires it to deactivate.
-		update_option( 'aeropaywall_saas_activation_secret', isset( $body['activation_secret'] ) ? sanitize_text_field( $body['activation_secret'] ) : '', false );
+		update_option( 'presspaywall_saas_activation_secret', isset( $body['activation_secret'] ) ? sanitize_text_field( $body['activation_secret'] ) : '', false );
 
-		update_option( 'aeropaywall_settings', $settings );
-		set_transient( 'aeropaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
-		delete_option( 'aeropaywall_license_grace_count' );
+		update_option( 'presspaywall_settings', $settings );
+		set_transient( 'presspaywall_license_valid', 'valid', 12 * HOUR_IN_SECONDS );
+		delete_option( 'presspaywall_license_grace_count' );
 
 		wp_redirect( add_query_arg( array( 'ap_success' => urlencode( 'License activated successfully!' ) ) ) );
 		exit;
@@ -208,7 +208,7 @@ class PressPaywall_SaaS_Client {
 
 		check_admin_referer( 'ap_client_deactivate_nonce' );
 
-		$settings   = get_option( 'aeropaywall_settings', array() );
+		$settings   = get_option( 'presspaywall_settings', array() );
 		$server_url = isset( $settings['saas_server_url'] ) ? esc_url_raw( $settings['saas_server_url'] ) : '';
 		$license_key = isset( $settings['saas_license_key'] ) ? sanitize_text_field( $settings['saas_license_key'] ) : '';
 
@@ -217,29 +217,29 @@ class PressPaywall_SaaS_Client {
 
 			// Call central deactivate endpoint (un-binds domain)
 			wp_remote_post(
-				$server_url . '/wp-json/aeropaywall/v1/deactivate',
+				$server_url . '/wp-json/presspaywall/v1/deactivate',
 				array(
 					'timeout'   => 10,
-					'sslverify' => apply_filters( 'aeropaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+					'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
 					'headers'   => array( 'Content-Type' => 'application/json' ),
 					'body'      => json_encode( array(
 						'license_key'       => $license_key,
 						'client_domain'     => $domain,
-						'activation_secret' => (string) get_option( 'aeropaywall_saas_activation_secret', '' ),
+						'activation_secret' => (string) get_option( 'presspaywall_saas_activation_secret', '' ),
 					) ),
 				)
 			);
 		}
 
 		// Clear local values
-		delete_option( 'aeropaywall_saas_activation_secret' );
+		delete_option( 'presspaywall_saas_activation_secret' );
 		$settings['saas_license_key']    = '';
 		$settings['saas_license_status'] = 'inactive';
 		$settings['saas_license_expiry'] = '';
 		$settings['saas_plan_tier']      = '';
-		update_option( 'aeropaywall_settings', $settings );
-		delete_transient( 'aeropaywall_license_valid' );
-		delete_option( 'aeropaywall_license_grace_count' );
+		update_option( 'presspaywall_settings', $settings );
+		delete_transient( 'presspaywall_license_valid' );
+		delete_option( 'presspaywall_license_grace_count' );
 
 		wp_redirect( add_query_arg( array( 'ap_success' => urlencode( 'License key deactivated successfully.' ) ) ) );
 		exit;
@@ -259,7 +259,7 @@ class PressPaywall_SaaS_Client {
 
 		check_admin_referer( 'ap_client_support_nonce' );
 
-		$settings   = get_option( 'aeropaywall_settings', array() );
+		$settings   = get_option( 'presspaywall_settings', array() );
 		$server_url = isset( $settings['saas_server_url'] ) ? esc_url_raw( $settings['saas_server_url'] ) : '';
 		$license_key = isset( $settings['saas_license_key'] ) ? sanitize_text_field( $settings['saas_license_key'] ) : '';
 
@@ -276,10 +276,10 @@ class PressPaywall_SaaS_Client {
 
 		// Call central create ticket route
 		$response = wp_remote_post(
-			$server_url . '/wp-json/aeropaywall/v1/tickets/create',
+			$server_url . '/wp-json/presspaywall/v1/tickets/create',
 			array(
 				'timeout'   => 15,
-				'sslverify' => apply_filters( 'aeropaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
 					'license_key'   => $license_key,
@@ -313,7 +313,7 @@ class PressPaywall_SaaS_Client {
 	 * Fetch active support tickets list from central server.
 	 */
 	public function get_client_support_tickets() {
-		$settings   = get_option( 'aeropaywall_settings', array() );
+		$settings   = get_option( 'presspaywall_settings', array() );
 		$server_url = isset( $settings['saas_server_url'] ) ? esc_url_raw( $settings['saas_server_url'] ) : '';
 		$license_key = isset( $settings['saas_license_key'] ) ? sanitize_text_field( $settings['saas_license_key'] ) : '';
 
@@ -324,10 +324,10 @@ class PressPaywall_SaaS_Client {
 		$domain = wp_parse_url( home_url(), PHP_URL_HOST );
 
 		$response = wp_remote_post(
-			$server_url . '/wp-json/aeropaywall/v1/tickets/list',
+			$server_url . '/wp-json/presspaywall/v1/tickets/list',
 			array(
 				'timeout'   => 8,
-				'sslverify' => apply_filters( 'aeropaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
 					'license_key'   => $license_key,
@@ -343,9 +343,4 @@ class PressPaywall_SaaS_Client {
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
 		return isset( $body['tickets'] ) ? $body['tickets'] : array();
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_SaaS_Client' ) ) {
-	class_alias( 'PressPaywall_SaaS_Client', 'AeroPaywall_SaaS_Client' );
 }

@@ -14,18 +14,14 @@ class PressPaywall_Emails {
 	 * Initialize hooks.
 	 */
 	public function init() {
-		// Cron worker hooks (new and legacy)
+		// Cron worker hooks
 		add_action( 'presspaywall_daily_cron', array( $this, 'check_and_send_expirations' ) );
-		add_action( 'aeropaywall_daily_cron', array( $this, 'check_and_send_expirations' ) );
 
 		// Register hooks for triggers
 		add_action( 'user_register', array( $this, 'trigger_welcome_email' ), 20, 1 );
 		add_action( 'presspaywall_b2b_member_added', array( $this, 'trigger_b2b_member_welcome' ), 10, 2 );
-		add_action( 'aeropaywall_b2b_member_added', array( $this, 'trigger_b2b_member_welcome' ), 10, 2 );
 		add_action( 'presspaywall_b2b_invite_sent', array( $this, 'trigger_b2b_invite_email' ), 10, 2 );
-		add_action( 'aeropaywall_b2b_invite_sent', array( $this, 'trigger_b2b_invite_email' ), 10, 2 );
 		add_action( 'presspaywall_subscription_activated', array( $this, 'trigger_subscription_invoice' ), 10, 4 );
-		add_action( 'aeropaywall_subscription_activated', array( $this, 'trigger_subscription_invoice' ), 10, 4 );
 
 		// Custom Password Reset Email Filter
 		add_filter( 'retrieve_password_notification_email', array( $this, 'filter_password_reset_email' ), 10, 4 );
@@ -36,13 +32,13 @@ class PressPaywall_Emails {
 	 */
 	public function trigger_welcome_email( $user_id ) {
 		// Prevent trigger if they are already B2B auto-assigned (they get the team welcome instead)
-		$parent = get_user_meta( $user_id, '_aeropaywall_b2b_parent', true );
+		$parent = get_user_meta( $user_id, '_presspaywall_b2b_parent', true );
 		if ( ! empty( $parent ) ) {
 			return;
 		}
 
 		$user     = get_userdata( $user_id );
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$limit    = isset( $settings['free_limit'] ) ? (int) $settings['free_limit'] : 3;
 		$period   = isset( $settings['reset_period'] ) ? $settings['reset_period'] : 'monthly';
 
@@ -102,7 +98,7 @@ class PressPaywall_Emails {
 	public function trigger_b2b_invite_email( $email, $admin_id ) {
 		$admin = get_userdata( $admin_id );
 
-		$signup_page_id = $this->find_page_with_shortcode( 'aeropaywall_signup' );
+		$signup_page_id = $this->find_page_with_shortcode( 'presspaywall_signup' );
 		if ( $signup_page_id ) {
 			$signup_url = get_permalink( $signup_page_id );
 		} else {
@@ -131,7 +127,7 @@ class PressPaywall_Emails {
 		global $wpdb;
 
 		// Query users whose expiration date is set
-		$query = "SELECT user_id, meta_value FROM $wpdb->usermeta WHERE meta_key = '_aeropaywall_expire_date'";
+		$query = "SELECT user_id, meta_value FROM $wpdb->usermeta WHERE meta_key = '_presspaywall_expire_date'";
 		$results = $wpdb->get_results( $query );
 
 		if ( empty( $results ) ) {
@@ -156,10 +152,10 @@ class PressPaywall_Emails {
 
 			// If expired:
 			if ( $expire_date <= $now ) {
-				$sent_expired = get_user_meta( $user_id, '_aeropaywall_sent_expired_email', true );
+				$sent_expired = get_user_meta( $user_id, '_presspaywall_sent_expired_email', true );
 				if ( ! $sent_expired ) {
 					$this->send_expired_email( $user );
-					update_user_meta( $user_id, '_aeropaywall_sent_expired_email', 1 );
+					update_user_meta( $user_id, '_presspaywall_sent_expired_email', 1 );
 				}
 				continue;
 			}
@@ -168,46 +164,46 @@ class PressPaywall_Emails {
 
 			// Check 30 Days (1 Month) Reminder
 			if ( $time_left <= 30 * DAY_IN_SECONDS && $time_left > 29 * DAY_IN_SECONDS ) {
-				$sent = get_user_meta( $user_id, '_aeropaywall_sent_30d_reminder', true );
+				$sent = get_user_meta( $user_id, '_presspaywall_sent_30d_reminder', true );
 				if ( ! $sent ) {
 					$this->send_expiration_email( $user, 30 );
-					update_user_meta( $user_id, '_aeropaywall_sent_30d_reminder', 1 );
+					update_user_meta( $user_id, '_presspaywall_sent_30d_reminder', 1 );
 				}
 			}
 
 			// Check 14 Days (2 Weeks) Reminder
 			if ( $time_left <= 14 * DAY_IN_SECONDS && $time_left > 13 * DAY_IN_SECONDS ) {
-				$sent = get_user_meta( $user_id, '_aeropaywall_sent_14d_reminder', true );
+				$sent = get_user_meta( $user_id, '_presspaywall_sent_14d_reminder', true );
 				if ( ! $sent ) {
 					$this->send_expiration_email( $user, 14 );
-					update_user_meta( $user_id, '_aeropaywall_sent_14d_reminder', 1 );
+					update_user_meta( $user_id, '_presspaywall_sent_14d_reminder', 1 );
 				}
 			}
 
 			// Check 7 Days (1 Week) Reminder
 			if ( $time_left <= 7 * DAY_IN_SECONDS && $time_left > 6 * DAY_IN_SECONDS ) {
-				$sent = get_user_meta( $user_id, '_aeropaywall_sent_7d_reminder', true );
+				$sent = get_user_meta( $user_id, '_presspaywall_sent_7d_reminder', true );
 				if ( ! $sent ) {
 					$this->send_expiration_email( $user, 7 );
-					update_user_meta( $user_id, '_aeropaywall_sent_7d_reminder', 1 );
+					update_user_meta( $user_id, '_presspaywall_sent_7d_reminder', 1 );
 				}
 			}
 
 			// Check 3 Days Reminder
 			if ( $time_left <= 3 * DAY_IN_SECONDS && $time_left > 2 * DAY_IN_SECONDS ) {
-				$sent = get_user_meta( $user_id, '_aeropaywall_sent_3d_reminder', true );
+				$sent = get_user_meta( $user_id, '_presspaywall_sent_3d_reminder', true );
 				if ( ! $sent ) {
 					$this->send_expiration_email( $user, 3 );
-					update_user_meta( $user_id, '_aeropaywall_sent_3d_reminder', 1 );
+					update_user_meta( $user_id, '_presspaywall_sent_3d_reminder', 1 );
 				}
 			}
 
 			// Check 1 Day Reminder
 			if ( $time_left <= DAY_IN_SECONDS && $time_left > 0 ) {
-				$sent = get_user_meta( $user_id, '_aeropaywall_sent_1d_reminder', true );
+				$sent = get_user_meta( $user_id, '_presspaywall_sent_1d_reminder', true );
 				if ( ! $sent ) {
 					$this->send_expiration_email( $user, 1 );
-					update_user_meta( $user_id, '_aeropaywall_sent_1d_reminder', 1 );
+					update_user_meta( $user_id, '_presspaywall_sent_1d_reminder', 1 );
 				}
 			}
 		}
@@ -220,11 +216,11 @@ class PressPaywall_Emails {
 	 * Send expiration notification email.
 	 */
 	private function send_expiration_email( $user, $days ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
-		$expire_date_raw = (int) get_user_meta( $user->ID, '_aeropaywall_expire_date', true );
+		$settings = get_option( 'presspaywall_settings', array() );
+		$expire_date_raw = (int) get_user_meta( $user->ID, '_presspaywall_expire_date', true );
 		$exp_text = date( get_option( 'date_format' ), $expire_date_raw );
 
-		$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+		$profile_page_id = $this->find_page_with_shortcode( 'presspaywall_profile' );
 		$renew_url = $profile_page_id ? get_permalink( $profile_page_id ) : home_url();
 		$renew_url = esc_url( $renew_url . '#subscribe' );
 
@@ -265,11 +261,11 @@ class PressPaywall_Emails {
 	 * Send subscription expired notification email.
 	 */
 	public function send_expired_email( $user ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
-		$expire_date_raw = (int) get_user_meta( $user->ID, '_aeropaywall_expire_date', true );
+		$settings = get_option( 'presspaywall_settings', array() );
+		$expire_date_raw = (int) get_user_meta( $user->ID, '_presspaywall_expire_date', true );
 		$exp_text = date( get_option( 'date_format' ), $expire_date_raw );
 
-		$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+		$profile_page_id = $this->find_page_with_shortcode( 'presspaywall_profile' );
 		$renew_url = $profile_page_id ? get_permalink( $profile_page_id ) : home_url();
 		$renew_url = esc_url( $renew_url . '#subscribe' );
 
@@ -311,7 +307,7 @@ class PressPaywall_Emails {
 	public function send_html_email( $to, $subject, $title, $body_content, $preference_key = '', $user_id = 0 ) {
 		// If user_id is provided, check preference opt-outs
 		if ( $user_id && ! empty( $preference_key ) ) {
-			$prefs = get_user_meta( $user_id, '_aeropaywall_notification_prefs', true );
+			$prefs = get_user_meta( $user_id, '_presspaywall_notification_prefs', true );
 			if ( is_array( $prefs ) && isset( $prefs[ $preference_key ] ) && ! $prefs[ $preference_key ] ) {
 				// User explicitly opted out of this specific notification type
 				return false;
@@ -342,7 +338,7 @@ class PressPaywall_Emails {
 		$html .= '    <p>&copy; ' . date( 'Y' ) . ' ' . esc_html( $blog_name ) . '. All rights reserved.</p>';
 		
 		if ( $user_id ) {
-			$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
+			$profile_page_id = $this->find_page_with_shortcode( 'presspaywall_profile' );
 			if ( $profile_page_id ) {
 				$prefs_url = esc_url( get_permalink( $profile_page_id ) );
 				$html .= '    <p>You received this email because of your notification settings. <a href="' . $prefs_url . '">Manage email preferences</a></p>';
@@ -364,20 +360,20 @@ class PressPaywall_Emails {
 	 */
 	public function trigger_subscription_invoice( $user_id, $expire_timestamp, $gateway, $subscription_id ) {
 		$user     = get_userdata( $user_id );
-		$settings = get_option( 'aeropaywall_settings', array() );
-		$currency = get_user_meta( $user_id, '_aeropaywall_billing_currency', true );
+		$settings = get_option( 'presspaywall_settings', array() );
+		$currency = get_user_meta( $user_id, '_presspaywall_billing_currency', true );
 		if ( empty( $currency ) ) {
 			$currency = isset( $settings['b2c_currency'] ) ? strtoupper( $settings['b2c_currency'] ) : 'USD';
 		}
 		$currency = strtoupper( $currency );
 		
-		$plan_tier = get_user_meta( $user_id, '_aeropaywall_plan_tier', true );
+		$plan_tier = get_user_meta( $user_id, '_presspaywall_plan_tier', true );
 		if ( $plan_tier === 'b2b' ) {
 			$b2b_price = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
 			if ( $currency === 'NGN' ) {
 				$b2b_price = isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0;
 			}
-			$seats = (int) get_user_meta( $user_id, '_aeropaywall_b2b_seats', true );
+			$seats = (int) get_user_meta( $user_id, '_presspaywall_b2b_seats', true );
 			if ( $seats < 1 ) {
 				$seats = 1;
 			}
@@ -447,10 +443,10 @@ class PressPaywall_Emails {
 	}
 
 	/**
-	 * Intercept WordPress password reset emails and format with AeroPaywall HTML template.
+	 * Intercept WordPress password reset emails and format with PressPaywall HTML template.
 	 */
 	public function filter_password_reset_email( $defaults, $key, $user_login, $user_data ) {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 
 		$reset_url = network_site_url( "wp-login.php?action=rp&key=$key&login=" . rawurlencode( $user_login ), 'login' );
 
@@ -548,17 +544,10 @@ class PressPaywall_Emails {
 	 */
 	private function find_page_with_shortcode( $shortcode ) {
 		global $wpdb;
-		$alt = str_replace( 'presspaywall_', 'aeropaywall_', $shortcode );
 		$query = $wpdb->prepare(
-			"SELECT ID FROM $wpdb->posts WHERE (post_content LIKE %s OR post_content LIKE %s) AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
-			'%' . $shortcode . '%',
-			'%' . $alt . '%'
+			"SELECT ID FROM $wpdb->posts WHERE post_content LIKE %s AND post_status = 'publish' AND post_type = 'page' LIMIT 1",
+			'%' . $wpdb->esc_like( $shortcode ) . '%'
 		);
 		return (int) $wpdb->get_var( $query );
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall_Emails' ) ) {
-	class_alias( 'PressPaywall_Emails', 'AeroPaywall_Emails' );
 }

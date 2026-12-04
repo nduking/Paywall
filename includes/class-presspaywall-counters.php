@@ -17,16 +17,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 class PressPaywall_Counters {
 
 	const DB_VERSION     = '1';
-	const VERSION_OPTION = 'aeropaywall_counters_db_version';
+	const VERSION_OPTION = 'presspaywall_counters_db_version';
 	const DAILY_KEEP     = 30; // days of daily traffic stats to keep
 
 	/**
 	 * Legacy option name => counter group.
 	 */
 	private static $groups = array(
-		'aeropaywall_stats'          => 'daily',
-		'aeropaywall_promo_stats'    => 'promo',
-		'aeropaywall_discount_stats' => 'discount',
+		'presspaywall_stats'          => 'daily',
+		'presspaywall_promo_stats'    => 'promo',
+		'presspaywall_discount_stats' => 'discount',
 	);
 
 	/**
@@ -59,12 +59,11 @@ class PressPaywall_Counters {
 		add_action( 'delete_option', array( __CLASS__, 'on_delete_option' ) );
 
 		add_action( 'presspaywall_daily_cron', array( __CLASS__, 'prune_daily' ) );
-		add_action( 'aeropaywall_daily_cron', array( __CLASS__, 'prune_daily' ) );
 	}
 
 	public static function table() {
 		global $wpdb;
-		return $wpdb->prefix . 'aeropaywall_counters';
+		return $wpdb->prefix . 'presspaywall_counters';
 	}
 
 	public static function is_installed() {

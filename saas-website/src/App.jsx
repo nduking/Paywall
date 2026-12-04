@@ -170,7 +170,7 @@ function App() {
 	// SERVER API HANDLERS
 	// ----------------------------------------------------
 	const queryServerLicenses = (url, token) => {
-		fetch(`${url}/wp-json/aeropaywall/v1/validate`, {
+		fetch(`${url}/wp-json/presspaywall/v1/validate`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
@@ -190,7 +190,7 @@ function App() {
 	};
 
 	const queryServerTickets = (url, token) => {
-		fetch(`${url}/wp-json/aeropaywall/v1/tickets/list`, {
+		fetch(`${url}/wp-json/presspaywall/v1/tickets/list`, {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
@@ -208,7 +208,7 @@ function App() {
 	};
 
 	const queryCustomerTickets = (url, key) => {
-		fetch(`${url}/wp-json/aeropaywall/v1/tickets/list`, {
+		fetch(`${url}/wp-json/presspaywall/v1/tickets/list`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ license_key: key })
@@ -235,7 +235,7 @@ function App() {
 
 		if (isKeyFormat) {
 			// Customer Key authentication path
-			fetch(`${cleanedUrl}/wp-json/aeropaywall/v1/validate`, {
+			fetch(`${cleanedUrl}/wp-json/presspaywall/v1/validate`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ license_key: token, client_domain: window.location.hostname })
@@ -430,7 +430,7 @@ function App() {
 			setCustSubject('');
 			setCustDesc('');
 		} else {
-			fetch(`${serverUrl}/wp-json/aeropaywall/v1/tickets/create`, {
+			fetch(`${serverUrl}/wp-json/presspaywall/v1/tickets/create`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
@@ -477,7 +477,7 @@ function App() {
 			alert('Reply sent successfully (Demo Mode)!');
 			setShowReplyModal(false);
 		} else {
-			fetch(`${serverUrl}/wp-json/aeropaywall/v1/tickets/reply`, {
+			fetch(`${serverUrl}/wp-json/presspaywall/v1/tickets/reply`, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -512,7 +512,7 @@ function App() {
 			});
 			setTickets(updated);
 		} else {
-			fetch(`${serverUrl}/wp-json/aeropaywall/v1/tickets/reply`, {
+			fetch(`${serverUrl}/wp-json/presspaywall/v1/tickets/reply`, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -570,7 +570,7 @@ function App() {
 				<div className="auth-card">
 					<div className="auth-header">
 						<div className="logo-circle">⚡</div>
-						<h2>AeroPaywall SaaS</h2>
+						<h2>PressPaywall SaaS</h2>
 						<p>Connect to your central licensing server</p>
 					</div>
 
@@ -622,7 +622,7 @@ function App() {
 				<div className="sidebar-brand">
 					<span className="brand-icon">💎</span>
 					<div className="brand-text">
-						<h1>AeroPaywall</h1>
+						<h1>PressPaywall</h1>
 						<span>SaaS Control Center</span>
 					</div>
 				</div>
@@ -927,7 +927,7 @@ function App() {
 							<div className="api-card">
 								<div className="api-card-header">
 									<span className="api-method method-post">POST</span>
-									<code className="api-path">/wp-json/aeropaywall/v1/activate</code>
+									<code className="api-path">/wp-json/presspaywall/v1/activate</code>
 								</div>
 								<p className="api-description">Used by client installations to bind and register a license key to their domain name.</p>
 								<div className="api-payloads">
@@ -941,7 +941,7 @@ function App() {
 							<div className="api-card">
 								<div className="api-card-header">
 									<span className="api-method method-post">POST</span>
-									<code className="api-path">/wp-json/aeropaywall/v1/validate</code>
+									<code className="api-path">/wp-json/presspaywall/v1/validate</code>
 								</div>
 								<p className="api-description">Called dynamically by client transients to re-verify domain bounds and renewal expiration times.</p>
 								<div className="api-payloads">
@@ -1151,12 +1151,12 @@ function App() {
 					<div className="panel-section active">
 						<div className="card-large" style={{ maxWidth: '850px' }}>
 							<h3 style={{ fontFamily: 'Outfit', fontSize: '22px', marginBottom: '15px' }}>SaaS Integration Help & FAQs</h3>
-							<p style={{ color: '#94a3b8', fontSize: '13px', marginBottom: '25px' }}>Browse detailed guides on deploying and maintaining AeroPaywall on your website.</p>
+							<p style={{ color: '#94a3b8', fontSize: '13px', marginBottom: '25px' }}>Browse detailed guides on deploying and maintaining PressPaywall on your website.</p>
 
 							<div className="faq-accordion">
 								<div className="faq-item">
-									<h4 className="faq-question">⚡ How do I activate my AeroPaywall license?</h4>
-									<p className="faq-answer">Log in to your WordPress dashboard, navigate to <strong>AeroPaywall &gt; Settings &gt; SaaS Licensing</strong>. Paste your central server URL (e.g. <code>{serverUrl}</code>) and your license key. Click "Save & Activate License".</p>
+									<h4 className="faq-question">⚡ How do I activate my PressPaywall license?</h4>
+									<p className="faq-answer">Log in to your WordPress dashboard, navigate to <strong>PressPaywall &gt; Settings &gt; SaaS Licensing</strong>. Paste your central server URL (e.g. <code>{serverUrl}</code>) and your license key. Click "Save & Activate License".</p>
 								</div>
 
 								<div className="faq-item">

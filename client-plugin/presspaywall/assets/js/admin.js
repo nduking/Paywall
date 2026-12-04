@@ -1,5 +1,5 @@
 /**
- * AeroPaywall Admin Panel Scripts
+ * PressPaywall Admin Panel Scripts
  * Clean, lightweight UI animations and simple client-side checks.
  */
 
@@ -38,10 +38,10 @@ jQuery(document).ready(function($) {
 	});
 
 	// 4. WordPress Media Library Uploader for Promo Banner (Generalized)
-	$(document).on('click', '[id^="aeropaywall_upload_banner_btn"]', function(e) {
+	$(document).on('click', '[id^="presspaywall_upload_banner_btn"]', function(e) {
 		e.preventDefault();
 		var $btn = $(this);
-		var suffix = $btn.attr('id').replace('aeropaywall_upload_banner_btn', '');
+		var suffix = $btn.attr('id').replace('presspaywall_upload_banner_btn', '');
 		
 		var file_frame = wp.media.frames.file_frame = wp.media({
 			title: 'Select Promo Banner Image',
@@ -81,20 +81,20 @@ jQuery(document).ready(function($) {
 		<div class="ap-tier-editor-card custom-tier-card" style="border: 1px solid #10b981; padding: 12px; border-radius: 8px; background: #ecfdf5; position: relative;">
 			<button type="button" class="ap-delete-custom-plan" style="position: absolute; right: 8px; top: 8px; background: none; border: none; color: #ef4444; font-weight: bold; cursor: pointer; font-size: 14px; padding: 0;">&times;</button>
 			<div style="margin-bottom: 8px; padding-right: 15px;">
-				<input name="aeropaywall_settings[custom_plans][${customPlanIndex}][name]" type="text" placeholder="Plan Name (e.g. Weekly)" style="width: 100%; font-size:12px; font-weight:600; padding: 4px;" required>
+				<input name="presspaywall_settings[custom_plans][${customPlanIndex}][name]" type="text" placeholder="Plan Name (e.g. Weekly)" style="width: 100%; font-size:12px; font-weight:600; padding: 4px;" required>
 			</div>
 			<div style="display: flex; flex-direction: column; gap: 6px;">
 				<div style="display: flex; align-items: center; gap: 6px;">
 					<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">Days:</span>
-					<input name="aeropaywall_settings[custom_plans][${customPlanIndex}][days]" type="number" min="1" placeholder="7" style="width: 80px; padding: 4px; font-size:12px;" required>
+					<input name="presspaywall_settings[custom_plans][${customPlanIndex}][days]" type="number" min="1" placeholder="7" style="width: 80px; padding: 4px; font-size:12px;" required>
 				</div>
 				<div style="display: flex; align-items: center; gap: 6px;">
 					<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">USD:</span>
-					<input name="aeropaywall_settings[custom_plans][${customPlanIndex}][price_usd]" type="number" step="0.01" placeholder="2.99" style="width: 80px; padding: 4px; font-size:12px;" required>
+					<input name="presspaywall_settings[custom_plans][${customPlanIndex}][price_usd]" type="number" step="0.01" placeholder="2.99" style="width: 80px; padding: 4px; font-size:12px;" required>
 				</div>
 				<div style="display: flex; align-items: center; gap: 6px;">
 					<span style="font-weight: 500; font-size:12px; color:#475569; width: 40px;">NGN:</span>
-					<input name="aeropaywall_settings[custom_plans][${customPlanIndex}][price_ngn]" type="number" step="1" placeholder="2500" style="width: 80px; padding: 4px; font-size:12px;" required>
+					<input name="presspaywall_settings[custom_plans][${customPlanIndex}][price_ngn]" type="number" step="1" placeholder="2500" style="width: 80px; padding: 4px; font-size:12px;" required>
 				</div>
 			</div>
 		</div>`;

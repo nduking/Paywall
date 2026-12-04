@@ -120,7 +120,7 @@ class PressPaywall {
 			true
 		);
 
-		$settings = get_option( 'presspaywall_settings', get_option( 'aeropaywall_settings', array() ) );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$logo_url = isset( $settings['paywall_logo_url'] ) ? esc_url( $settings['paywall_logo_url'] ) : '';
 
 		$login_page  = get_page_by_path( 'login' );
@@ -136,19 +136,6 @@ class PressPaywall {
 			array(
 				'ajax_url'     => admin_url( 'admin-ajax.php' ),
 				'nonce'        => wp_create_nonce( 'presspaywall_nonce' ),
-				'is_logged_in' => is_user_logged_in(),
-				'login_url'    => esc_url( $login_url ),
-				'signup_url'   => esc_url( $signup_url ),
-				'logo_url'     => esc_url( $logo_url ),
-			)
-		);
-		// Legacy alias
-		wp_localize_script(
-			'presspaywall-frontend-js',
-			'aeropaywall_vars',
-			array(
-				'ajax_url'     => admin_url( 'admin-ajax.php' ),
-				'nonce'        => wp_create_nonce( 'aeropaywall_nonce' ),
 				'is_logged_in' => is_user_logged_in(),
 				'login_url'    => esc_url( $login_url ),
 				'signup_url'   => esc_url( $signup_url ),
@@ -175,7 +162,7 @@ class PressPaywall {
 	 */
 	public function enqueue_admin_assets( $hook ) {
 		// Only enqueue on our plugin dashboard/settings pages
-		if ( strpos( $hook, 'presspaywall' ) === false && strpos( $hook, 'aeropaywall' ) === false ) {
+		if ( strpos( $hook, 'presspaywall' ) === false ) {
 			return;
 		}
 
@@ -206,7 +193,7 @@ class PressPaywall {
 		);
 
 		// Enqueue frontend styles on the backend B2B page for gorgeous UI rendering
-		if ( strpos( $hook, 'presspaywall-b2b-dashboard' ) !== false || strpos( $hook, 'aeropaywall-b2b-dashboard' ) !== false ) {
+		if ( strpos( $hook, 'presspaywall-b2b-dashboard' ) !== false ) {
 			wp_enqueue_style(
 				'presspaywall-frontend-css',
 				PRESSPAYWALL_URL . 'assets/css/frontend.css',
@@ -221,7 +208,7 @@ class PressPaywall {
 	 * Runs on every 'init' (cheap: bails quickly when option flags are set).
 	 */
 	public function ensure_plugin_pages() {
-		if ( get_option( 'presspaywall_pages_installed' ) || get_option( 'aeropaywall_pages_installed' ) ) {
+		if ( get_option( 'presspaywall_pages_installed' ) ) {
 			return;
 		}
 
@@ -274,41 +261,41 @@ class PressPaywall {
 
 		// Mark pages as installed so this check bails immediately on future requests
 		update_option( 'presspaywall_pages_installed', 1 );
-		update_option( 'aeropaywall_pages_installed', 1 );
+		update_option( 'presspaywall_pages_installed', 1 );
 
 		// Seed demo accounts only if explicitly requested in development/demo environments
-		if ( defined( 'AEROPAYWALL_SEED_DEMO' ) && AEROPAYWALL_SEED_DEMO ) {
+		if ( defined( 'PRESSPAYWALL_SEED_DEMO' ) && PRESSPAYWALL_SEED_DEMO ) {
 			if ( ! username_exists( 'corp_admin_demo' ) ) {
 				$demo_id = wp_create_user( 'corp_admin_demo', wp_generate_password( 16, true ), 'admin@corporate-demo.com' );
 				if ( ! is_wp_error( $demo_id ) ) {
 					update_user_meta( $demo_id, 'first_name', 'Corporate' );
 					update_user_meta( $demo_id, 'last_name', 'Demo' );
-					update_user_meta( $demo_id, '_aeropaywall_company', 'Demo Corporation' );
-					update_user_meta( $demo_id, '_aeropaywall_job_title', 'Director of Technology' );
-					update_user_meta( $demo_id, '_aeropaywall_phone', '+1234567890' );
+					update_user_meta( $demo_id, '_presspaywall_company', 'Demo Corporation' );
+					update_user_meta( $demo_id, '_presspaywall_job_title', 'Director of Technology' );
+					update_user_meta( $demo_id, '_presspaywall_phone', '+1234567890' );
 					
-					update_user_meta( $demo_id, '_aeropaywall_b2b_role', 'admin' );
-					update_user_meta( $demo_id, '_aeropaywall_b2b_domains', array( 'corporate-demo.com' ) );
-					update_user_meta( $demo_id, '_aeropaywall_b2b_seats', 10 );
-					update_user_meta( $demo_id, '_aeropaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
-					update_user_meta( $demo_id, '_aeropaywall_subscription_status', 'active' );
+					update_user_meta( $demo_id, '_presspaywall_b2b_role', 'admin' );
+					update_user_meta( $demo_id, '_presspaywall_b2b_domains', array( 'corporate-demo.com' ) );
+					update_user_meta( $demo_id, '_presspaywall_b2b_seats', 10 );
+					update_user_meta( $demo_id, '_presspaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
+					update_user_meta( $demo_id, '_presspaywall_subscription_status', 'active' );
 					
 					// Add mock team members
 					$m1_id = wp_create_user( 'corp_member_alice', wp_generate_password( 16, true ), 'alice@corporate-demo.com' );
 					if ( ! is_wp_error( $m1_id ) ) {
 						update_user_meta( $m1_id, 'first_name', 'Alice' );
 						update_user_meta( $m1_id, 'last_name', 'Smith' );
-						update_user_meta( $m1_id, '_aeropaywall_b2b_parent', $demo_id );
-						update_user_meta( $m1_id, '_aeropaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
-						update_user_meta( $m1_id, '_aeropaywall_subscription_status', 'active' );
+						update_user_meta( $m1_id, '_presspaywall_b2b_parent', $demo_id );
+						update_user_meta( $m1_id, '_presspaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
+						update_user_meta( $m1_id, '_presspaywall_subscription_status', 'active' );
 					}
 					$m2_id = wp_create_user( 'corp_member_bob', wp_generate_password( 16, true ), 'bob@corporate-demo.com' );
 					if ( ! is_wp_error( $m2_id ) ) {
 						update_user_meta( $m2_id, 'first_name', 'Bob' );
 						update_user_meta( $m2_id, 'last_name', 'Jones' );
-						update_user_meta( $m2_id, '_aeropaywall_b2b_parent', $demo_id );
-						update_user_meta( $m2_id, '_aeropaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
-						update_user_meta( $m2_id, '_aeropaywall_subscription_status', 'active' );
+						update_user_meta( $m2_id, '_presspaywall_b2b_parent', $demo_id );
+						update_user_meta( $m2_id, '_presspaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
+						update_user_meta( $m2_id, '_presspaywall_subscription_status', 'active' );
 					}
 				}
 			}
@@ -319,7 +306,7 @@ class PressPaywall {
 	 * Merge new default settings keys into existing options without overwriting user values.
 	 */
 	public function merge_default_settings() {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$new_keys = array(
 			'b2b_discount_threshold' => 10,
 			'b2b_discount_low'       => 5,
@@ -344,7 +331,7 @@ class PressPaywall {
 			}
 		}
 		if ( $changed ) {
-			update_option( 'aeropaywall_settings', $settings );
+			update_option( 'presspaywall_settings', $settings );
 		}
 	}
 
@@ -353,7 +340,7 @@ class PressPaywall {
 	 */
 	public static function activate() {
 		// Set default settings
-		if ( ! get_option( 'aeropaywall_settings' ) ) {
+		if ( ! get_option( 'presspaywall_settings' ) ) {
 			$defaults = array(
 				'free_limit'        => 3,
 				'reset_period'      => 'monthly', // daily, weekly, monthly
@@ -440,12 +427,12 @@ class PressPaywall {
 				'email_reset_title'        => 'Reset Your Password',
 				'email_reset_body'         => "<p>Hello {username},</p>\n<p>We received a request to reset the password for your account on <strong>{site_title}</strong>.</p>\n<p>Click the button below to choose a new password:</p>\n<p style=\"text-align: center; margin: 30px 0;\">\n  <a href=\"{reset_url}\" class=\"email-btn\" style=\"display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;\">Reset My Password</a>\n</p>\n<p>Or copy and paste this link into your browser:<br><a href=\"{reset_url}\">{reset_url}</a></p>\n<p>If you did not make this request, you can safely ignore this email. Your password will remain unchanged.</p>",
 			);
-			update_option( 'aeropaywall_settings', $defaults );
+			update_option( 'presspaywall_settings', $defaults );
 		}
 
 		// Schedule daily cron event for expiration reminders
-		if ( ! wp_next_scheduled( 'aeropaywall_daily_cron' ) ) {
-			wp_schedule_event( time(), 'daily', 'aeropaywall_daily_cron' );
+		if ( ! wp_next_scheduled( 'presspaywall_daily_cron' ) ) {
+			wp_schedule_event( time(), 'daily', 'presspaywall_daily_cron' );
 		}
 
 		// Ensure required pages are provisioned on activation
@@ -453,7 +440,7 @@ class PressPaywall {
 		$instance->ensure_plugin_pages();
 
 		// Seed demo categories, posts, and users only if explicitly requested (e.g. WP Playground or dev)
-		if ( defined( 'AEROPAYWALL_SEED_DEMO' ) && AEROPAYWALL_SEED_DEMO && ! get_option( 'aeropaywall_demo_seeded' ) ) {
+		if ( defined( 'PRESSPAYWALL_SEED_DEMO' ) && PRESSPAYWALL_SEED_DEMO && ! get_option( 'presspaywall_demo_seeded' ) ) {
 			// Create categories using term insertions
 			$free_term = wp_insert_term( 'Free Access Stories', 'category' );
 			$free_cat = ! is_wp_error( $free_term ) ? $free_term['term_id'] : 1;
@@ -495,41 +482,40 @@ class PressPaywall {
 			if ( ! is_wp_error( $b2c_id ) ) {
 				update_user_meta( $b2c_id, 'first_name', 'Sarah' );
 				update_user_meta( $b2c_id, 'last_name', 'Connor' );
-				update_user_meta( $b2c_id, '_aeropaywall_expire_date', time() + ( 30 * DAY_IN_SECONDS ) );
-				update_user_meta( $b2c_id, '_aeropaywall_subscription_status', 'active' );
+				update_user_meta( $b2c_id, '_presspaywall_expire_date', time() + ( 30 * DAY_IN_SECONDS ) );
+				update_user_meta( $b2c_id, '_presspaywall_subscription_status', 'active' );
 			}
 
 			$b2b_id = wp_create_user( 'enterprise_boss', wp_generate_password( 16, true ), 'boss@acme.com' );
 			if ( ! is_wp_error( $b2b_id ) ) {
 				update_user_meta( $b2b_id, 'first_name', 'Thomas' );
 				update_user_meta( $b2b_id, 'last_name', 'Anderson' );
-				update_user_meta( $b2b_id, '_aeropaywall_company', 'Acme Corp' );
-				update_user_meta( $b2b_id, '_aeropaywall_job_title', 'VP Operations' );
-				update_user_meta( $b2b_id, '_aeropaywall_phone', '+15550199' );
+				update_user_meta( $b2b_id, '_presspaywall_company', 'Acme Corp' );
+				update_user_meta( $b2b_id, '_presspaywall_job_title', 'VP Operations' );
+				update_user_meta( $b2b_id, '_presspaywall_phone', '+15550199' );
 				
-				update_user_meta( $b2b_id, '_aeropaywall_b2b_role', 'admin' );
-				update_user_meta( $b2b_id, '_aeropaywall_b2b_domains', array( 'acme.com' ) );
-				update_user_meta( $b2b_id, '_aeropaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
-				update_user_meta( $b2b_id, '_aeropaywall_subscription_status', 'active' );
+				update_user_meta( $b2b_id, '_presspaywall_b2b_role', 'admin' );
+				update_user_meta( $b2b_id, '_presspaywall_b2b_domains', array( 'acme.com' ) );
+				update_user_meta( $b2b_id, '_presspaywall_expire_date', time() + ( 365 * DAY_IN_SECONDS ) );
+				update_user_meta( $b2b_id, '_presspaywall_subscription_status', 'active' );
 			}
 
 			// Lock premium categories
-			$settings = get_option( 'aeropaywall_settings', array() );
+			$settings = get_option( 'presspaywall_settings', array() );
 			$settings['paywall_categories'] = array( $premium_cat, $enterprise_cat );
 			$settings['global_paywall_enabled'] = 1;
-			update_option( 'aeropaywall_settings', $settings );
+			update_option( 'presspaywall_settings', $settings );
 
 			// Mark seeded
-			update_option( 'aeropaywall_demo_seeded', 1 );
+			update_option( 'presspaywall_demo_seeded', 1 );
 		}
 	}
-
 
 	/**
 	 * Display client-side licensing warnings in WP-Admin.
 	 */
 	public function display_licensing_notice() {
-		$settings = get_option( 'aeropaywall_settings', array() );
+		$settings = get_option( 'presspaywall_settings', array() );
 		$mode     = isset( $settings['saas_mode'] ) ? $settings['saas_mode'] : 'client';
 
 		if ( $mode === 'client' && ! $this->saas_client->is_license_valid() ) {
@@ -537,7 +523,7 @@ class PressPaywall {
 			<div class="notice notice-warning is-dismissible">
 				<p>
 					<strong>PressPaywall Warning:</strong> Your plugin license is currently inactive or expired. 
-					Please visit the <a href="<?php echo esc_url( admin_url( 'admin.php?page=aeropaywall-settings' ) ); ?>">Settings panel</a> 
+					Please visit the <a href="<?php echo esc_url( admin_url( 'admin.php?page=presspaywall-settings' ) ); ?>">Settings panel</a> 
 					to enter a valid activation key. Your content stays protected, but please renew to stay licensed and supported.
 				</p>
 			</div>
@@ -551,11 +537,5 @@ class PressPaywall {
 	public static function deactivate() {
 		// Clear cron jobs
 		wp_clear_scheduled_hook( 'presspaywall_daily_cron' );
-		wp_clear_scheduled_hook( 'aeropaywall_daily_cron' );
 	}
-}
-
-// Backward compatibility class alias
-if ( ! class_exists( 'AeroPaywall' ) ) {
-	class_alias( 'PressPaywall', 'AeroPaywall' );
 }

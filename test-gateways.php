@@ -38,13 +38,13 @@ if ( ! function_exists( 'update_user_meta' ) ) {
 
 if ( ! function_exists( 'get_user_meta' ) ) {
 	function get_user_meta( $user_id, $key, $single = true ) {
-		if ( $key === '_aeropaywall_expire_date' ) {
+		if ( $key === '_presspaywall_expire_date' ) {
 			return time() - 3600; // Expired
 		}
-		if ( $key === '_aeropaywall_b2b_role' ) {
+		if ( $key === '_presspaywall_b2b_role' ) {
 			return 'member';
 		}
-		if ( $key === '_aeropaywall_b2b_parent' ) {
+		if ( $key === '_presspaywall_b2b_parent' ) {
 			return 10;
 		}
 		return '';
@@ -66,7 +66,7 @@ if ( ! function_exists( 'wp_send_json_error' ) ) {
 }
 
 echo "=== Verifying Gateways settings & custom plans ===\n";
-$settings = get_option('aeropaywall_settings');
+$settings = get_option('presspaywall_settings');
 assert( $settings['paystack_enabled'] === 1 );
 assert( $settings['flutterwave_enabled'] === 1 );
 assert( count( $settings['custom_plans'] ) === 1 );
@@ -78,7 +78,7 @@ $_POST['reference'] = 'AP_PAY_12345';
 $_POST['plan_tier'] = 'custom_0';
 
 // Instantiate gateways and call complete
-$gateways = new AeroPaywall_Gateways();
+$gateways = new PressPaywall_Gateways();
 // We'll emulate what happens in the AJAX callback
 echo "Testing Paystack AJAX verify...\n";
 // Let's call the complete helper logic (simulated validation check)

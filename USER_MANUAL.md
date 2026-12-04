@@ -1,7 +1,7 @@
 # PressPaywall — System Setup, Administration & User Manual
 
-**Plugin Name:** PressPaywall (formerly AeroPaywall)  
-**Version:** 2.1.0  
+**Plugin Name:** PressPaywall  
+**Version:** 2.2.0  
 **Target Audience:** Site Administrators, Editors, Enterprise Corporate Clients & Developers  
 **Platform:** WordPress 5.8+ (PHP 7.4 - 8.3 compatible)  
 
@@ -70,11 +70,11 @@
 1. Upload the plugin folder to your `/wp-content/plugins/` directory (or upload the `.zip` archive via **Plugins → Add New → Upload Plugin**).
 2. Activate **PressPaywall** through the WordPress Plugins menu.
 3. Upon activation, PressPaywall automatically provisions five core pages (if not already existing):
-   - **Login** (`/login/`): Contains `[presspaywall_login]` (or legacy `[aeropaywall_login]`)
-   - **Sign Up** (`/signup/`): Contains `[presspaywall_signup]` (or legacy `[aeropaywall_signup]`)
-   - **My Account** (`/profile/`): Contains `[presspaywall_profile]` (or legacy `[aeropaywall_profile]`)
-   - **Pricing Plans** (`/pricing/`): Contains `[presspaywall_pricing]` (or legacy `[aeropaywall_pricing]`)
-   - **B2B Dashboard** (`/b2b-dashboard/`): Contains `[presspaywall_b2b]` (or legacy `[aeropaywall_b2b]`)
+   - **Login** (`/login/`): Contains `[presspaywall_login]`
+   - **Sign Up** (`/signup/`): Contains `[presspaywall_signup]`
+   - **My Account** (`/profile/`): Contains `[presspaywall_profile]`
+   - **Pricing Plans** (`/pricing/`): Contains `[presspaywall_pricing]`
+   - **B2B Dashboard** (`/b2b-dashboard/`): Contains `[presspaywall_b2b]`
 4. A daily cron task (`presspaywall_daily_cron`) is automatically scheduled to monitor subscription expiries and trigger automated notification emails.
 
 ---
@@ -132,7 +132,7 @@ Each tier allows custom Plan Titles, Descriptions, Call-To-Action button labels,
 
 ### 5.2 Dual Currency Engine (USD & NGN)
 - **Smart Timezone Detection:** Visitors located in Nigerian timezones automatically see pricing in Nigerian Naira (**NGN ₦**). All other international readers default to **USD ($)**.
-- **Interactive Currency Switcher:** Readers can manually toggle between currencies on the pricing page (`[aeropaywall_pricing]`) with dynamic price calculation.
+- **Interactive Currency Switcher:** Readers can manually toggle between currencies on the pricing page (`[presspaywall_pricing]`) with dynamic price calculation.
 
 ---
 
@@ -154,7 +154,7 @@ PressPaywall includes an enterprise wholesale module for organizations buying ac
 - The frontend corporate signup form features a real-time calculator that dynamically displays bulk savings to the buyer.
 
 ### 6.3 Self-Service Corporate Portal
-Corporate admins access the `[aeropaywall_b2b]` dashboard on `/b2b-dashboard/` to:
+Corporate admins access the `[presspaywall_b2b]` dashboard on `/b2b-dashboard/` to:
 - Monitor total, used, and remaining seat quotas.
 - Add or remove team members.
 - Dispatch single or bulk email invitations.
@@ -208,7 +208,7 @@ Engage different reader segments with specialized promotional slide-ins:
 
 ## 9. User Directory & One-Click CSV Exports
 
-Navigate to **PressPaywall → User Manager** (`admin.php?page=aeropaywall-users`).
+Navigate to **PressPaywall → User Manager** (`admin.php?page=presspaywall-users`).
 
 ### 9.1 Quick CSV Export Toolbar
 Positioned directly above the User Directory table, click any badge for an instant, filtered CSV download:
@@ -255,7 +255,7 @@ All emails are delivered as responsive HTML templates styled with your publicati
 ### 11.1 Configurable Templates & Triggers
 
 | Template | Trigger Event | Editable Fields | Available Placeholders |
-|---|---|---|---|
+|---|---|---|
 | **12a. Welcome Email** | Immediate on account registration | Subject, Banner Title, HTML Body | `{username}`, `{email}`, `{free_limit}`, `{reset_period}`, `{site_title}`, `{site_url}` |
 | **12b. Subscription Receipt** | Immediate on successful payment | Subject, Banner Title, HTML Body | `{username}`, `{email}`, `{invoice_id}`, `{gateway}`, `{amount}`, `{currency}`, `{interval}`, `{expire_date}`, `{site_title}`, `{site_url}` |
 | **12c. Renewal Reminder** | Daily Cron at 30, 14, 7, 3, and 1 day before expiration | Subject, Banner Title, HTML Body | `{username}`, `{email}`, `{days}`, `{expire_date}`, `{renew_url}`, `{site_title}`, `{site_url}` |
@@ -278,15 +278,15 @@ Navigate to **PressPaywall → Reports & Funnels**.
 
 ## 13. Frontend Shortcodes Reference
 
-Embed these shortcodes on pages or templates to render custom subscriber flows (both `presspaywall_*` and legacy `aeropaywall_*` tags are fully supported):
+Embed these shortcodes on pages or templates to render custom subscriber flows:
 
-| Modern Shortcode | Legacy Alias | Purpose | Best Practices |
-|---|---|---|---|
-| `[presspaywall_login]` | `[aeropaywall_login]` | Full-featured reader sign-in form with password visibility toggle and reset links | Use on `/login/`. Redirects logged-in users to `/profile/`. |
-| `[presspaywall_signup]` | `[aeropaywall_signup]` | Registration form with B2C tier selector and B2B organizational inputs | Use on `/signup/`. Supports pre-filled email via `?invite_email=...`. |
-| `[presspaywall_profile]` | `[aeropaywall_profile]` | Reader account portal (Subscription status, Article counter, Notification prefs, Invoices) | Use on `/profile/`. Requires user login. |
-| `[presspaywall_pricing]` | `[aeropaywall_pricing]` | Standalone pricing table with USD/NGN toggles and coupon promo inputs | Use on `/pricing/` or landing pages. |
-| `[presspaywall_b2b]` | `[aeropaywall_b2b]` | Self-service B2B Corporate Portal (Seat counters, invites, domain management) | Use on `/b2b-dashboard/`. Visible to B2B Admins. |
+| Shortcode | Purpose | Best Practices |
+|---|---|---|
+| `[presspaywall_login]` | Full-featured reader sign-in form with password visibility toggle and reset links | Use on `/login/`. Redirects logged-in users to `/profile/`. |
+| `[presspaywall_signup]` | Registration form with B2C tier selector and B2B organizational inputs | Use on `/signup/`. Supports pre-filled email via `?invite_email=...`. |
+| `[presspaywall_profile]` | Reader account portal (Subscription status, Article counter, Notification prefs, Invoices) | Use on `/profile/`. Requires user login. |
+| `[presspaywall_pricing]` | Standalone pricing table with USD/NGN toggles and coupon promo inputs | Use on `/pricing/` or landing pages. |
+| `[presspaywall_b2b]` | Self-service B2B Corporate Portal (Seat counters, invites, domain management) | Use on `/b2b-dashboard/`. Visible to B2B Admins. |
 
 ---
 
@@ -299,11 +299,11 @@ Embed these shortcodes on pages or templates to render custom subscriber flows (
 
 ### 14.2 Clean Uninstallation
 PressPaywall includes a comprehensive `uninstall.php` routine. If the plugin is deleted via the WordPress Admin panel:
-- All custom tables (`*_presspaywall_article_reads`, `*_aeropaywall_article_reads`) are cleanly dropped.
-- All plugin settings and options (`presspaywall_settings`, `aeropaywall_settings`, `presspaywall_discounts`, etc.) are purged.
-- All scheduled CRON hooks (`presspaywall_daily_cron`, `aeropaywall_daily_cron`) are cleared.
-- User metadata keys prefixed with `_presspaywall_` or `_aeropaywall_` are removed, leaving your database lightweight and clutter-free.
+- All custom tables (`*_presspaywall_article_reads`, `*_presspaywall_counters`) are cleanly dropped.
+- All plugin settings and options (`presspaywall_settings`, `presspaywall_discounts`, etc.) are purged.
+- The scheduled CRON hook (`presspaywall_daily_cron`) is cleared.
+- User metadata keys prefixed with `_presspaywall_` are removed, leaving your database lightweight and clutter-free.
 
 ---
 
-*Manual updated for PressPaywall v2.1.0 — Antigravity Engineering*
+*Manual updated for PressPaywall v2.2.0 — Antigravity Engineering*
