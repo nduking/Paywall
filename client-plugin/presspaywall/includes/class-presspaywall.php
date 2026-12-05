@@ -54,6 +54,7 @@ class PressPaywall {
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-counters.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-paywall.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-b2b.php';
+		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-geo.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-emails.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-admin.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-shortcodes.php';
@@ -78,6 +79,7 @@ class PressPaywall {
 		$this->counters->init();
 		$this->paywall->init();
 		$this->b2b->init();
+		PressPaywall_Geo::init();
 		$this->emails->init();
 		$this->admin->init();
 		$this->shortcodes->init();
@@ -102,6 +104,15 @@ class PressPaywall {
 	}
 
 	/**
+	 * Cache-busting version for a bundled asset: plugin version plus the file's modified time,
+	 * so browsers and page caches fetch a changed file instead of serving a stale copy.
+	 */
+	public static function asset_version( $relative_path ) {
+		$mtime = @filemtime( PRESSPAYWALL_PATH . $relative_path );
+		return $mtime ? PRESSPAYWALL_VERSION . '.' . $mtime : PRESSPAYWALL_VERSION;
+	}
+
+	/**
 	 * Enqueue frontend CSS and JS.
 	 */
 	public function enqueue_frontend_assets() {
@@ -109,14 +120,14 @@ class PressPaywall {
 			'presspaywall-frontend-css',
 			PRESSPAYWALL_URL . 'assets/css/frontend.css',
 			array(),
-			PRESSPAYWALL_VERSION
+			self::asset_version( 'assets/css/frontend.css' )
 		);
 
 		wp_enqueue_script(
 			'presspaywall-frontend-js',
 			PRESSPAYWALL_URL . 'assets/js/frontend.js',
 			array( 'jquery' ),
-			PRESSPAYWALL_VERSION,
+			self::asset_version( 'assets/js/frontend.js' ),
 			true
 		);
 
@@ -173,7 +184,7 @@ class PressPaywall {
 			'presspaywall-admin-css',
 			PRESSPAYWALL_URL . 'assets/css/admin.css',
 			array(),
-			PRESSPAYWALL_VERSION
+			self::asset_version( 'assets/css/admin.css' )
 		);
 
 		wp_enqueue_script(
@@ -188,7 +199,7 @@ class PressPaywall {
 			'presspaywall-admin-js',
 			PRESSPAYWALL_URL . 'assets/js/admin.js',
 			array( 'jquery', 'chart-js' ),
-			PRESSPAYWALL_VERSION,
+			self::asset_version( 'assets/js/admin.js' ),
 			true
 		);
 
@@ -198,7 +209,7 @@ class PressPaywall {
 				'presspaywall-frontend-css',
 				PRESSPAYWALL_URL . 'assets/css/frontend.css',
 				array(),
-				PRESSPAYWALL_VERSION
+				self::asset_version( 'assets/css/frontend.css' )
 			);
 		}
 	}

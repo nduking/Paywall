@@ -130,6 +130,9 @@ class PressPaywall_Gateways {
 		if ( empty( $currency ) ) {
 			$currency = self::normalize_currency( isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD' ) ?: 'USD';
 		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$currency = PressPaywall_Geo::currency(); // Geo-pricing decides, not the form.
+		}
 		$is_ngn = ( strtoupper( $currency ) === 'NGN' );
 
 		$price = $is_ngn ? 7999.0 : 9.99;
@@ -252,27 +255,32 @@ class PressPaywall_Gateways {
 		do_action( 'presspaywall_subscription_activated', $user_id, $expire_timestamp, $gateway, $subscription_id );
 
 		// Update financial logs for dashboard
-		self::log_revenue( $gateway, $price );
+		self::log_revenue( $gateway, $price, $currency );
 	}
 
 	/**
-	 * Record successful transactions for analytics dashboard.
+	 * Record successful transactions for the analytics dashboard: a daily tally per gateway and per currency.
+	 * Amounts in different currencies are never added together.
 	 */
-	private static function log_revenue( $gateway, $price ) {
+	private static function log_revenue( $gateway, $price, $currency = '' ) {
 		$billing_stats = get_option( 'presspaywall_billing_stats', array() );
 		$today         = date( 'Y-m-d' );
+		$currency      = self::normalize_currency( $currency ) ? self::normalize_currency( $currency ) : 'USD';
+		$gateway       = sanitize_key( $gateway );
 
-		if ( ! isset( $billing_stats[ $today ] ) ) {
-			$billing_stats[ $today ] = array( 'revenue' => 0.0, 'stripe' => 0, 'paypal' => 0 );
+		if ( ! isset( $billing_stats[ $today ] ) || ! is_array( $billing_stats[ $today ] ) ) {
+			$billing_stats[ $today ] = array();
 		}
-
-		$billing_stats[ $today ]['revenue'] += $price;
-
-		if ( $gateway === 'stripe' ) {
-			$billing_stats[ $today ]['stripe']++;
-		} elseif ( $gateway === 'paypal' ) {
-			$billing_stats[ $today ]['paypal']++;
+		$day =& $billing_stats[ $today ];
+		if ( ! isset( $day['by_currency'] ) ) {
+			$day['by_currency'] = array();
 		}
+		if ( ! isset( $day['sales'] ) ) {
+			$day['sales'] = array();
+		}
+		$day['by_currency'][ $currency ] = ( isset( $day['by_currency'][ $currency ] ) ? (float) $day['by_currency'][ $currency ] : 0.0 ) + (float) $price;
+		$day['sales'][ $gateway ]        = ( isset( $day['sales'][ $gateway ] ) ? (int) $day['sales'][ $gateway ] : 0 ) + 1;
+		unset( $day );
 
 		// Keep only last 30 days
 		if ( count( $billing_stats ) > 30 ) {
@@ -281,6 +289,7 @@ class PressPaywall_Gateways {
 		}
 
 		update_option( 'presspaywall_billing_stats', $billing_stats );
+		delete_transient( 'presspaywall_revenue_summary' );
 	}
 
 	/**
@@ -517,6 +526,13 @@ class PressPaywall_Gateways {
 			$coupon = sanitize_text_field( wp_unslash( $_COOKIE['ap_discount_code'] ) );
 		}
 
+		// Geo-pricing: visitors outside Nigeria are charged in US dollars. A Naira payment from abroad
+		// means the checkout was bypassed; it is not applied (logged for review/refund).
+		if ( ! PressPaywall_Geo::payment_currency_allowed( $paid_currency ) ) {
+			self::log_payment_review( $gateway, $reference, $user_id, sprintf( 'Refused %s payment from %s: visitors outside Nigeria pay in USD. Refund if collected.', $paid_currency, PressPaywall_Geo::visitor_country() ) );
+			wp_send_json_error( array( 'message' => 'Payments from outside Nigeria are charged in US dollars. This payment was made in Naira and has not been applied; please contact support with reference ' . $reference . ' for a refund.' ) );
+		}
+
 		$seats = ( 'b2b' === $plan_tier ) ? self::get_requested_b2b_seats( $user_id ) : 0;
 		$quote = self::get_plan_quote( $user_id, $plan_tier, $paid_currency, $coupon, $seats );
 
@@ -555,6 +571,10 @@ class PressPaywall_Gateways {
 		}
 		if ( '' === $currency ) {
 			$currency = 'USD';
+		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$currency = PressPaywall_Geo::currency(); // Charge in the visitor's geo currency.
+			update_user_meta( $user_id, '_presspaywall_billing_currency', $currency );
 		}
 
 		$plan_tier = sanitize_key( $plan_tier );
@@ -930,7 +950,7 @@ class PressPaywall_Gateways {
 		);
 		update_user_meta( $user_id, '_presspaywall_subscription_history', $history );
 
-		self::log_revenue( 'stripe', $amount );
+		self::log_revenue( 'stripe', $amount, isset( $invoice['currency'] ) ? $invoice['currency'] : '' );
 		do_action( 'presspaywall_subscription_renewed', $user_id, $new_expire, 'stripe', $sub_id );
 
 		return new WP_REST_Response( array( 'status' => 'renewed' ), 200 );
@@ -1261,6 +1281,9 @@ class PressPaywall_Gateways {
 		$currency = isset( $_POST['currency'] ) ? self::normalize_currency( wp_unslash( $_POST['currency'] ) ) : '';
 		if ( '' === $currency ) {
 			$currency = self::normalize_currency( get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ) ?: 'USD';
+		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$currency = PressPaywall_Geo::currency();
 		}
 		$plan_tier = isset( $_POST['plan_tier'] ) ? sanitize_key( wp_unslash( $_POST['plan_tier'] ) ) : 'monthly';
 		$seats     = ( 'b2b' === $plan_tier ) ? self::get_requested_b2b_seats( $user_id ) : 0;

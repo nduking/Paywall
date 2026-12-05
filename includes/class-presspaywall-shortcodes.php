@@ -304,11 +304,12 @@ class PressPaywall_Shortcodes {
 				<p class="presspaywall-form-subtitle">Register to unlock your articles and join our premium ecosystem.</p>
 
 				<!-- Currency Switcher -->
-				<div class="presspaywall-currency-switcher">
+				<?php $ap_geo_currency = PressPaywall_Geo::currency(); ?>
+				<div class="presspaywall-currency-switcher"<?php echo PressPaywall_Geo::currency_locked() ? ' style="display:none"' : ''; ?>>
 					<label for="ap_currency_select">Currency:</label>
-					<select id="ap_currency_select" name="ap_currency">
-						<option value="NGN">NGN (&#8358;)</option>
-						<option value="USD">USD ($)</option>
+					<select id="ap_currency_select" name="ap_currency"<?php echo PressPaywall_Geo::currency_locked() ? ' data-locked="1"' : ''; ?>>
+						<?php if ( ! PressPaywall_Geo::currency_locked() || 'NGN' === $ap_geo_currency ) : ?><option value="NGN">NGN (&#8358;)</option><?php endif; ?>
+						<?php if ( ! PressPaywall_Geo::currency_locked() || 'USD' === $ap_geo_currency ) : ?><option value="USD">USD ($)</option><?php endif; ?>
 					</select>
 				</div>
 
@@ -363,17 +364,24 @@ class PressPaywall_Shortcodes {
 				<!-- Panel: Individual Reader -->
 				<div id="ap-signup-tab-individual" class="ap-signup-tab-panel active">
 					<div class="presspaywall-field-group">
-						<label for="ap_b2c_tier">Select Plan Tier</label>
-						<select name="ap_b2c_tier" id="ap_b2c_tier" class="b2c-package-selector" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 600; color: #0f172a; font-family: inherit; font-size: 14px; background-color: #ffffff; cursor: pointer; transition: border-color 0.15s ease;">
-							<?php foreach ( $enabled_tiers as $tkey => $tinfo ) : 
-								$price_usd = $tinfo['price'];
-								$price_ngn = isset( $settings[ 'b2c_ngn_price_' . $tkey ] ) ? $settings[ 'b2c_ngn_price_' . $tkey ] : $price_usd * 800;
+						<span class="presspaywall-field-label" id="ap_b2c_tier_label">Select Plan Tier</span>
+						<?php
+						// Radio cards instead of a <select>: native dropdown menus can't be styled and render
+						// oversized and grey on macOS. Same field name/values, so form handling is unchanged.
+						?>
+						<div class="presspaywall-radio-cards b2c-package-selector" role="radiogroup" aria-labelledby="ap_b2c_tier_label">
+							<?php foreach ( $enabled_tiers as $tkey => $tinfo ) :
+								$price_usd = (float) $tinfo['price'];
+								$price_ngn = isset( $settings[ 'b2c_ngn_price_' . $tkey ] ) ? (float) $settings[ 'b2c_ngn_price_' . $tkey ] : $price_usd * 800;
+								$is_default = ( $tkey === $default_tier );
 								?>
-								<option value="<?php echo esc_attr( $tkey ); ?>" <?php selected( $tkey, $default_tier ); ?> data-price-usd="<?php echo $price_usd; ?>" data-price-ngn="<?php echo $price_ngn; ?>" data-label="<?php echo esc_attr( $tinfo['label'] ); ?>">
-									<?php echo esc_html( $tinfo['label'] ); ?> - $<?php echo number_format( $price_usd, 2 ); ?>
-								</option>
+								<label class="presspaywall-radio-card<?php echo $is_default ? ' active' : ''; ?>">
+									<input type="radio" name="ap_b2c_tier" value="<?php echo esc_attr( $tkey ); ?>" <?php checked( $is_default ); ?>>
+									<span class="presspaywall-radio-card-label"><?php echo esc_html( $tinfo['label'] ); ?></span>
+									<span class="b2c-price-display" data-price-usd="<?php echo esc_attr( $price_usd ); ?>" data-price-ngn="<?php echo esc_attr( $price_ngn ); ?>"><span class="currency-symbol">$</span><span class="price-val"><?php echo esc_html( number_format( $price_usd, 2 ) ); ?></span></span>
+								</label>
 							<?php endforeach; ?>
-						</select>
+						</div>
 					</div>
 				</div>
 
@@ -465,12 +473,15 @@ class PressPaywall_Shortcodes {
 		$user    = get_userdata( $user_id );
 
 		$settings     = get_option( 'presspaywall_settings', array() );
-		$b2c_currency = isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD';
-		$b2c_symbol   = ( $b2c_currency === 'EUR' ) ? '&euro;' : ( ( $b2c_currency === 'GBP' ) ? '&pound;' : '$' );
+		$b2c_currency = PressPaywall_Geo::currency( $settings );
+		$b2c_symbol   = esc_html( PressPaywall_Geo::symbol( $b2c_currency ) );
 		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
 		$b2b_cycle    = isset( $settings['b2b_plan_cycle'] ) ? $settings['b2b_plan_cycle'] : 'monthly';
 		$stripe_pub   = isset( $settings['stripe_publishable_key'] ) ? trim( $settings['stripe_publishable_key'] ) : '';
 		$paypal_cid   = isset( $settings['paypal_client_id'] ) ? trim( $settings['paypal_client_id'] ) : '';
+		if ( 'NGN' === PressPaywall_Geo::currency( $settings ) ) {
+			$paypal_cid = ''; // PayPal does not support Naira.
+		}
 		$paystack_pub = isset( $settings['paystack_public_key'] ) ? trim( $settings['paystack_public_key'] ) : '';
 		$paystack_on  = isset( $settings['paystack_enabled'] ) ? (int) $settings['paystack_enabled'] : 0;
 		$flw_pub      = isset( $settings['flutterwave_public_key'] ) ? trim( $settings['flutterwave_public_key'] ) : '';
@@ -752,8 +763,8 @@ class PressPaywall_Shortcodes {
 									<input type="text" name="user_phone" id="user_phone" value="<?php echo esc_attr( $phone ); ?>" placeholder="+1 (555) 000-0000">
 								</div>
 
-								<?php if ( ! $has_stripe_portal ) : ?>
-									<!-- Only show mockup card fields if Stripe portal is not active -->
+								<?php if ( ! $has_stripe_portal && PressPaywall_Gateways::mock_payments_enabled() ) : ?>
+									<!-- Test mode only: never ask real readers for card numbers / CVVs (card data belongs with the payment gateway) -->
 									<div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
 										<h5 style="margin-top: 0; font-size: 13px; color: #334155; font-weight: 700;">💳 Mock Payment Card</h5>
 										<p class="section-desc" style="margin-bottom: 12px !important;">Specify mock credit details to simulate local card updates.</p>
@@ -909,7 +920,7 @@ class PressPaywall_Shortcodes {
 										<p class="section-desc" style="margin-bottom: 20px;">Establish a corporate group account to purchase wholesale seats for your organization and whitelist your domains.</p>
 										
 										<div class="checkout-pricing-box" style="background: rgba(99, 102, 241, 0.04); border-color: rgba(99, 102, 241, 0.25); margin: 20px 0; padding: 15px; border-radius: 12px; border: 1px solid;">
-											<span class="price-amount" id="upgrade-b2b-price-amount" style="color: #6366f1; font-size: 28px; font-weight: 800;" data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>" data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"><?php echo $b2c_symbol . number_format( $b2b_price, 2 ); ?></span>
+											<span class="price-amount" id="upgrade-b2b-price-amount" style="color: #6366f1; font-size: 28px; font-weight: 800;" data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>" data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"><?php echo $b2c_symbol . number_format( ( 'NGN' === strtoupper( $b2c_currency ) && isset( $settings['b2b_ngn_plan_price'] ) ) ? (float) $settings['b2b_ngn_plan_price'] : ( 'NGN' === strtoupper( $b2c_currency ) ? 39999.0 : $b2b_price ), 2 ); ?></span>
 											<span class="price-cycle" style="font-size: 14px; color: #64748b;">/ <?php echo ucfirst( $b2b_cycle ); ?> per seat</span>
 										</div>
 
@@ -975,7 +986,7 @@ class PressPaywall_Shortcodes {
 													<?php wp_nonce_field( 'ap_stripe_nonce', 'ap_nonce' ); ?>
 													<input type="hidden" name="ap_action" value="stripe_checkout">
 													<input type="hidden" name="ap_plan_tier" value="b2b">
-													<input type="hidden" class="ap-form-selected-currency" name="ap_currency" value="USD">
+													<input type="hidden" class="ap-form-selected-currency" name="ap_currency" value="<?php echo esc_attr( $b2c_currency ); ?>">
 													<input type="hidden" name="ap_company" class="b2b-up-company-hid">
 													<input type="hidden" name="ap_b2b_domains" class="b2b-up-domains-hid">
 													<input type="hidden" name="ap_b2b_seats" class="b2b-up-seats-hid" value="10">
@@ -1025,7 +1036,7 @@ class PressPaywall_Shortcodes {
 											function updateUpgradeCalculator() {
 												var $config = $('#b2b-upgrade-calc-config');
 												if ($config.length === 0) return;
-												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												var currency = $('#ap_pricing_currency_select').val() || '<?php echo esc_js( PressPaywall_Geo::currency() ); ?>';
 												var isNgn = currency === 'NGN';
 												var pricePerSeat = isNgn ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
 												var threshold = parseInt($config.data('threshold')) || 10;
@@ -1083,7 +1094,7 @@ class PressPaywall_Shortcodes {
 												}
 												var domains = $('#ap_upgrade_b2b_domains').val();
 												var seats = $('#ap_b2b_upgrade_seats').val();
-												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												var currency = $('#ap_pricing_currency_select').val() || '<?php echo esc_js( PressPaywall_Geo::currency() ); ?>';
 												
 												$(this).find('.b2b-up-company-hid').val(company);
 												$(this).find('.b2b-up-domains-hid').val(domains);
@@ -1102,7 +1113,7 @@ class PressPaywall_Shortcodes {
 												}
 												var domains = $('#ap_upgrade_b2b_domains').val();
 												var seats = $('#ap_b2b_upgrade_seats').val();
-												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												var currency = $('#ap_pricing_currency_select').val() || '<?php echo esc_js( PressPaywall_Geo::currency() ); ?>';
 												
 												var $config = $('#b2b-upgrade-calc-config');
 												var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
@@ -1173,7 +1184,7 @@ class PressPaywall_Shortcodes {
 												}
 												var domains = $('#ap_upgrade_b2b_domains').val();
 												var seats = $('#ap_b2b_upgrade_seats').val();
-												var currency = $('#ap_pricing_currency_select').val() || 'USD';
+												var currency = $('#ap_pricing_currency_select').val() || '<?php echo esc_js( PressPaywall_Geo::currency() ); ?>';
 												
 												var $config = $('#b2b-upgrade-calc-config');
 												var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
@@ -1250,7 +1261,7 @@ class PressPaywall_Shortcodes {
 															}
 															var domains = $('#ap_upgrade_b2b_domains').val();
 															var seats = $('#ap_b2b_upgrade_seats').val();
-															var currency = $('#ap_pricing_currency_select').val() || 'USD';
+															var currency = $('#ap_pricing_currency_select').val() || '<?php echo esc_js( PressPaywall_Geo::currency() ); ?>';
 															
 															var $config = $('#b2b-upgrade-calc-config');
 															var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
@@ -1784,7 +1795,7 @@ class PressPaywall_Shortcodes {
 			update_user_meta( $user_id, '_presspaywall_plan_tier', $plan_tier );
 
 			// Save selected currency
-			$selected_currency = isset( $_POST['ap_currency'] ) ? sanitize_text_field( $_POST['ap_currency'] ) : 'USD';
+			$selected_currency = PressPaywall_Geo::currency_locked() ? PressPaywall_Geo::currency() : ( isset( $_POST['ap_currency'] ) ? sanitize_text_field( $_POST['ap_currency'] ) : 'USD' );
 			update_user_meta( $user_id, '_presspaywall_billing_currency', $selected_currency );
 
 			// Track conversion source post
@@ -1847,7 +1858,7 @@ class PressPaywall_Shortcodes {
 			PressPaywall_Gateways::save_pending_b2b( $user_id, $company, $raw_domains, $seats );
 
 			// Save selected currency
-			$selected_currency = PressPaywall_Gateways::normalize_currency( isset( $_POST['ap_currency'] ) ? $_POST['ap_currency'] : '' );
+			$selected_currency = PressPaywall_Geo::currency_locked() ? PressPaywall_Geo::currency() : PressPaywall_Gateways::normalize_currency( isset( $_POST['ap_currency'] ) ? $_POST['ap_currency'] : '' );
 			update_user_meta( $user_id, '_presspaywall_billing_currency', $selected_currency ? $selected_currency : 'USD' );
 
 			// Track conversion source post
@@ -1968,6 +1979,9 @@ class PressPaywall_Shortcodes {
 
 			$plan_tier = isset( $_POST['ap_plan_tier'] ) ? sanitize_key( $_POST['ap_plan_tier'] ) : 'monthly';
 			$currency  = isset( $_POST['ap_currency'] ) ? strtoupper( sanitize_key( $_POST['ap_currency'] ) ) : '';
+			if ( PressPaywall_Geo::currency_locked() ) {
+				$currency = PressPaywall_Geo::currency(); // Geo-pricing decides, not the form.
+			}
 			if ( in_array( $currency, array( 'USD', 'NGN' ) ) ) {
 				update_user_meta( $user_id, '_presspaywall_billing_currency', $currency );
 			}
@@ -2062,11 +2076,11 @@ class PressPaywall_Shortcodes {
 			// Update custom metadata
 			update_user_meta( $user_id, '_presspaywall_phone', $phone );
 
-			// Process mock card details if entered
+			// Process mock card details if entered (test mode only)
 			$card_number = isset( $_POST['card_number'] ) ? sanitize_text_field( preg_replace( '/\s+/', '', $_POST['card_number'] ) ) : '';
 			$card_expiry = isset( $_POST['card_expiry'] ) ? sanitize_text_field( $_POST['card_expiry'] ) : '';
 
-			if ( ! empty( $card_number ) ) {
+			if ( ! empty( $card_number ) && PressPaywall_Gateways::mock_payments_enabled() ) {
 				// Basic brand guessing
 				$brand = 'card';
 				$first_char = substr( $card_number, 0, 1 );
@@ -2455,8 +2469,9 @@ class PressPaywall_Shortcodes {
 		$settings = get_option( 'presspaywall_settings', array() );
 
 		// Load B2C configurations
-		$b2c_currency = isset( $settings['b2c_currency'] ) ? strtoupper( $settings['b2c_currency'] ) : 'USD';
-		$b2c_symbol   = ( $b2c_currency === 'EUR' ) ? '&euro;' : ( ( $b2c_currency === 'GBP' ) ? '&pound;' : '$' );
+		// Visitor's currency: geo-priced (Nigeria NGN, elsewhere USD) when enabled, else the site default.
+		$b2c_currency = PressPaywall_Geo::currency( $settings );
+		$b2c_symbol   = esc_html( PressPaywall_Geo::symbol( $b2c_currency ) );
 		
 		$b2c_title    = isset( $settings['b2c_plan_title'] ) ? esc_html( $settings['b2c_plan_title'] ) : 'Individual Premium';
 		$b2c_desc     = isset( $settings['b2c_plan_desc'] ) ? esc_html( $settings['b2c_plan_desc'] ) : 'Unlock unlimited bypass access to all metered content.';
@@ -2500,6 +2515,9 @@ class PressPaywall_Shortcodes {
 		$tier_keys     = array_keys( $enabled_tiers );
 		$default_tier  = in_array( 'monthly', $tier_keys ) ? 'monthly' : $tier_keys[0];
 		$default_price = $enabled_tiers[ $default_tier ]['price'];
+		if ( 'NGN' === $b2c_currency && isset( $settings[ 'b2c_ngn_price_' . $default_tier ] ) ) {
+			$default_price = (float) $settings[ 'b2c_ngn_price_' . $default_tier ];
+		}
 
 		// Load B2B configurations
 		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
@@ -2511,6 +2529,9 @@ class PressPaywall_Shortcodes {
 
 		$stripe_pub   = isset( $settings['stripe_publishable_key'] ) ? trim( $settings['stripe_publishable_key'] ) : '';
 		$paypal_cid   = isset( $settings['paypal_client_id'] ) ? trim( $settings['paypal_client_id'] ) : '';
+		if ( 'NGN' === PressPaywall_Geo::currency( $settings ) ) {
+			$paypal_cid = ''; // PayPal does not support Naira.
+		}
 		$paystack_pub = isset( $settings['paystack_public_key'] ) ? trim( $settings['paystack_public_key'] ) : '';
 		$paystack_on  = isset( $settings['paystack_enabled'] ) ? (int) $settings['paystack_enabled'] : 0;
 		$flw_pub      = isset( $settings['flutterwave_public_key'] ) ? trim( $settings['flutterwave_public_key'] ) : '';
@@ -2549,12 +2570,13 @@ class PressPaywall_Shortcodes {
 					<h4><?php echo $b2c_title; ?></h4>
 					<p class="section-desc"><?php echo $b2c_desc; ?></p>
 
-					<!-- Currency Switcher -->
-					<div class="presspaywall-currency-switcher" style="margin-bottom: 15px; text-align: center;">
+					<!-- Currency Switcher (locked to the visitor's currency when geo-pricing is on) -->
+					<?php $ap_saved_currency = PressPaywall_Geo::currency_locked() ? $b2c_currency : get_user_meta( $user_id, '_presspaywall_billing_currency', true ); ?>
+					<div class="presspaywall-currency-switcher" style="margin-bottom: 15px; text-align: center;<?php echo PressPaywall_Geo::currency_locked() ? ' display:none;' : ''; ?>">
 						<label for="ap_pricing_currency_select" style="font-weight: 600; font-size: 12px; color: #475569; margin-right: 8px;">Currency:</label>
-						<select id="ap_pricing_currency_select" name="ap_pricing_currency" data-saved="<?php echo esc_attr( get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ); ?>" style="padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; color: #0f172a; cursor: pointer; outline: none; background-color: #ffffff;">
-							<option value="USD" <?php selected( get_user_meta( $user_id, '_presspaywall_billing_currency', true ), 'USD' ); ?>>USD ($)</option>
-							<option value="NGN" <?php selected( get_user_meta( $user_id, '_presspaywall_billing_currency', true ), 'NGN' ); ?>>NGN (₦)</option>
+						<select id="ap_pricing_currency_select" name="ap_pricing_currency" data-saved="<?php echo esc_attr( $ap_saved_currency ); ?>"<?php echo PressPaywall_Geo::currency_locked() ? ' data-locked="1"' : ''; ?> style="padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; color: #0f172a; cursor: pointer; outline: none; background-color: #ffffff;">
+							<?php if ( ! PressPaywall_Geo::currency_locked() || 'USD' === $b2c_currency ) : ?><option value="USD" <?php selected( $ap_saved_currency, 'USD' ); ?>>USD ($)</option><?php endif; ?>
+							<?php if ( ! PressPaywall_Geo::currency_locked() || 'NGN' === $b2c_currency ) : ?><option value="NGN" <?php selected( $ap_saved_currency, 'NGN' ); ?>>NGN (₦)</option><?php endif; ?>
 						</select>
 					</div>
 
@@ -2804,7 +2826,7 @@ class PressPaywall_Shortcodes {
 					<p class="section-desc"><?php echo $b2b_desc; ?></p>
 					
 					<div class="checkout-pricing-box" style="background: rgba(99, 102, 241, 0.04); border-color: rgba(99, 102, 241, 0.25);">
-						<span class="price-amount" id="b2b-price-amount" style="color: #6366f1;" data-price-usd="<?php echo esc_attr( $b2b_price ); ?>" data-price-ngn="<?php echo esc_attr( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 ); ?>"><?php echo $b2c_symbol . number_format( $b2b_price, 2 ); ?></span>
+						<span class="price-amount" id="b2b-price-amount" style="color: #6366f1;" data-price-usd="<?php echo esc_attr( $b2b_price ); ?>" data-price-ngn="<?php echo esc_attr( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 ); ?>"><?php echo $b2c_symbol . number_format( ( 'NGN' === strtoupper( $b2c_currency ) && isset( $settings['b2b_ngn_plan_price'] ) ) ? (float) $settings['b2b_ngn_plan_price'] : ( 'NGN' === strtoupper( $b2c_currency ) ? 39999.0 : $b2b_price ), 2 ); ?></span>
 						<span class="price-cycle">/ <?php echo ucfirst( $b2b_cycle ); ?></span>
 					</div>
 

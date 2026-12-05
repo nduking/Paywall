@@ -1127,6 +1127,46 @@
 	color: #0f172a;
 }
 
+/* Sign-up form: compact plan cards (replaces the native dropdown) */
+#presspaywall-signup-form .presspaywall-radio-cards.b2c-package-selector {
+	gap: 8px;
+	margin: 8px 0 4px;
+}
+
+#presspaywall-signup-form .presspaywall-radio-cards.b2c-package-selector .presspaywall-radio-card {
+	padding: 12px 14px;
+	border-radius: 10px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #0f172a;
+	margin: 0;
+	gap: 0;
+}
+
+#presspaywall-signup-form .presspaywall-radio-cards.b2c-package-selector input[type="radio"] {
+	margin: 0 10px 0 0;
+	flex-shrink: 0;
+}
+
+#presspaywall-signup-form .b2c-price-display {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	padding-left: 12px;
+}
+
+.presspaywall-radio-cards.b2c-package-selector .presspaywall-radio-card:focus-within {
+	outline: 2px solid #3b82f6;
+	outline-offset: 2px;
+}
+
+.presspaywall-field-label {
+	display: block;
+	font-size: 13px;
+	font-weight: 600;
+	color: #475569;
+	margin-bottom: 6px;
+}
+
 /* B2B seats calculator styling */
 .b2b-calculator-card {
 	background: #f8fafc;

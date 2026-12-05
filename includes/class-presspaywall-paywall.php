@@ -118,6 +118,63 @@ class PressPaywall_Paywall {
 	}
 
 	/**
+	 * Cloudflare's published edge ranges (https://www.cloudflare.com/ips/, checked 2026-12-03).
+	 * Override with the presspaywall_cloudflare_ranges filter if Cloudflare adds ranges.
+	 */
+	const CLOUDFLARE_RANGES = array(
+		'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+		'108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+		'162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+		'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+		'2a06:98c0::/29', '2c0f:f248::/32',
+	);
+
+	/**
+	 * Whether this request really reached the site through Cloudflare (so Cloudflare's own
+	 * headers, such as CF-IPCountry, can be trusted). Sites behind a Cloudflare Tunnel can
+	 * define( 'PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL', true ) to trust loopback/private addresses.
+	 */
+	public static function request_is_from_cloudflare() {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
+		if ( ! filter_var( $remote, FILTER_VALIDATE_IP ) ) {
+			return false;
+		}
+		if ( defined( 'PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL' ) && PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL
+			&& ! filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+			return true;
+		}
+		foreach ( (array) apply_filters( 'presspaywall_cloudflare_ranges', self::CLOUDFLARE_RANGES ) as $cidr ) {
+			if ( self::ip_in_cidr( $remote, $cidr ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * IPv4/IPv6 CIDR match.
+	 */
+	private static function ip_in_cidr( $ip, $cidr ) {
+		$parts   = explode( '/', (string) $cidr, 2 );
+		$ip_bin  = @inet_pton( $ip );
+		$net_bin = @inet_pton( $parts[0] );
+		if ( false === $ip_bin || false === $net_bin || strlen( $ip_bin ) !== strlen( $net_bin ) ) {
+			return false;
+		}
+		$bits      = isset( $parts[1] ) ? (int) $parts[1] : strlen( $ip_bin ) * 8;
+		$full      = intdiv( $bits, 8 );
+		$remainder = $bits % 8;
+		if ( substr( $ip_bin, 0, $full ) !== substr( $net_bin, 0, $full ) ) {
+			return false;
+		}
+		if ( 0 === $remainder ) {
+			return true;
+		}
+		$mask = chr( ( 0xFF << ( 8 - $remainder ) ) & 0xFF );
+		return ( $ip_bin[ $full ] & $mask ) === ( $net_bin[ $full ] & $mask );
+	}
+
+	/**
 	 * Forward-confirmed reverse DNS check for a crawler IP.
 	 */
 	private function verify_crawler_ip( $ip, $suffixes ) {
@@ -418,6 +475,10 @@ class PressPaywall_Paywall {
 			$this->record_post_view( $post_id );
 			return;
 		}
+
+		// A blocked page load is still a page view for the dashboard (the paywall counts it as "blocked" too),
+		// otherwise the blocked/views ratio can exceed 100%. It does not touch the reader's meter.
+		$this->increment_view_stat( is_user_logged_in() );
 
 		// Free allowance used up and nothing left to unlock (no registration/profile step): go to plans.
 		if ( is_user_logged_in() && 'subscribe' === $this->get_lock_stage( $post_id ) ) {
@@ -1366,6 +1427,9 @@ class PressPaywall_Paywall {
 		if ( $tz === 'Africa/Lagos' ) {
 			$selected_currency = 'NGN';
 		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$selected_currency = PressPaywall_Geo::currency();
+		}
 		update_user_meta( $user_id, '_presspaywall_billing_currency', $selected_currency );
 
 		// Auto sign-in
@@ -1511,7 +1575,8 @@ class PressPaywall_Paywall {
 				'content'         => $this->render_full_content( $post ),
 			) );
 		} else {
-			// Re-increment blocked stat
+			// Count the page view and the block (the meter itself is untouched)
+			$this->increment_view_stat( is_user_logged_in() );
 			$this->increment_blocked_stat();
 			wp_send_json_success( array(
 				'allowed'      => false,

@@ -89,6 +89,17 @@
 	letter-spacing: -0.5px;
 }
 
+/* Second currency (USD) under the Naira headline, shown only when there are USD payments */
+.stat-card .presspaywall-revenue-secondary {
+	font-size: 18px;
+	font-weight: 600;
+	color: #475569;
+	line-height: 1.3;
+	margin: 4px 0 10px;
+	letter-spacing: -0.25px;
+	font-variant-numeric: tabular-nums;
+}
+
 .stat-sub {
 	font-size: 11px;
 	color: #475569;

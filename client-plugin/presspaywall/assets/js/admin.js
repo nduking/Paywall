@@ -28,14 +28,34 @@ jQuery(document).ready(function($) {
 	);
 
 	// 3. Tab switcher for settings page
-	$('.settings-tabs-nav .tab-btn').on('click', function() {
-		var targetTab = $(this).data('tab');
+	function showSettingsTab(targetTab) {
+		var $btn = $('.settings-tabs-nav .tab-btn[data-tab="' + targetTab + '"]');
+		if (!$btn.length || !$('#tab-' + targetTab).length) {
+			return false;
+		}
 		$('.settings-tabs-nav .tab-btn').removeClass('active');
-		$(this).addClass('active');
+		$btn.addClass('active');
 
 		$('.tab-content').removeClass('active');
 		$('#tab-' + targetTab).addClass('active');
+		return true;
+	}
+
+	$('.settings-tabs-nav .tab-btn').on('click', function() {
+		var targetTab = $(this).data('tab');
+		if (showSettingsTab(targetTab)) {
+			// Remember it so saving (a full page reload) comes back to the same tab.
+			try { sessionStorage.setItem('presspaywall_settings_tab', targetTab); } catch (e) {}
+		}
 	});
+
+	if ($('.settings-tabs-nav').length) {
+		var savedTab = null;
+		try { savedTab = sessionStorage.getItem('presspaywall_settings_tab'); } catch (e) {}
+		if (savedTab) {
+			showSettingsTab(savedTab);
+		}
+	}
 
 	// 4. WordPress Media Library Uploader for Promo Banner (Generalized)
 	$(document).on('click', '[id^="presspaywall_upload_banner_btn"]', function(e) {

@@ -19,6 +19,12 @@ define( 'PRESSPAYWALL_VERSION', '2.2.0' );
 define( 'PRESSPAYWALL_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PRESSPAYWALL_URL', plugin_dir_url( __FILE__ ) );
 
+// Geo-pricing for this site: visitors in Nigeria see and pay in Naira (NGN); everyone outside
+// Nigeria sees and pays in US dollars. Unknown location defaults to Naira. See PressPaywall_Geo.
+if ( ! defined( 'PRESSPAYWALL_GEO_PRICING' ) ) {
+	define( 'PRESSPAYWALL_GEO_PRICING', true );
+}
+
 // Require the main class file
 require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall.php';
 

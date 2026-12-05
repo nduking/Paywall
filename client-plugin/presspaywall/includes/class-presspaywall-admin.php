@@ -13,7 +13,41 @@ class PressPaywall_Admin {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_admin_pages' ) );
 		add_action( 'admin_init', array( $this, 'register_settings_options' ) );
+		add_action( 'admin_init', array( $this, 'handle_file_downloads' ), 1 );
 		add_action( 'wp_dashboard_setup', array( $this, 'register_b2b_dashboard_widget' ) );
+	}
+
+	/**
+	 * Serve CSV downloads before WordPress prints any admin HTML.
+	 *
+	 * The export code lives in the page render callbacks, but by the time those run the admin header
+	 * and menu have already been sent, so the file could never be delivered (and the CSV landed at
+	 * the bottom of a truncated admin page). Download requests are routed here instead; each export
+	 * branch sends its own headers and exits, and its nonce/capability checks still apply.
+	 */
+	public function handle_file_downloads() {
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( 0 !== strpos( $page, 'presspaywall' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$post_action    = isset( $_POST['ap_admin_action'] ) ? sanitize_key( wp_unslash( $_POST['ap_admin_action'] ) ) : '';
+		$export_actions = array( 'export_users', 'export_funnel', 'export_top_reads', 'export_channels' );
+		$is_export      = in_array( $post_action, $export_actions, true )
+			|| ( isset( $_GET['action'] ) && 'export_users' === $_GET['action'] );
+
+		if ( $is_export ) {
+			ob_start();
+			$this->render_admin_users(); // Its export branches run first and exit.
+			ob_end_clean();
+			return;
+		}
+
+		if ( 'presspaywall-import' === $page && isset( $_GET['download_template'] ) && '1' === $_GET['download_template'] ) {
+			ob_start();
+			$this->render_admin_import(); // Exits after sending the template.
+			ob_end_clean();
+		}
 	}
 
 	/**
@@ -116,6 +150,103 @@ class PressPaywall_Admin {
 	}
 
 	/**
+	 * Revenue totals from every buyer's payment history, kept separate per currency (NGN and USD are never
+	 * added together). Cached briefly; a new payment clears the cache.
+	 *
+	 * @return array {
+	 *     gross, last30, mrr: array( 'NGN' => float, 'USD' => float ),
+	 *     sales: array( gateway => count ), paying_active: int, show_usd: bool
+	 * }
+	 */
+	private function get_revenue_summary() {
+		$cached = get_transient( 'presspaywall_revenue_summary' );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		$now     = time();
+		$since30 = $now - 30 * DAY_IN_SECONDS;
+		$summary = array(
+			'gross'         => array( 'NGN' => 0.0, 'USD' => 0.0 ),
+			'last30'        => array( 'NGN' => 0.0, 'USD' => 0.0 ),
+			'mrr'           => array( 'NGN' => 0.0, 'USD' => 0.0 ),
+			'sales'         => array(),
+			'paying_active' => 0,
+			'show_usd'      => false,
+		);
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT h.user_id, h.meta_value AS history, e.meta_value AS expire
+				 FROM {$wpdb->usermeta} h
+				 LEFT JOIN {$wpdb->usermeta} e ON e.user_id = h.user_id AND e.meta_key = %s
+				 WHERE h.meta_key = %s",
+				'_presspaywall_expire_date',
+				'_presspaywall_subscription_history'
+			)
+		);
+
+		foreach ( (array) $rows as $row ) {
+			$history = maybe_unserialize( $row->history );
+			if ( ! is_array( $history ) ) {
+				continue;
+			}
+
+			$latest_paid = null;
+			foreach ( $history as $entry ) {
+				$price = isset( $entry['price'] ) ? (float) $entry['price'] : 0.0;
+				if ( $price <= 0 ) {
+					continue; // refunds / revocations are logged with a zero price
+				}
+				$currency = strtoupper( isset( $entry['currency'] ) ? (string) $entry['currency'] : 'USD' );
+				if ( ! isset( $summary['gross'][ $currency ] ) ) {
+					continue; // only NGN and USD are priced
+				}
+				$ts = isset( $entry['timestamp'] ) ? (int) $entry['timestamp'] : 0;
+
+				$summary['gross'][ $currency ] += $price;
+				if ( $ts >= $since30 ) {
+					$summary['last30'][ $currency ] += $price;
+				}
+				$gateway                      = sanitize_key( isset( $entry['gateway'] ) ? $entry['gateway'] : 'other' );
+				$summary['sales'][ $gateway ] = ( isset( $summary['sales'][ $gateway ] ) ? $summary['sales'][ $gateway ] : 0 ) + 1;
+				if ( 'USD' === $currency ) {
+					$summary['show_usd'] = true;
+				}
+				if ( null === $latest_paid || $ts >= (int) $latest_paid['timestamp'] ) {
+					$latest_paid = array( 'timestamp' => $ts, 'price' => $price, 'currency' => $currency, 'entry' => $entry );
+				}
+			}
+
+			// Monthly recurring revenue: the latest payment of a reader who still has access, spread over the months it paid for.
+			if ( $latest_paid && (int) $row->expire > $now ) {
+				$entry  = $latest_paid['entry'];
+				$tier   = isset( $entry['plan_tier'] ) ? (string) $entry['plan_tier'] : '';
+				$paid_to = isset( $entry['expire_date'] ) ? (int) $entry['expire_date'] : 0;
+				$days   = $paid_to > $latest_paid['timestamp'] ? ( $paid_to - $latest_paid['timestamp'] ) / DAY_IN_SECONDS : 30;
+				if ( 'lifetime' !== $tier && $days <= 5 * 366 ) {
+					$months = max( 1, round( $days / 30.44 ) );
+					$summary['mrr'][ $latest_paid['currency'] ] += $latest_paid['price'] / $months;
+					$summary['paying_active']++;
+				}
+			}
+		}
+
+		arsort( $summary['sales'] );
+		set_transient( 'presspaywall_revenue_summary', $summary, 5 * MINUTE_IN_SECONDS );
+		return $summary;
+	}
+
+	/**
+	 * Format an amount with its currency symbol, e.g. ₦7,999.00 or $9.99.
+	 */
+	private function format_money( $amount, $currency ) {
+		$symbol = ( 'NGN' === $currency ) ? "\u{20A6}" : '$';
+		return $symbol . number_format( (float) $amount, 2 );
+	}
+
+	/**
 	 * Render the unified tab navigation header across all plugin admin screens.
 	 */
 	private function render_admin_tabs_header( $active_key ) {
@@ -193,26 +324,8 @@ class PressPaywall_Admin {
 
 		$total_active = $active_subs + $expiring_subs;
 
-		// Calculate financial numbers
-		$settings  = get_option( 'presspaywall_settings', array() );
-		$price     = isset( $settings['b2c_price'] ) ? (float) $settings['b2c_price'] : 9.99;
-		$currency  = isset( $settings['b2c_currency'] ) ? strtoupper( $settings['b2c_currency'] ) : 'USD';
-		$symbol    = ( $currency === 'EUR' ) ? '&euro;' : ( ( $currency === 'GBP' ) ? '&pound;' : ( ( $currency === 'NGN' ) ? '&#8358;' : '$' ) );
-		
-		$mrr       = $total_active * $price;
-
-		$billing_stats = get_option( 'presspaywall_billing_stats', array() );
-		$total_revenue = 0.0;
-		$stripe_sales  = 0;
-		$paypal_sales  = 0;
-
-		if ( is_array( $billing_stats ) ) {
-			foreach ( $billing_stats as $day => $d ) {
-				$total_revenue += isset( $d['revenue'] ) ? (float) $d['revenue'] : 0.0;
-				$stripe_sales  += isset( $d['stripe'] ) ? (int) $d['stripe'] : 0;
-				$paypal_sales  += isset( $d['paypal'] ) ? (int) $d['paypal'] : 0;
-			}
-		}
+		// Calculate financial numbers (per currency; Naira is the default display currency)
+		$revenue = $this->get_revenue_summary();
 
 		// 2. Fetch daily traffic view stats
 		$stats = get_option( 'presspaywall_stats', array() );
@@ -280,9 +393,12 @@ class PressPaywall_Admin {
 						<span>Monthly Recurring Revenue</span>
 						<div class="stat-icon icon-b2b"></div>
 					</div>
-					<h3><?php echo $symbol . number_format( $mrr, 2 ); ?></h3>
+					<h3><?php echo esc_html( $this->format_money( $revenue['mrr']['NGN'], 'NGN' ) ); ?></h3>
+					<?php if ( $revenue['show_usd'] ) : ?>
+						<div class="presspaywall-revenue-secondary"><?php echo esc_html( $this->format_money( $revenue['mrr']['USD'], 'USD' ) ); ?></div>
+					<?php endif; ?>
 					<div class="stat-sub">
-						<span>B2B Corporate Portals: <strong><?php echo $b2b_admins; ?></strong></span>
+						<span title="What active subscribers paid, spread per month. Lifetime plans and manually granted access are not included.">From <strong><?php echo (int) $revenue['paying_active']; ?></strong> paying subscribers | B2B Portals: <strong><?php echo (int) $b2b_admins; ?></strong></span>
 					</div>
 				</div>
 
@@ -291,9 +407,22 @@ class PressPaywall_Admin {
 						<span>Gross Revenue Collected</span>
 						<div class="stat-icon icon-views"></div>
 					</div>
-					<h3><?php echo $symbol . number_format( $total_revenue, 2 ); ?></h3>
+					<h3><?php echo esc_html( $this->format_money( $revenue['gross']['NGN'], 'NGN' ) ); ?></h3>
+					<?php if ( $revenue['show_usd'] ) : ?>
+						<div class="presspaywall-revenue-secondary"><?php echo esc_html( $this->format_money( $revenue['gross']['USD'], 'USD' ) ); ?></div>
+					<?php endif; ?>
 					<div class="stat-sub">
-						<span>Stripe: <strong><?php echo $stripe_sales; ?></strong> | PayPal: <strong><?php echo $paypal_sales; ?></strong></span>
+						<span>Last 30 days: <strong><?php echo esc_html( $this->format_money( $revenue['last30']['NGN'], 'NGN' ) ); ?></strong><?php if ( $revenue['show_usd'] ) : ?> + <strong><?php echo esc_html( $this->format_money( $revenue['last30']['USD'], 'USD' ) ); ?></strong><?php endif; ?></span><br>
+						<span>
+							<?php
+							$ap_gw_labels = array( 'paystack' => 'Paystack', 'flutterwave' => 'Flutterwave', 'stripe' => 'Stripe', 'paypal' => 'PayPal' );
+							$ap_gw_parts  = array();
+							foreach ( $ap_gw_labels as $ap_gw => $ap_label ) {
+								$ap_gw_parts[] = $ap_label . ': <strong>' . (int) ( isset( $revenue['sales'][ $ap_gw ] ) ? $revenue['sales'][ $ap_gw ] : 0 ) . '</strong>';
+							}
+							echo implode( ' | ', $ap_gw_parts ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static labels and integers
+							?>
+						</span>
 					</div>
 				</div>
 
@@ -1304,13 +1433,7 @@ class PressPaywall_Admin {
 	public function render_admin_promotions_tab() {
 		global $wpdb;
 
-		// Handle reset stats action inside tab as well if needed
-		if ( isset( $_POST['ap_reset_promo_stats'] ) && isset( $_POST['ap_reset_promo_nonce'] ) ) {
-			if ( wp_verify_nonce( $_POST['ap_reset_promo_nonce'], 'presspaywall_reset_promo_stats' ) ) {
-				delete_option( 'presspaywall_promo_stats' );
-				echo '<div class="notice notice-success is-dismissible" style="margin-top: 15px;"><p>Promotional modal tracking statistics have been reset successfully.</p></div>';
-			}
-		}
+		// (Reset promo stats is handled once in render_admin_dashboard(), which renders this tab.)
 
 		// Handle Create Discount Code
 		if ( isset( $_POST['ap_create_discount'] ) && isset( $_POST['ap_discount_nonce'] ) ) {
@@ -1323,12 +1446,11 @@ class PressPaywall_Admin {
 				$type   = ( 'fixed' === $type ) ? 'fixed' : 'percentage';
 				// Fixed-amount coupons only apply to purchases in this currency
 				$currency = PressPaywall_Gateways::normalize_currency( isset( $_POST['discount_currency'] ) ? $_POST['discount_currency'] : '' );
-				if ( 'percentage' === $type ) {
-					$value = min( 100.0, $value );
-				}
-
 				if ( empty( $code ) || $value <= 0 ) {
 					echo '<div class="notice notice-error is-dismissible" style="margin-top: 15px;"><p>Please enter a valid coupon code and positive discount value.</p></div>';
+				} elseif ( 'percentage' === $type && $value > 100 ) {
+					// Reject rather than quietly capping: a typo like 150 must not become a 100%-off (free) coupon.
+					echo '<div class="notice notice-error is-dismissible" style="margin-top: 15px;"><p>A percentage discount cannot be more than 100%. The coupon was not created.</p></div>';
 				} else {
 					$discounts = get_option( 'presspaywall_discounts', array() );
 					$discounts[ $code ] = array(
@@ -1421,7 +1543,7 @@ class PressPaywall_Admin {
 
 						<div style="margin-bottom: 15px;">
 							<label style="display: block; font-weight: 600; margin-bottom: 5px; font-size: 13px;">Discount Value</label>
-							<input type="number" name="discount_value" required step="0.01" min="0.01" placeholder="e.g. 20" style="width: 100%;">
+							<input type="number" name="discount_value" required step="0.01" min="0.01" placeholder="e.g. 20 (percentage: max 100)" style="width: 100%;">
 							<p class="description" style="font-size: 11px;">Percentage rate (e.g. 20 for 20%) or dollar value.</p>
 						</div>
 
@@ -1842,6 +1964,11 @@ class PressPaywall_Admin {
 		<div class="wrap presspaywall-admin-wrap">
 			<?php $this->render_admin_tabs_header( 'settings' ); ?>
 
+			<?php
+			// Custom admin pages don't print the options.php "Settings saved." message on their own.
+			settings_errors();
+			?>
+
 			<!-- User-Friendly Settings Tabs Navigation -->
 			<div class="settings-tabs-nav">
 				<button type="button" class="tab-btn active" data-tab="general">General & Paywalls</button>
@@ -1866,6 +1993,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Master Paywall Switch</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[global_paywall_enabled]" value="0">
 									<input name="presspaywall_settings[global_paywall_enabled]" type="checkbox" id="global_paywall_enabled" value="1" <?php checked( $global_enabled, 1 ); ?>>
 									<label for="global_paywall_enabled"><strong>Enable Paywall locks globally across the site</strong></label>
 									<p class="description">Turn off to completely deactivate the paywall, leaving all premium content open and accessible to all readers.</p>
@@ -1874,6 +2002,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Metered Paywall Switch</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[enable_metered_wall]" value="0">
 									<input name="presspaywall_settings[enable_metered_wall]" type="checkbox" id="enable_metered_wall" value="1" <?php checked( $enable_metered, 1 ); ?>>
 									<label for="enable_metered_wall"><strong>Enable soft metered reading limits</strong></label>
 									<p class="description">If enabled, readers receive a configurable number of free views. If disabled, non-subscribers are met with an **instant subscription lockout overlay** on any premium/restricted content.</p>
@@ -1959,6 +2088,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">High-Traffic Cache-Safe Mode</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[high_traffic_mode]" value="0">
 									<input name="presspaywall_settings[high_traffic_mode]" type="checkbox" id="high_traffic_mode" value="1" <?php checked( $high_traffic_mode, 1 ); ?>>
 									<label for="high_traffic_mode"><strong>Enable High-Traffic Cache-Safe Hybrid Paywall</strong></label>
 									<p class="description">Recommended for websites with high volume and server traffic using Page Caching (Cloudflare, Nginx, Varnish, Redis, or WP Super Cache).
@@ -2008,6 +2138,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Segmentation</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[enable_segments]" value="0">
 									<input name="presspaywall_settings[enable_segments]" type="checkbox" id="enable_segments" value="1" <?php checked( $enable_segments, 1 ); ?>>
 									<label for="enable_segments">Track reader segments dynamically</label>
 								</td>
@@ -2037,6 +2168,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Collect Full Name</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[reg_collect_name]" value="0">
 									<input name="presspaywall_settings[reg_collect_name]" type="checkbox" id="reg_collect_name" value="1" <?php checked( $reg_collect_name, 1 ); ?>>
 									<label for="reg_collect_name"><strong>Require First Name & Last Name</strong></label>
 								</td>
@@ -2044,6 +2176,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Collect Company Name</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[reg_collect_company]" value="0">
 									<input name="presspaywall_settings[reg_collect_company]" type="checkbox" id="reg_collect_company" value="1" <?php checked( $reg_collect_company, 1 ); ?>>
 									<label for="reg_collect_company"><strong>Require Company / Organization Name</strong></label>
 								</td>
@@ -2051,6 +2184,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Collect Job Title</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[reg_collect_job]" value="0">
 									<input name="presspaywall_settings[reg_collect_job]" type="checkbox" id="reg_collect_job" value="1" <?php checked( $reg_collect_job, 1 ); ?>>
 									<label for="reg_collect_job"><strong>Require Professional Job Title</strong></label>
 								</td>
@@ -2058,6 +2192,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Collect Phone Number</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[reg_collect_phone]" value="0">
 									<input name="presspaywall_settings[reg_collect_phone]" type="checkbox" id="reg_collect_phone" value="1" <?php checked( $reg_collect_phone, 1 ); ?>>
 									<label for="reg_collect_phone"><strong>Require Phone Number</strong></label>
 								</td>
@@ -2095,6 +2230,7 @@ class PressPaywall_Admin {
 										
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
+												<input type="hidden" name="presspaywall_settings[b2c_enable_monthly]" value="0">
 												<input name="presspaywall_settings[b2c_enable_monthly]" type="checkbox" id="b2c_enable_monthly" value="1" <?php checked( $b2c_enable_monthly, 1 ); ?>>
 												Monthly Plan
 											</label>
@@ -2112,6 +2248,7 @@ class PressPaywall_Admin {
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
+												<input type="hidden" name="presspaywall_settings[b2c_enable_quarterly]" value="0">
 												<input name="presspaywall_settings[b2c_enable_quarterly]" type="checkbox" id="b2c_enable_quarterly" value="1" <?php checked( $b2c_enable_quarterly, 1 ); ?>>
 												Quarterly Plan
 											</label>
@@ -2129,6 +2266,7 @@ class PressPaywall_Admin {
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
+												<input type="hidden" name="presspaywall_settings[b2c_enable_biannually]" value="0">
 												<input name="presspaywall_settings[b2c_enable_biannually]" type="checkbox" id="b2c_enable_biannually" value="1" <?php checked( $b2c_enable_biannually, 1 ); ?>>
 												Bi-Annually Plan
 											</label>
@@ -2146,6 +2284,7 @@ class PressPaywall_Admin {
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
+												<input type="hidden" name="presspaywall_settings[b2c_enable_annually]" value="0">
 												<input name="presspaywall_settings[b2c_enable_annually]" type="checkbox" id="b2c_enable_annually" value="1" <?php checked( $b2c_enable_annually, 1 ); ?>>
 												Annually Plan
 											</label>
@@ -2163,6 +2302,7 @@ class PressPaywall_Admin {
 
 										<div class="ap-tier-editor-card" style="border: 1px solid #cbd5e1; padding: 12px; border-radius: 8px; background: #f8fafc;">
 											<label style="display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; color: #0f172a; font-size:13px; cursor:pointer;">
+												<input type="hidden" name="presspaywall_settings[b2c_enable_lifetime]" value="0">
 												<input name="presspaywall_settings[b2c_enable_lifetime]" type="checkbox" id="b2c_enable_lifetime" value="1" <?php checked( $b2c_enable_lifetime, 1 ); ?>>
 												Lifetime Plan
 											</label>
@@ -2404,6 +2544,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Developer Sandbox</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[paypal_sandbox]" value="0">
 									<input name="presspaywall_settings[paypal_sandbox]" type="checkbox" id="paypal_sandbox" value="1" <?php checked( $paypal_sand, 1 ); ?>>
 									<label for="paypal_sandbox">Enable Sandbox/Testing Mode</label>
 								</td>
@@ -2418,6 +2559,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Paystack</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[paystack_enabled]" value="0">
 									<input name="presspaywall_settings[paystack_enabled]" type="checkbox" id="paystack_enabled" value="1" <?php checked( $paystack_on, 1 ); ?>>
 									<label for="paystack_enabled"><strong>Enable Paystack payment option</strong></label>
 								</td>
@@ -2446,6 +2588,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Flutterwave</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[flutterwave_enabled]" value="0">
 									<input name="presspaywall_settings[flutterwave_enabled]" type="checkbox" id="flutterwave_enabled" value="1" <?php checked( $flutterwave_on, 1 ); ?>>
 									<label for="flutterwave_enabled"><strong>Enable Flutterwave payment option</strong></label>
 								</td>
@@ -2535,6 +2678,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Popup Modal</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[promo_modal_enabled]" value="0">
 									<input name="presspaywall_settings[promo_modal_enabled]" type="checkbox" id="promo_modal_enabled" value="1" <?php checked( $promo_enabled, 1 ); ?>>
 									<label for="promo_modal_enabled"><strong>Display promotional modal popup to visitors</strong></label>
 									<p class="description">If checked, a premium announcement pop-up will overlay the site after a brief delay. Displays once per reader session (24h cookie/localStorage based).</p>
@@ -2583,6 +2727,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Custom Free Modal</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[promo_enabled_free]" value="0">
 									<input name="presspaywall_settings[promo_enabled_free]" type="checkbox" id="promo_enabled_free" value="1" <?php checked( $promo_enabled_free, 1 ); ?>>
 									<label for="promo_enabled_free"><strong>Display custom promotional modal to Free users</strong></label>
 								</td>
@@ -2626,6 +2771,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Custom Expired Modal</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[promo_enabled_expired]" value="0">
 									<input name="presspaywall_settings[promo_enabled_expired]" type="checkbox" id="promo_enabled_expired" value="1" <?php checked( $promo_enabled_expired, 1 ); ?>>
 									<label for="promo_enabled_expired"><strong>Display custom promotional modal to Expired users</strong></label>
 								</td>
@@ -2669,6 +2815,7 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row">Enable Custom Expiry Warning Modal</th>
 								<td>
+									<input type="hidden" name="presspaywall_settings[promo_enabled_about_expire]" value="0">
 									<input name="presspaywall_settings[promo_enabled_about_expire]" type="checkbox" id="promo_enabled_about_expire" value="1" <?php checked( $promo_enabled_about_expire, 1 ); ?>>
 									<label for="promo_enabled_about_expire"><strong>Display warning promotional modal to users expiring soon</strong></label>
 								</td>
@@ -3438,6 +3585,12 @@ class PressPaywall_Admin {
 					// Reset Password
 					if ( ! empty( $new_pass ) ) {
 						wp_set_password( $new_pass, $user_id );
+					}
+
+					// "Require user to change password on next login" (the checkbox reflects the saved state)
+					if ( ! empty( $_POST['force_password_change'] ) ) {
+						update_user_meta( $user_id, '_presspaywall_force_password_change', 1 );
+					} else {
 						delete_user_meta( $user_id, '_presspaywall_force_password_change' );
 					}
 
@@ -3497,7 +3650,7 @@ class PressPaywall_Admin {
 					}
 					$result = retrieve_password( $target_user->user_login );
 					if ( is_wp_error( $result ) ) {
-						$error = 'Failed to send password reset email: ' . $result->get_error_message();
+						$error = 'Failed to send password reset email: ' . wp_strip_all_tags( $result->get_error_message() );
 					} else {
 						$msg = sprintf( 'A password reset email with secure link was successfully sent to %s (%s)!', esc_html( $target_user->user_login ), esc_html( $target_user->user_email ) );
 					}
@@ -3520,7 +3673,7 @@ class PressPaywall_Admin {
 				}
 				$result = retrieve_password( $target_user->user_login );
 				if ( is_wp_error( $result ) ) {
-					$error = 'Failed to send password reset email: ' . $result->get_error_message();
+					$error = 'Failed to send password reset email: ' . wp_strip_all_tags( $result->get_error_message() );
 				} else {
 					$msg = sprintf( 'Password reset email with secure link sent to %s (%s)!', esc_html( $target_user->user_login ), esc_html( $target_user->user_email ) );
 				}

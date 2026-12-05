@@ -3,6 +3,14 @@
  * Handles B2C/B2B interactive selection cards, and form verification alerts.
  */
 
+/**
+ * Format a price with thousands separators: whole Naira, two decimals for other currencies.
+ */
+function presspaywallFormatPrice(symbol, value) {
+	var isNgn = symbol === '\u20A6' || symbol === '₦';
+	return symbol + (parseFloat(value) || 0).toLocaleString(undefined, { minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2 });
+}
+
 // Cache-Safe Client-Side Ad Block for Premium Subscribers
 (function() {
 	function getCookie(name) {
@@ -202,6 +210,13 @@ jQuery(document).ready(function($) {
 		$(this).find('input[type="radio"]').prop('checked', true);
 	});
 
+	// Keep the highlight in step when the plan is chosen with the keyboard (arrow keys on the radios)
+	$(document).on('change', '.b2c-package-selector input[type="radio"]', function() {
+		var $group = $(this).closest('.b2c-package-selector');
+		$group.find('.presspaywall-radio-card').removeClass('active');
+		$(this).closest('.presspaywall-radio-card').addClass('active');
+	});
+
 	// B2B Dynamic Pricing Calculator Function
 	function updateB2BCalculator() {
 		var $config = $('#b2b-calc-config');
@@ -262,8 +277,11 @@ jQuery(document).ready(function($) {
 		updateB2BCalculator();
 	});
 
-	// Trigger default check on startup (default currency based on browser time zone)
-	if ($('#ap_currency_select').length > 0) {
+	// Trigger default check on startup (default currency based on browser time zone).
+	// When the server has locked the currency (geo-pricing), keep its choice.
+	if ($('#ap_currency_select').length > 0 && $('#ap_currency_select').data('locked')) {
+		$('#ap_currency_select').trigger('change');
+	} else if ($('#ap_currency_select').length > 0) {
 		var tz = '';
 		try {
 			tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -463,7 +481,7 @@ jQuery(document).ready(function($) {
 			$('#ap_selected_price').val(originalPrice);
 			$('.ap-form-coupon-code').val('');
 			
-			$('#b2c-price-amount').text(symbol + parseFloat(originalPrice).toFixed(2));
+			$('#b2c-price-amount').text(presspaywallFormatPrice(symbol, originalPrice));
 			return;
 		}
 
@@ -485,7 +503,7 @@ jQuery(document).ready(function($) {
 					$('#ap_selected_price').val(discountedPrice);
 					$('.ap-form-coupon-code').val(couponCode);
 					
-					$('#b2c-price-amount').text(symbol + parseFloat(discountedPrice).toFixed(2));
+					$('#b2c-price-amount').text(presspaywallFormatPrice(symbol, discountedPrice));
 				} else {
 					if (!isTierChange) {
 						$messageDiv.css('color', '#dc2626').text(response.data.message).show();
@@ -497,7 +515,7 @@ jQuery(document).ready(function($) {
 					$('#ap_selected_price').val(originalPrice);
 					$('.ap-form-coupon-code').val('');
 					
-					$('#b2c-price-amount').text(symbol + parseFloat(originalPrice).toFixed(2));
+					$('#b2c-price-amount').text(presspaywallFormatPrice(symbol, originalPrice));
 				}
 			},
 			error: function() {
@@ -646,13 +664,16 @@ jQuery(document).ready(function($) {
 
 		// Ensure the symbol on b2c-price-amount is correct
 		var priceVal = parseFloat($('#ap_selected_price').val() || '9.99');
-		$('#b2c-price-amount').text(symbol + priceVal.toFixed(2));
+		$('#b2c-price-amount').text(presspaywallFormatPrice(symbol, priceVal));
 	});
 
 	// Initialize Pricing currency select dropdown
 	if ($('#ap_pricing_currency_select').length > 0) {
 		var saved = $('#ap_pricing_currency_select').data('saved');
-		if (!saved) {
+		if ($('#ap_pricing_currency_select').data('locked')) {
+			// Geo-pricing: the server chose the visitor's currency.
+			$('#ap_pricing_currency_select').trigger('change');
+		} else if (!saved) {
 			var tz = '';
 			try {
 				tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
