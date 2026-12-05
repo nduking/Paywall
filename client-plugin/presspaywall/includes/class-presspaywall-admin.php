@@ -146,7 +146,43 @@ class PressPaywall_Admin {
 	 * Register default settings group.
 	 */
 	public function register_settings_options() {
-		register_setting( 'presspaywall_options_group', 'presspaywall_settings' );
+		register_setting( 'presspaywall_options_group', 'presspaywall_settings', array(
+			'sanitize_callback' => array( $this, 'preserve_unlisted_settings' ),
+		) );
+	}
+
+	/**
+	 * Settings that live in presspaywall_settings but are not fields of the main settings form
+	 * (they are written by the SaaS licence activate/deactivate handlers, or set directly).
+	 */
+	const SETTINGS_NOT_ON_FORM = array(
+		'saas_mode',
+		'saas_server_url',
+		'saas_license_key',
+		'saas_license_status',
+		'saas_license_expiry',
+		'saas_plan_tier',
+	);
+
+	/**
+	 * options.php replaces the whole option with the submitted form fields, which wiped the
+	 * licence key and server URL on every settings save. Carry those keys over when a save omits them;
+	 * code that sets them explicitly (e.g. licence deactivation clearing the key) is unaffected.
+	 */
+	public function preserve_unlisted_settings( $new ) {
+		if ( ! is_array( $new ) ) {
+			return $new;
+		}
+		$old = get_option( 'presspaywall_settings', array() );
+		if ( ! is_array( $old ) ) {
+			return $new;
+		}
+		foreach ( self::SETTINGS_NOT_ON_FORM as $key ) {
+			if ( ! array_key_exists( $key, $new ) && array_key_exists( $key, $old ) ) {
+				$new[ $key ] = $old[ $key ];
+			}
+		}
+		return $new;
 	}
 
 	/**
@@ -1938,7 +1974,10 @@ class PressPaywall_Admin {
 		$promo_banner    = isset( $settings['promo_banner_url'] ) ? esc_url( $settings['promo_banner_url'] ) : '';
 		$promo_text      = isset( $settings['promo_text'] ) ? $settings['promo_text'] : 'Check out our new updates!';
 		$promo_cta_text  = isset( $settings['promo_cta_text'] ) ? esc_attr( $settings['promo_cta_text'] ) : 'Learn More';
-		$promo_cta_url   = isset( $settings['promo_cta_url'] ) ? esc_url( $settings['promo_cta_url'] ) : '#';
+		$promo_cta_url   = isset( $settings['promo_cta_url'] ) ? esc_url( $settings['promo_cta_url'] ) : '';
+		if ( '#' === $promo_cta_url ) {
+			$promo_cta_url = ''; // The old '#' default isn't a valid URL and would block the settings form from submitting.
+		}
 
 		// Targeted Messaging & Discount Modals Settings
 		$promo_enabled_free        = isset( $settings['promo_enabled_free'] ) ? (int) $settings['promo_enabled_free'] : 0;
@@ -2013,6 +2052,13 @@ class PressPaywall_Admin {
 								<td>
 									<input name="presspaywall_settings[free_limit]" type="number" id="free_limit" value="<?php echo $limit; ?>" class="small-text" min="1" required>
 									<p class="description">Number of free articles a guest or logged-in standard reader receives per tracking cycle.</p>
+								</td>
+							</tr>
+							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>
+								<th scope="row"><label for="guest_ip_view_cap">Guest Reads per Network</label></th>
+								<td>
+									<input name="presspaywall_settings[guest_ip_view_cap]" type="number" id="guest_ip_view_cap" value="<?php echo isset( $settings['guest_ip_view_cap'] ) ? (int) $settings['guest_ip_view_cap'] : 10; ?>" class="small-text" min="0">
+									<p class="description">Most different articles that guests and unconfirmed accounts on one IP address can open per tracking cycle, so clearing cookies doesn't reset the free article. Offices and mobile networks share IPs, so keep this generous. 0 turns it off.</p>
 								</td>
 							</tr>
 							<tr class="metered-settings-row" <?php echo ! $enable_metered ? 'style="display:none;"' : ''; ?>>

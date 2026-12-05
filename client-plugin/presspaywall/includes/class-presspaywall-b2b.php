@@ -179,6 +179,7 @@ class PressPaywall_B2B {
 		}
 
 		delete_user_meta( $user_id, '_presspaywall_b2b_join_request' );
+		delete_user_meta( $user_id, '_presspaywall_email_unconfirmed' ); // The link proves the mailbox, so the email is confirmed.
 
 		if ( (int) $request['expires'] < time() ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'This confirmation link has expired. Ask your company admin to invite you.' ), $fail ) );

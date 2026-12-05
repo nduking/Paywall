@@ -46,6 +46,8 @@ class PressPaywall_SaaS_DB {
 			expire_date datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			last_validated datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			activation_secret varchar(64) NOT NULL DEFAULT '',
+			activation_count int(11) NOT NULL DEFAULT 0,
+			activation_window_start datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			UNIQUE KEY license_key (license_key),
 			KEY client_domain (client_domain(191))
@@ -76,7 +78,7 @@ class PressPaywall_SaaS_DB {
 	/**
 	 * Schema version; bump when create_tables() changes so existing installs are upgraded.
 	 */
-	const DB_VERSION = '2';
+	const DB_VERSION = '3';
 
 	/**
 	 * Run create_tables() when the stored schema is older than the code (activation hooks don't run on updates).
@@ -132,9 +134,43 @@ class PressPaywall_SaaS_DB {
 	}
 
 	/**
-	 * Activate a license for a specific domain.
+	 * How many times a key may be activated on a new site in any 30-day window.
 	 */
-	public static function activate_license( $license_key, $domain ) {
+	private static function max_activations_per_30_days() {
+		return max( 1, (int) apply_filters( 'presspaywall_saas_max_activations_per_30_days', 3 ) );
+	}
+
+	/**
+	 * Whether $secret is the one issued to the site this licence is bound to. Licences activated
+	 * before secrets existed have none and pass until they adopt one (see validate_license()).
+	 */
+	private static function activation_secret_matches( $license, $secret ) {
+		if ( empty( $license->activation_secret ) ) {
+			return true;
+		}
+		return is_string( $secret ) && '' !== $secret && hash_equals( $license->activation_secret, hash( 'sha256', $secret ) );
+	}
+
+	/**
+	 * Admin reset: unbind a licence from its site so it can be activated again (e.g. the site lost its secret).
+	 */
+	public static function reset_activation( $id ) {
+		global $wpdb;
+		return $wpdb->update(
+			self::get_table_name(),
+			array( 'client_domain' => '', 'activation_secret' => '', 'status' => 'inactive' ),
+			array( 'id' => (int) $id ),
+			array( '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Activate a license for a specific domain.
+	 * Returns the new per-site activation secret (string) on success; the site sends it with later
+	 * /validate and /deactivate calls.
+	 */
+	public static function activate_license( $license_key, $domain, $activation_secret = '' ) {
 		global $wpdb;
 		$table   = self::get_table_name();
 		$license = self::get_license( $license_key );
@@ -148,10 +184,35 @@ class PressPaywall_SaaS_DB {
 		}
 
 		$clean_domain = self::clean_domain( $domain );
+		if ( '' === $clean_domain ) {
+			return new WP_Error( 'invalid_domain', 'A client domain is required.' );
+		}
 
 		// Check if already active on a different domain
 		if ( ! empty( $license->client_domain ) && self::clean_domain( $license->client_domain ) !== $clean_domain ) {
 			return new WP_Error( 'domain_mismatch', 'This license key is already active on another domain: ' . esc_html( $license->client_domain ) );
+		}
+
+		$already_on_this_domain = ! empty( $license->client_domain );
+
+		// Re-activating an active site needs that site's secret; otherwise anyone with the key could
+		// re-activate, replace the secret and lock the real site out.
+		if ( $already_on_this_domain && ! self::activation_secret_matches( $license, $activation_secret ) ) {
+			return new WP_Error( 'already_active', 'This license is already active on this domain. Re-activate from the site that activated it, or contact support to reset the activation.' );
+		}
+
+		// Moving onto a new site: limit how often, so one key can't be rotated between many sites.
+		$count        = (int) $license->activation_count;
+		$window_start = strtotime( $license->activation_window_start . ' UTC' ); // stored with gmdate()
+		if ( ! $already_on_this_domain ) {
+			if ( ! $window_start || $window_start < time() - 30 * DAY_IN_SECONDS ) {
+				$count        = 0;
+				$window_start = time();
+			}
+			if ( $count >= self::max_activations_per_30_days() ) {
+				return new WP_Error( 'activation_limit', sprintf( 'This license has been activated on a new site %d times in the last 30 days. Please contact support.', self::max_activations_per_30_days() ) );
+			}
+			$count++;
 		}
 
 		// Fresh secret on every activation. Only the activating site receives it, and it is required to
@@ -165,13 +226,15 @@ class PressPaywall_SaaS_DB {
 				'status'            => 'active',
 				'last_validated'    => current_time( 'mysql' ),
 				'activation_secret' => hash( 'sha256', $secret ),
+				'activation_count'        => $count,
+				'activation_window_start' => gmdate( 'Y-m-d H:i:s', $window_start ? $window_start : time() ),
 			),
 			array( 'license_key' => $license->license_key ),
-			array( '%s', '%s', '%s', '%s' ),
+			array( '%s', '%s', '%s', '%s', '%d', '%s' ),
 			array( '%s' )
 		);
 
-		return ( $updated !== false ) ? $secret : false;
+		return ( $updated !== false ) ? $secret : new WP_Error( 'db_error', 'Activation could not be saved.' );
 	}
 
 	/**
@@ -217,7 +280,7 @@ class PressPaywall_SaaS_DB {
 	/**
 	 * Validate domain binding and expiration status.
 	 */
-	public static function validate_license( $license_key, $domain ) {
+	public static function validate_license( $license_key, $domain, $activation_secret = '' ) {
 		global $wpdb;
 		$table   = self::get_table_name();
 		$license = self::get_license( $license_key );
@@ -236,6 +299,14 @@ class PressPaywall_SaaS_DB {
 				'valid'   => false,
 				'status'  => 'mismatch',
 				'message' => 'License key is active on another domain.',
+			);
+		}
+
+		if ( ! self::activation_secret_matches( $license, $activation_secret ) ) {
+			return array(
+				'valid'   => false,
+				'status'  => 'unverified',
+				'message' => 'This site\'s activation could not be verified. Re-activate from the site that activated the license, or contact support.',
 			);
 		}
 
@@ -264,22 +335,25 @@ class PressPaywall_SaaS_DB {
 			);
 		}
 
-		// Update validation timestamp
-		$wpdb->update(
-			$table,
-			array( 'last_validated' => current_time( 'mysql' ) ),
-			array( 'id' => $license->id ),
-			array( '%s' ),
-			array( '%d' )
-		);
-
-		return array(
+		$update = array( 'last_validated' => current_time( 'mysql' ) );
+		$result = array(
 			'valid'       => true,
 			'status'      => 'active',
 			'plan_tier'   => $license->plan_tier,
 			'expire_date' => $license->expire_date,
 			'message'     => 'License is active and valid.',
 		);
+
+		// Sites activated before secrets existed adopt one on their next check-in.
+		if ( empty( $license->activation_secret ) ) {
+			$new_secret                  = bin2hex( random_bytes( 32 ) );
+			$update['activation_secret'] = hash( 'sha256', $new_secret );
+			$result['activation_secret'] = $new_secret;
+		}
+
+		$wpdb->update( $table, $update, array( 'id' => $license->id ), null, array( '%d' ) );
+
+		return $result;
 	}
 
 	/**

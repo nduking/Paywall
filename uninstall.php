@@ -34,6 +34,7 @@ $options_to_delete = array(
 	'presspaywall_saas_activation_secret',
 	'presspaywall_payment_review',
 	'presspaywall_counters_db_version',
+	'presspaywall_license_grace_count',
 );
 
 foreach ( $options_to_delete as $option ) {

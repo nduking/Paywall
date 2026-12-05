@@ -21,6 +21,7 @@ class PressPaywall {
 	public $shortcodes;
 	public $gateways;
 	public $saas_client;
+	public $sovereignty;
 
 	/**
 	 * Singleton instance tracker.
@@ -60,6 +61,10 @@ class PressPaywall {
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-shortcodes.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-gateways.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-saas-client.php';
+		// Sovereignty Call add-on (edition PDFs, Founding 100): this site only, not in the client build.
+		if ( file_exists( PRESSPAYWALL_PATH . 'includes/class-presspaywall-sovereignty.php' ) ) {
+			require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-sovereignty.php';
+		}
 
 		$this->counters    = new PressPaywall_Counters();
 		$this->paywall     = new PressPaywall_Paywall();
@@ -69,6 +74,7 @@ class PressPaywall {
 		$this->shortcodes  = new PressPaywall_Shortcodes();
 		$this->gateways    = new PressPaywall_Gateways();
 		$this->saas_client = new PressPaywall_SaaS_Client();
+		$this->sovereignty = class_exists( 'PressPaywall_Sovereignty' ) ? new PressPaywall_Sovereignty() : null;
 	}
 
 	/**
@@ -85,6 +91,9 @@ class PressPaywall {
 		$this->shortcodes->init();
 		$this->gateways->init();
 		$this->saas_client->init();
+		if ( $this->sovereignty ) {
+			$this->sovereignty->init();
+		}
 
 		// Hook scripts and styles
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ) );

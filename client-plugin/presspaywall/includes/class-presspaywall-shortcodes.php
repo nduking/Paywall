@@ -1773,6 +1773,9 @@ class PressPaywall_Shortcodes {
 			exit;
 		}
 
+		// Throwaway-account protection: the registered-reader allowance unlocks once the email is confirmed.
+		PressPaywall_Paywall::start_email_confirmation( $user_id );
+
 		// Update User Names
 		wp_update_user( array( 
 			'ID'           => $user_id, 

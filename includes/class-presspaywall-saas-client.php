@@ -28,9 +28,47 @@ class PressPaywall_SaaS_Client {
 	}
 
 	/**
+	 * Whether licensing applies to this install. Off only when PRESSPAYWALL_LICENSING_ENABLED is
+	 * defined as false (e.g. the publisher's own site); otherwise licensing works as normal.
+	 */
+	public static function licensing_enabled() {
+		return ! defined( 'PRESSPAYWALL_LICENSING_ENABLED' ) || PRESSPAYWALL_LICENSING_ENABLED;
+	}
+
+	/**
+	 * Always verify the licensing server's TLS certificate, including when WP_DEBUG is on (many live
+	 * sites leave it on). To test against a server with a self-signed certificate, opt out explicitly:
+	 *     add_filter( 'presspaywall_saas_sslverify', '__return_false' );
+	 */
+	private static function ssl_verify() {
+		return (bool) apply_filters( 'presspaywall_saas_sslverify', true );
+	}
+
+	/**
+	 * Licence calls must use HTTPS, except on local/development installs (wp_get_environment_type()).
+	 */
+	private static function server_url_allowed( $url ) {
+		if ( 0 === strpos( strtolower( (string) $url ), 'https://' ) ) {
+			return true;
+		}
+		return in_array( wp_get_environment_type(), array( 'local', 'development' ), true );
+	}
+
+	/**
+	 * This site's activation secret from the licensing server (own option, never shown in the admin).
+	 */
+	private static function get_activation_secret() {
+		return (string) get_option( 'presspaywall_saas_activation_secret', '' );
+	}
+
+	/**
 	 * Check if the client site has a valid active license.
 	 */
 	public function is_license_valid() {
+		if ( ! self::licensing_enabled() ) {
+			return true; // Licensing switched off for this install.
+		}
+
 		$settings = get_option( 'presspaywall_settings', array() );
 		$mode     = isset( $settings['saas_mode'] ) ? $settings['saas_mode'] : 'client';
 
@@ -73,11 +111,12 @@ class PressPaywall_SaaS_Client {
 			$server_url . '/wp-json/presspaywall/v1/validate',
 			array(
 				'timeout'   => 10,
-				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => self::ssl_verify(),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
-					'license_key'   => $license_key,
-					'client_domain' => $domain,
+					'license_key'       => $license_key,
+					'client_domain'     => $domain,
+					'activation_secret' => self::get_activation_secret(),
 				) ),
 			)
 		);
@@ -100,6 +139,11 @@ class PressPaywall_SaaS_Client {
 		if ( ! empty( $body['valid'] ) && $body['valid'] === true ) {
 			// Validation succeeded
 			delete_option( 'presspaywall_license_grace_count' );
+
+			// Sites activated before activation secrets existed are issued one on check-in.
+			if ( ! empty( $body['activation_secret'] ) ) {
+				update_option( 'presspaywall_saas_activation_secret', sanitize_text_field( $body['activation_secret'] ), false );
+			}
 			
 			// Store expiration date returned
 			if ( isset( $body['expire_date'] ) ) {
@@ -120,6 +164,9 @@ class PressPaywall_SaaS_Client {
 	 * Run check validation on page loads periodically.
 	 */
 	public function maybe_validate_license() {
+		if ( ! self::licensing_enabled() ) {
+			return; // No calls to a licensing server.
+		}
 		// Run a silent check. If invalid, the main loader can check this function.
 		$this->is_license_valid();
 	}
@@ -146,6 +193,11 @@ class PressPaywall_SaaS_Client {
 			exit;
 		}
 
+		if ( ! self::server_url_allowed( $server_url ) ) {
+			wp_redirect( add_query_arg( array( 'ap_error' => urlencode( 'The licensing server URL must start with https://.' ) ) ) );
+			exit;
+		}
+
 		$domain = wp_parse_url( home_url(), PHP_URL_HOST );
 
 		// Call central activate route
@@ -153,11 +205,12 @@ class PressPaywall_SaaS_Client {
 			$server_url . '/wp-json/presspaywall/v1/activate',
 			array(
 				'timeout'   => 15,
-				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => self::ssl_verify(),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
-					'license_key'   => $license_key,
-					'client_domain' => $domain,
+					'license_key'       => $license_key,
+					'client_domain'     => $domain,
+					'activation_secret' => self::get_activation_secret(),
 				) ),
 			)
 		);
@@ -183,7 +236,7 @@ class PressPaywall_SaaS_Client {
 		$settings['saas_license_status'] = 'active';
 		$settings['saas_license_expiry'] = isset( $body['expire_date'] ) ? $body['expire_date'] : '';
 		$settings['saas_plan_tier']      = isset( $body['plan_tier'] ) ? $body['plan_tier'] : 'Standard SaaS';
-		// Proof that this site performed the activation; the server requires it to deactivate.
+		// Proof that this site performed the activation; the server requires it to validate, re-activate and deactivate.
 		update_option( 'presspaywall_saas_activation_secret', isset( $body['activation_secret'] ) ? sanitize_text_field( $body['activation_secret'] ) : '', false );
 
 		update_option( 'presspaywall_settings', $settings );
@@ -220,7 +273,7 @@ class PressPaywall_SaaS_Client {
 				$server_url . '/wp-json/presspaywall/v1/deactivate',
 				array(
 					'timeout'   => 10,
-					'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+					'sslverify' => self::ssl_verify(),
 					'headers'   => array( 'Content-Type' => 'application/json' ),
 					'body'      => json_encode( array(
 						'license_key'       => $license_key,
@@ -279,7 +332,7 @@ class PressPaywall_SaaS_Client {
 			$server_url . '/wp-json/presspaywall/v1/tickets/create',
 			array(
 				'timeout'   => 15,
-				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => self::ssl_verify(),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
 					'license_key'   => $license_key,
@@ -327,7 +380,7 @@ class PressPaywall_SaaS_Client {
 			$server_url . '/wp-json/presspaywall/v1/tickets/list',
 			array(
 				'timeout'   => 8,
-				'sslverify' => apply_filters( 'presspaywall_saas_sslverify', ! ( defined( 'WP_DEBUG' ) && WP_DEBUG ) ),
+				'sslverify' => self::ssl_verify(),
 				'headers'   => array( 'Content-Type' => 'application/json' ),
 				'body'      => json_encode( array(
 					'license_key'   => $license_key,

@@ -131,6 +131,9 @@ class PressPaywall_SaaS_Admin {
 											</td>
 											<td>
 												<a href="<?php echo wp_nonce_url( add_query_arg( array( 'saas_action' => 'toggle_status', 'license_id' => $lic->id ) ), 'saas_action_nonce' ); ?>" class="button button-small"><?php echo $lic->status === 'suspended' ? 'Unsuspend' : 'Suspend'; ?></a>
+												<?php if ( ! empty( $lic->client_domain ) ) : ?>
+													<a href="<?php echo wp_nonce_url( add_query_arg( array( 'saas_action' => 'reset_activation', 'license_id' => $lic->id ) ), 'saas_action_nonce' ); ?>" class="button button-small" onclick="return confirm('Unbind this key from <?php echo esc_js( $lic->client_domain ); ?>? That site will stop validating until it is activated again.');">Reset activation</a>
+												<?php endif; ?>
 												<a href="<?php echo wp_nonce_url( add_query_arg( array( 'saas_action' => 'delete_key', 'license_id' => $lic->id ) ), 'saas_action_nonce' ); ?>" class="button button-small button-link-delete" onclick="return confirm('Delete key permanently?');" style="color:#ef4444;">Delete</a>
 											</td>
 										</tr>
@@ -246,6 +249,16 @@ class PressPaywall_SaaS_Admin {
 			} else {
 				wp_redirect( add_query_arg( array( 'error_msg' => urlencode( 'License not found.' ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			}
+			exit;
+		}
+
+		// Reset Activation: unbind the key from its site (e.g. the site lost its activation secret).
+		if ( $action === 'reset_activation' ) {
+			check_admin_referer( 'saas_action_nonce' );
+
+			$id = isset( $_GET['license_id'] ) ? (int) $_GET['license_id'] : 0;
+			PressPaywall_SaaS_DB::reset_activation( $id );
+			wp_redirect( add_query_arg( array( 'success_msg' => urlencode( 'Activation reset. The key can now be activated on a site again.' ) ), admin_url( 'admin.php?page=presspaywall-saas' ) ) );
 			exit;
 		}
 

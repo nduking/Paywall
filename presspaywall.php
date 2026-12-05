@@ -19,6 +19,11 @@ define( 'PRESSPAYWALL_VERSION', '2.2.0' );
 define( 'PRESSPAYWALL_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PRESSPAYWALL_URL', plugin_dir_url( __FILE__ ) );
 
+// Licensing is for client installs; this site runs the plugin directly, so it makes no licence calls.
+if ( ! defined( 'PRESSPAYWALL_LICENSING_ENABLED' ) ) {
+	define( 'PRESSPAYWALL_LICENSING_ENABLED', false );
+}
+
 // Geo-pricing for this site: visitors in Nigeria see and pay in Naira (NGN); everyone outside
 // Nigeria sees and pays in US dollars. Unknown location defaults to Naira. See PressPaywall_Geo.
 if ( ! defined( 'PRESSPAYWALL_GEO_PRICING' ) ) {

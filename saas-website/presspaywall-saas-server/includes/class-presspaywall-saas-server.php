@@ -161,7 +161,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$result = PressPaywall_SaaS_DB::activate_license( $license_key, $domain );
+		$result = PressPaywall_SaaS_DB::activate_license( $license_key, $domain, (string) $request->get_param( 'activation_secret' ) );
 
 		if ( is_wp_error( $result ) ) {
 			return new WP_REST_Response( array(
@@ -184,7 +184,7 @@ class PressPaywall_SaaS_Server {
 			'message'           => 'License key activated successfully.',
 			'expire_date'       => $license->expire_date,
 			'plan_tier'         => $license->plan_tier,
-			'activation_secret' => $result, // Store this; it is required to deactivate
+			'activation_secret' => $result, // Secret for this site only: send it with /validate, /activate and /deactivate
 		), 200 );
 	}
 
@@ -202,7 +202,7 @@ class PressPaywall_SaaS_Server {
 			), 400 );
 		}
 
-		$result = PressPaywall_SaaS_DB::validate_license( $license_key, $domain );
+		$result = PressPaywall_SaaS_DB::validate_license( $license_key, $domain, (string) $request->get_param( 'activation_secret' ) );
 
 		return new WP_REST_Response( $result, 200 );
 	}

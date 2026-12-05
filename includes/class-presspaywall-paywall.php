@@ -43,6 +43,10 @@ class PressPaywall_Paywall {
 		// Process profile completion from paywall modal
 		add_action( 'init', array( $this, 'process_profile_update' ) );
 
+		// Email confirmation for new reader accounts (link handler and "resend" button)
+		add_action( 'init', array( $this, 'handle_email_confirmation' ) );
+		add_action( 'init', array( $this, 'process_resend_confirmation' ) );
+
 		// Set cookie for active subscribers to support zero-server-load cache bypass
 		add_action( 'init', array( $this, 'manage_subscriber_cookie' ) );
 
@@ -84,7 +88,7 @@ class PressPaywall_Paywall {
 	 * Results are cached per IP for a day to keep DNS lookups off the hot path.
 	 */
 	public function is_search_bot() {
-		if ( empty( $_SERVER['HTTP_USER_AGENT'] ) || empty( $_SERVER['REMOTE_ADDR'] ) ) {
+		if ( empty( $_SERVER['HTTP_USER_AGENT'] ) ) {
 			return false;
 		}
 
@@ -100,7 +104,7 @@ class PressPaywall_Paywall {
 			return false;
 		}
 
-		$ip = filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP );
+		$ip = self::client_ip(); // Real visitor IP, including behind Cloudflare.
 		if ( ! $ip ) {
 			return false;
 		}
@@ -130,15 +134,47 @@ class PressPaywall_Paywall {
 	);
 
 	/**
+	 * Visitor IP used for search-bot verification, metering and rate limits.
+	 *
+	 * Behind Cloudflare, REMOTE_ADDR is a Cloudflare server, so the visitor's IP is taken from the
+	 * CF-Connecting-IP header, but only when the connection really comes from Cloudflare; anyone else
+	 * could send that header to pose as a different visitor. Sites using a Cloudflare Tunnel
+	 * (cloudflared on the same server/network) receive connections from a local address instead:
+	 * define( 'PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL', true ); in wp-config.php to trust the header
+	 * from loopback/private addresses. Other proxies: use the presspaywall_client_ip filter.
+	 */
+	public static function client_ip() {
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
+		$ip     = $remote;
+
+		if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) && self::is_trusted_cloudflare_hop( $remote ) ) {
+			$cf_ip = trim( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] );
+			if ( filter_var( $cf_ip, FILTER_VALIDATE_IP ) ) {
+				$ip = $cf_ip;
+			}
+		}
+
+		$ip = apply_filters( 'presspaywall_client_ip', $ip, $remote );
+		return filter_var( $ip, FILTER_VALIDATE_IP ) ? (string) $ip : '';
+	}
+
+	/**
 	 * Whether this request really reached the site through Cloudflare (so Cloudflare's own
-	 * headers, such as CF-IPCountry, can be trusted). Sites behind a Cloudflare Tunnel can
-	 * define( 'PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL', true ) to trust loopback/private addresses.
+	 * headers, such as CF-Connecting-IP and CF-IPCountry, can be trusted).
 	 */
 	public static function request_is_from_cloudflare() {
 		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
+		return self::is_trusted_cloudflare_hop( $remote );
+	}
+
+	/**
+	 * Whether a connection from $remote may vouch for the visitor via Cloudflare headers.
+	 */
+	private static function is_trusted_cloudflare_hop( $remote ) {
 		if ( ! filter_var( $remote, FILTER_VALIDATE_IP ) ) {
 			return false;
 		}
+		// Cloudflare Tunnel: cloudflared connects from this machine or the private network.
 		if ( defined( 'PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL' ) && PRESSPAYWALL_TRUST_CLOUDFLARE_TUNNEL
 			&& ! filter_var( $remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
 			return true;
@@ -303,10 +339,21 @@ class PressPaywall_Paywall {
 	}
 
 	/**
+	 * Where to send the reader after a paywall form (register, profile, resend confirmation).
+	 * The forms post back to the article itself, and wp_get_referer() returns false when the referer
+	 * is the current URL, which used to drop readers on the home page. Use the raw referer instead,
+	 * kept to this site.
+	 */
+	private static function form_return_url() {
+		$raw = wp_get_raw_referer();
+		return $raw ? wp_validate_redirect( $raw, home_url( '/' ) ) : home_url( '/' );
+	}
+
+	/**
 	 * Client IP for throttling.
 	 */
 	private static function throttle_ip() {
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : '';
+		$ip = self::client_ip();
 		return $ip ? $ip : 'unknown';
 	}
 
@@ -492,6 +539,144 @@ class PressPaywall_Paywall {
 	}
 
 	/**
+	 * User meta flag on accounts created through the plugin until the reader clicks the emailed link.
+	 * Holds array( hash, expires, sent ).
+	 */
+	const UNCONFIRMED_META = '_presspaywall_email_unconfirmed';
+
+	/**
+	 * Whether this account still has to confirm its email address.
+	 */
+	public static function is_email_unconfirmed( $user_id ) {
+		return $user_id && ! empty( get_user_meta( $user_id, self::UNCONFIRMED_META, true ) );
+	}
+
+	/**
+	 * Mark a new account as unconfirmed and email it a confirmation link.
+	 */
+	public static function start_email_confirmation( $user_id, $force_send = false ) {
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			return;
+		}
+		$token = wp_generate_password( 32, false );
+		update_user_meta( $user_id, self::UNCONFIRMED_META, array(
+			'hash'    => hash_hmac( 'sha256', $token, wp_salt( 'auth' ) ),
+			'expires' => time() + 7 * DAY_IN_SECONDS,
+			'sent'    => time(),
+		) );
+
+		// A corporate domain-join link was just sent to this address; clicking it confirms the email too.
+		if ( ! $force_send && get_user_meta( $user_id, '_presspaywall_b2b_join_request', true ) ) {
+			return;
+		}
+
+		$url   = add_query_arg( array( 'ap_confirm_email' => $user_id, 'ap_token' => $token ), home_url( '/' ) );
+		$body  = '<p>' . esc_html__( 'Thanks for creating your free reader account.', 'presspaywall' ) . '</p>';
+		$body .= '<p>' . esc_html__( 'Confirm your email address to unlock your free articles:', 'presspaywall' ) . '</p>';
+		$body .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Confirm my email', 'presspaywall' ) . '</a></p>';
+		$body .= '<p style="color:#64748b;font-size:13px;">' . esc_html__( 'This link expires in 7 days. If you did not sign up, you can ignore this email.', 'presspaywall' ) . '</p>';
+
+		$emails = new PressPaywall_Emails();
+		$emails->send_html_email( $user->user_email, __( 'Confirm your email address', 'presspaywall' ), __( 'Confirm your email', 'presspaywall' ), $body );
+	}
+
+	/**
+	 * Handle the link from start_email_confirmation().
+	 */
+	public function handle_email_confirmation() {
+		if ( empty( $_GET['ap_confirm_email'] ) || empty( $_GET['ap_token'] ) ) {
+			return;
+		}
+
+		$user_id = absint( $_GET['ap_confirm_email'] );
+		$token   = sanitize_text_field( wp_unslash( $_GET['ap_token'] ) );
+		$pending = get_user_meta( $user_id, self::UNCONFIRMED_META, true );
+		$target  = remove_query_arg( array( 'ap_confirm_email', 'ap_token', 'ap_error', 'ap_msg' ) );
+
+		if ( empty( $pending ) ) {
+			wp_safe_redirect( add_query_arg( 'ap_msg', rawurlencode( 'Your email address is already confirmed.' ), $target ) );
+			exit;
+		}
+
+		$valid = is_array( $pending ) && ! empty( $pending['hash'] )
+			&& hash_equals( $pending['hash'], hash_hmac( 'sha256', $token, wp_salt( 'auth' ) ) )
+			&& (int) $pending['expires'] > time();
+
+		if ( ! $valid ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'This confirmation link is invalid or has expired. Sign in to request a new one.' ), $target ) );
+			exit;
+		}
+
+		delete_user_meta( $user_id, self::UNCONFIRMED_META );
+		wp_safe_redirect( add_query_arg( 'ap_msg', rawurlencode( 'Thanks, your email is confirmed. Your free articles are unlocked.' ), $target ) );
+		exit;
+	}
+
+	/**
+	 * "Resend confirmation email" button in the paywall box (at most once every 5 minutes).
+	 */
+	public function process_resend_confirmation() {
+		if ( empty( $_POST['ap_action'] ) || 'resend_email_confirmation' !== $_POST['ap_action'] || ! is_user_logged_in() ) {
+			return;
+		}
+
+		$redirect = self::form_return_url();
+		$redirect = remove_query_arg( array( 'ap_error', 'ap_msg' ), $redirect );
+
+		if ( ! isset( $_POST['ap_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ap_nonce'] ) ), 'ap_resend_confirmation' ) ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Your session expired. Please try again.' ), $redirect ) );
+			exit;
+		}
+
+		$user_id = get_current_user_id();
+		$pending = get_user_meta( $user_id, self::UNCONFIRMED_META, true );
+		if ( is_array( $pending ) && isset( $pending['sent'] ) && time() - (int) $pending['sent'] < 5 * MINUTE_IN_SECONDS ) {
+			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'We just sent you a link. Please check your inbox and spam folder, or try again in a few minutes.' ), $redirect ) );
+			exit;
+		}
+
+		if ( ! empty( $pending ) ) {
+			self::start_email_confirmation( $user_id, true );
+		}
+
+		wp_safe_redirect( add_query_arg( 'ap_msg', rawurlencode( 'We sent a new confirmation link to your email address.' ), $redirect ) );
+		exit;
+	}
+
+	/**
+	 * Server-side backstop for the guest cookie meter: how many distinct paywalled articles have
+	 * guests (and unconfirmed accounts) on this IP opened this cycle, not counting $post_id?
+	 * True once that reaches the cap (setting: guest_ip_view_cap, default 10, 0 = off).
+	 */
+	private function guest_ip_over_cap( $post_id ) {
+		$settings = get_option( 'presspaywall_settings', array() );
+		$cap      = isset( $settings['guest_ip_view_cap'] ) ? (int) $settings['guest_ip_view_cap'] : 10;
+		$ip       = self::client_ip();
+		if ( $cap <= 0 || '' === $ip ) {
+			return false;
+		}
+
+		$period  = isset( $settings['reset_period'] ) ? $settings['reset_period'] : 'monthly';
+		$seconds = ( 'daily' === $period ) ? DAY_IN_SECONDS : ( ( 'weekly' === $period ) ? WEEK_IN_SECONDS : 30 * DAY_IN_SECONDS );
+
+		global $wpdb;
+		$this->ensure_views_table();
+		$table = $wpdb->prefix . 'presspaywall_article_reads';
+		$count = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(DISTINCT post_id) FROM $table
+			 WHERE user_ip = %s AND viewed_at >= %s AND post_id != %d
+			   AND ( user_id = 0 OR user_id IN ( SELECT user_id FROM $wpdb->usermeta WHERE meta_key = %s ) )",
+			$ip,
+			wp_date( 'Y-m-d H:i:s', time() - $seconds ), // viewed_at is stored in site time.
+			$post_id,
+			self::UNCONFIRMED_META
+		) );
+
+		return $count >= $cap;
+	}
+
+	/**
 	 * Free-article allowances for the current reset period.
 	 * Guests get one article before being asked to register; registered readers get the
 	 * "Free Article Limit" setting in total (default 3).
@@ -562,8 +747,15 @@ class PressPaywall_Paywall {
 		$limits = $this->get_free_limits();
 		$nth    = count( $views ) + 1; // which free article this would be
 
+		// Guests: the cookie meter can be cleared, so the server also caps guest reads per IP.
 		if ( ! is_user_logged_in() ) {
-			return ( $nth <= $limits['guest'] ) ? 'allow' : 'register';
+			return ( $nth <= $limits['guest'] && ! $this->guest_ip_over_cap( $post_id ) ) ? 'allow' : 'register';
+		}
+
+		// New accounts that haven't confirmed their email: one article past the guest allowance
+		// (the one they registered on), then they must click the emailed link.
+		if ( self::is_email_unconfirmed( get_current_user_id() ) ) {
+			return ( $nth <= $limits['guest'] + 1 && ! $this->guest_ip_over_cap( $post_id ) ) ? 'allow' : 'confirm';
 		}
 
 		if ( $nth > $limits['member'] ) {
@@ -581,6 +773,9 @@ class PressPaywall_Paywall {
 	public function get_remaining_free_articles() {
 		$limits = $this->get_free_limits();
 		$limit  = is_user_logged_in() ? $limits['member'] : $limits['guest'];
+		if ( is_user_logged_in() && self::is_email_unconfirmed( get_current_user_id() ) ) {
+			$limit = $limits['guest'] + 1;
+		}
 		return max( 0, $limit - count( $this->get_meter_views() ) );
 	}
 
@@ -895,6 +1090,7 @@ class PressPaywall_Paywall {
 
 		$reopen_labels = array(
 			'register'  => 'Register to continue reading',
+			'confirm'   => 'Confirm your email to continue',
 			'profile'   => 'Complete your profile to continue',
 			'subscribe' => 'Subscribe to continue reading',
 		);
@@ -941,6 +1137,25 @@ class PressPaywall_Paywall {
 							<span>Already registered?</span>
 							<a href="<?php echo esc_url( $login_url ); ?>" style="color: #2563eb; font-weight: 600; text-decoration: none;">Sign In</a>
 						</div>
+
+					<?php elseif ( 'confirm' === $stage ) : ?>
+						<!-- New account: confirm email to unlock the registered-reader allowance -->
+						<div class="ap-thank-you-icon" style="font-size: 48px; margin-bottom: 12px;">✉️</div>
+						<h3 id="presspaywall-gate-title" class="ap-promo-modal-title" style="margin-top: 0; font-family: 'Outfit', sans-serif; font-size: 22px; color: #0f172a; font-weight: 700;">Confirm Your Email to Keep Reading</h3>
+						<p class="ap-promo-modal-text" style="font-family: 'Outfit', sans-serif; font-size: 14px; color: #475569; line-height: 1.5; margin-bottom: 20px !important;">We sent a confirmation link to <strong><?php echo esc_html( wp_get_current_user()->user_email ); ?></strong>. Click it to unlock your free articles.</p>
+
+						<?php if ( isset( $_GET['ap_error'] ) ) : ?>
+							<div class="presspaywall-alert presspaywall-alert-error" style="margin-bottom: 15px; font-size: 13px; text-align: left;"><?php echo esc_html( wp_unslash( $_GET['ap_error'] ) ); ?></div>
+						<?php elseif ( isset( $_GET['ap_msg'] ) ) : ?>
+							<div class="presspaywall-alert presspaywall-alert-success" style="margin-bottom: 15px; font-size: 13px; text-align: left;"><?php echo esc_html( wp_unslash( $_GET['ap_msg'] ) ); ?></div>
+						<?php endif; ?>
+
+						<form action="" method="post" style="width: 100%;">
+							<input type="hidden" name="ap_action" value="resend_email_confirmation">
+							<?php wp_nonce_field( 'ap_resend_confirmation', 'ap_nonce' ); ?>
+							<button type="submit" class="ap-promo-modal-cta-btn" style="width: 100%; display: block; text-align: center; border: none; font-size: 15px; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; color: #ffffff;">Resend Confirmation Email</button>
+						</form>
+						<p style="margin-top: 14px; font-size: 12px; color: #64748b;">Can't find it? Check your spam or promotions folder.</p>
 
 					<?php else : 
 						$user_id   = get_current_user_id();
@@ -1284,7 +1499,7 @@ class PressPaywall_Paywall {
 		$this->ensure_views_table();
 
 		$user_id = is_user_logged_in() ? get_current_user_id() : 0;
-		$user_ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( $_SERVER['REMOTE_ADDR'] ) : '';
+		$user_ip = self::client_ip();
 
 		// Throttle views of the same post by the same user/IP within 2 minutes to prevent spamming
 		$last_view = $wpdb->get_var( $wpdb->prepare(
@@ -1324,10 +1539,7 @@ class PressPaywall_Paywall {
 		$first_name = isset( $_POST['ap_first_name'] ) ? sanitize_text_field( $_POST['ap_first_name'] ) : '';
 		$email      = isset( $_POST['ap_email'] ) ? sanitize_email( $_POST['ap_email'] ) : '';
 
-		$redirect = wp_get_referer();
-		if ( empty( $redirect ) ) {
-			$redirect = home_url();
-		}
+		$redirect = self::form_return_url();
 
 		if ( empty( $_POST['ap_guest_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ap_guest_nonce'] ) ), 'ap_guest_register' ) ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Your session expired. Please reload the page and try again.' ), $redirect ) );
@@ -1335,7 +1547,7 @@ class PressPaywall_Paywall {
 		}
 
 		// Throttle account creation per IP so the free-article allowance can't be farmed with throwaway accounts.
-		$ip            = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$ip            = self::client_ip();
 		$throttle_key  = 'ap_greg_' . md5( $ip );
 		$recent_count  = (int) get_transient( $throttle_key );
 		$hourly_limit  = (int) apply_filters( 'presspaywall_guest_register_hourly_limit', 5 );
@@ -1386,6 +1598,9 @@ class PressPaywall_Paywall {
 
 		set_transient( $throttle_key, $recent_count + 1, HOUR_IN_SECONDS );
 
+		// The registered-reader allowance unlocks once the email address is confirmed.
+		self::start_email_confirmation( $user_id );
+
 		// Update First Name
 		wp_update_user( array(
 			'ID'         => $user_id,
@@ -1408,8 +1623,9 @@ class PressPaywall_Paywall {
 			}
 		}
 
-		// Also count the current post view
-		$current_post_id = get_the_ID();
+		// Also count the article the reader registered on. This runs on 'init', before WordPress has
+		// loaded the post, so get_the_ID() is empty here: work it out from the page the form was sent from.
+		$current_post_id = (int) url_to_postid( $redirect );
 		if ( $current_post_id && ! isset( $views[ $current_post_id ] ) ) {
 			$views[ $current_post_id ] = time();
 		}
@@ -1459,10 +1675,7 @@ class PressPaywall_Paywall {
 		$phone     = isset( $_POST['ap_phone'] ) ? sanitize_text_field( $_POST['ap_phone'] ) : '';
 		$company   = isset( $_POST['ap_company'] ) ? sanitize_text_field( $_POST['ap_company'] ) : '';
 
-		$redirect = wp_get_referer();
-		if ( empty( $redirect ) ) {
-			$redirect = home_url();
-		}
+		$redirect = self::form_return_url();
 
 		if ( empty( $_POST['ap_profile_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ap_profile_nonce'] ) ), 'ap_paywall_profile' ) ) {
 			wp_safe_redirect( add_query_arg( 'ap_error', rawurlencode( 'Your session expired. Please reload the page and try again.' ), $redirect ) );
