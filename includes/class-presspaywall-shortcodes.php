@@ -2689,7 +2689,7 @@ class PressPaywall_Shortcodes {
 															},
 															success: function(response) {
 																if (response.success) {
-																	window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful! Your account is upgraded.');
+																	window.location.href = (response.data && response.data.redirect) ? response.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful! Your account is upgraded.');
 																} else {
 																	alert('Payment validation failed: ' + response.data.message);
 																}
@@ -2756,7 +2756,7 @@ class PressPaywall_Shortcodes {
 															},
 															success: function(res) {
 																if (res.success) {
-																	window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Paystack! Your subscription is active.');
+																	window.location.href = (res.data && res.data.redirect) ? res.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Paystack! Your subscription is active.');
 																} else {
 																	alert('Paystack verification failed: ' + res.data.message);
 																}
@@ -2811,7 +2811,7 @@ class PressPaywall_Shortcodes {
 															},
 															success: function(res) {
 																if (res.success) {
-																	window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Flutterwave! Your subscription is active.');
+																	window.location.href = (res.data && res.data.redirect) ? res.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Flutterwave! Your subscription is active.');
 																} else {
 																	alert('Flutterwave verification failed: ' + res.data.message);
 																}

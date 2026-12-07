@@ -17,6 +17,10 @@ class PressPaywall_Gateways {
 		// Register webhook endpoint
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 
+		// Remember the page a reader set out to subscribe from, to send them back after paying.
+		add_action( 'template_redirect', array( __CLASS__, 'remember_return_point' ) );
+		add_action( 'wp_footer', array( __CLASS__, 'render_payment_notice' ) );
+
 		// PressPaywall AJAX hooks
 		add_action( 'wp_ajax_presspaywall_paypal_complete', array( $this, 'ajax_paypal_complete' ) );
 		add_action( 'wp_ajax_presspaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
@@ -588,12 +592,128 @@ class PressPaywall_Gateways {
 		}
 
 		if ( ! self::claim_transaction( $gateway, $reference, $user_id ) ) {
-			wp_send_json_error( array( 'message' => 'This payment has already been used to activate a subscription.' ) );
+			// The gateway's webhook often arrives first and has already applied this payment to this reader.
+			if ( (int) self::user_for_transaction( $gateway, $reference ) !== (int) $user_id ) {
+				wp_send_json_error( array( 'message' => 'This payment has already been used to activate a subscription.' ) );
+			}
+		} else {
+			self::complete_purchase( $user_id, $quote, $gateway, $reference, $paid_amount );
+		}
+		self::delete_pending_checkout( $pending_ref );
+		wp_send_json_success( array(
+			'message'  => 'Subscription successfully activated!',
+			'redirect' => self::consume_return_url(), // '' = stay on the checkout page
+		) );
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Return to where the reader subscribed from
+	 * ------------------------------------------------------------------
+	 */
+
+	/** Cookie holding the page to return to after a successful payment. */
+	const RETURN_COOKIE = 'ap_return_to';
+
+	/** Pages that are part of signing up and paying, never a place to "return" to. */
+	private static function is_account_page( $post_id ) {
+		$post = $post_id ? get_post( $post_id ) : null;
+		if ( ! $post || 'page' !== $post->post_type ) {
+			return false;
+		}
+		if ( preg_match( '/\[(?:presspaywall|aeropaywall)_(?:signup|login|pricing|profile|b2b)\b/i', (string) $post->post_content ) ) {
+			return true;
+		}
+		$slugs = (array) apply_filters( 'presspaywall_account_page_slugs', array( 'signup', 'login', 'pricing', 'profile', 'logout', 'b2b-dashboard' ) );
+		return in_array( $post->post_name, $slugs, true );
+	}
+
+	private static function is_account_url( $url ) {
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( false !== strpos( $path, '/wp-login.php' ) || false !== strpos( $path, '/wp-admin' ) || false !== strpos( $path, '/wp-json' ) ) {
+			return true;
+		}
+		return self::is_account_page( url_to_postid( $url ) );
+	}
+
+	/** Query arguments that belong to one visit (messages, checkout state) and are dropped from a return URL. */
+	private static function strip_transient_args( $url ) {
+		return remove_query_arg( array( 'ap_msg', 'ap_error', 'ap_payment', 'ap_src', 'registration_success', 'registered_from_paywall', 'payment', 'gateway', 'action' ), $url );
+	}
+
+	private static function return_cookie_options( $expires ) {
+		return array(
+			'expires'  => $expires,
+			'path'     => COOKIEPATH ? COOKIEPATH : '/',
+			'domain'   => COOKIE_DOMAIN,
+			'secure'   => is_ssl(),
+			'httponly' => true,
+			'samesite' => 'Lax',
+		);
+	}
+
+	/**
+	 * On the sign-up, sign-in, pricing and account pages: remember where the reader came from
+	 * (the article named by ?ap_src=, else the page that linked here) for two hours.
+	 * Moving between those pages keeps the original place.
+	 */
+	public static function remember_return_point() {
+		if ( ! is_page() || ! self::is_account_page( get_queried_object_id() ) || headers_sent() ) {
+			return;
 		}
 
-		self::complete_purchase( $user_id, $quote, $gateway, $reference, $paid_amount );
-		self::delete_pending_checkout( $pending_ref );
-		wp_send_json_success( array( 'message' => 'Subscription successfully activated!' ) );
+		$url = '';
+		$src = isset( $_GET['ap_src'] ) ? absint( $_GET['ap_src'] ) : 0;
+		if ( $src && 'publish' === get_post_status( $src ) && is_post_publicly_viewable( $src ) ) {
+			$url = get_permalink( $src );
+		} elseif ( ! empty( $_SERVER['HTTP_REFERER'] ) ) {
+			$ref = wp_validate_redirect( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), '' );
+			if ( $ref && ! self::is_account_url( $ref ) ) {
+				$url = $ref;
+			}
+		}
+		if ( ! $url ) {
+			return;
+		}
+
+		$url = self::strip_transient_args( $url );
+		setcookie( self::RETURN_COOKIE, $url, self::return_cookie_options( time() + 2 * HOUR_IN_SECONDS ) );
+		$_COOKIE[ self::RETURN_COOKIE ] = $url;
+	}
+
+	/**
+	 * Where to send a reader whose payment just succeeded: the page they subscribed from, marked
+	 * with ?ap_payment=success. '' when nothing was remembered. Forgets the page, so it is used once.
+	 */
+	public static function consume_return_url() {
+		$url = isset( $_COOKIE[ self::RETURN_COOKIE ] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_COOKIE[ self::RETURN_COOKIE ] ) ), '' ) : '';
+		if ( isset( $_COOKIE[ self::RETURN_COOKIE ] ) && ! headers_sent() ) {
+			setcookie( self::RETURN_COOKIE, '', self::return_cookie_options( time() - HOUR_IN_SECONDS ) );
+		}
+		unset( $_COOKIE[ self::RETURN_COOKIE ] );
+		if ( ! $url || self::is_account_url( $url ) ) {
+			return '';
+		}
+		return add_query_arg( 'ap_payment', 'success', self::strip_transient_args( $url ) );
+	}
+
+	/**
+	 * Confirmation shown on the page a reader returns to after paying. Themes that show their
+	 * own can turn it off with the presspaywall_show_payment_notice filter.
+	 */
+	public static function render_payment_notice() {
+		if ( ! isset( $_GET['ap_payment'] ) || 'success' !== $_GET['ap_payment'] || ! is_user_logged_in() ) {
+			return;
+		}
+		if ( ! apply_filters( 'presspaywall_show_payment_notice', true ) ) {
+			return;
+		}
+		?>
+		<div class="ap-payment-notice" role="status" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 32px);padding:12px 20px;border-radius:8px;background:#0f172a;color:#fff;font:500 15px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.25);">
+			Payment successful. Your subscription is active.
+		</div>
+		<script>setTimeout(function(){var n=document.querySelector('.ap-payment-notice');if(n){n.remove();}},6000);</script>
+		<?php
 	}
 
 	/*
