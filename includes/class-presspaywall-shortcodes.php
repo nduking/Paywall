@@ -2584,7 +2584,7 @@ class PressPaywall_Shortcodes {
 															},
 															success: function(response) {
 																if (response.success) {
-																	window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful! Your account is upgraded.');
+																	window.location.href = (response.data && response.data.redirect) ? response.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful! Your account is upgraded.');
 																} else {
 																	alert('Payment validation failed: ' + response.data.message);
 																}
@@ -2630,12 +2630,19 @@ class PressPaywall_Shortcodes {
 											var currency = $('#ap_pricing_currency_select').length > 0 ? $('#ap_pricing_currency_select').val() : '<?php echo esc_js( $b2c_currency ); ?>';
 											var amountInKobo = Math.round(selectedPrice * 100);
 
+											var couponCode = $('#ap_coupon_code_input').val() ? $('#ap_coupon_code_input').val().trim() : '';
 											var handler = PaystackPop.setup({
 												key: '<?php echo esc_js( $paystack_pub ); ?>',
 												email: userEmail,
 												amount: amountInKobo,
 												currency: currency,
-												ref: 'AP_PAY_' + Math.floor((Math.random() * 1000000000) + 1),
+												ref: 'AP_PAY_<?php echo (int) $user_id; ?>_' + Date.now() + '_' + Math.floor(Math.random() * 1000000),
+												// Lets the Paystack webhook apply the payment if this page is closed before it confirms.
+												metadata: {
+													ap_ctx: <?php echo wp_json_encode( PressPaywall_Gateways::checkout_context( $user_id ) ); ?>,
+													plan_tier: selectedTier,
+													coupon: couponCode
+												},
 												callback: function(response) {
 													$.ajax({
 														url: aeropaywall_vars.ajax_url,
@@ -2650,7 +2657,7 @@ class PressPaywall_Shortcodes {
 														},
 														success: function(res) {
 															if (res.success) {
-																window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Paystack! Your subscription is active.');
+																window.location.href = (res.data && res.data.redirect) ? res.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Paystack! Your subscription is active.');
 															} else {
 																alert('Paystack verification failed: ' + res.data.message);
 															}
@@ -2703,7 +2710,7 @@ class PressPaywall_Shortcodes {
 														},
 														success: function(res) {
 															if (res.success) {
-																window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Flutterwave! Your subscription is active.');
+																window.location.href = (res.data && res.data.redirect) ? res.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Flutterwave! Your subscription is active.');
 															} else {
 																alert('Flutterwave verification failed: ' + res.data.message);
 															}

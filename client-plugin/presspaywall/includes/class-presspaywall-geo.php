@@ -91,12 +91,18 @@ class PressPaywall_Geo {
 	 * Whether a payment collected in $currency is acceptable from this visitor.
 	 * Visitors outside the home country must pay in the foreign currency (USD): paying in the
 	 * cheaper home currency from abroad is refused.
+	 *
+	 * @param string      $currency Currency collected.
+	 * @param string|null $country  Country the reader paid from; null = this visitor.
 	 */
-	public static function payment_currency_allowed( $currency ) {
+	public static function payment_currency_allowed( $currency, $country = null ) {
 		if ( ! self::enabled() ) {
 			return true;
 		}
-		return ! ( self::is_foreign_visitor() && strtoupper( (string) $currency ) !== self::FOREIGN_CURRENCY );
+		// $country: where the reader paid from, when the check runs outside their visit (webhooks).
+		$country = null === $country ? self::visitor_country() : strtoupper( (string) $country );
+		$foreign = '' !== $country && self::HOME_COUNTRY !== $country;
+		return ! ( $foreign && strtoupper( (string) $currency ) !== self::FOREIGN_CURRENCY );
 	}
 
 	public static function symbol( $currency ) {

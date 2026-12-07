@@ -621,7 +621,7 @@ class PressPaywall_Paywall {
 			if ( is_array( $views ) && count( $views ) >= $free_limit ) {
 				$profile_page_id = $this->find_page_with_shortcode( 'aeropaywall_profile' );
 				$redirect = $profile_page_id ? get_permalink( $profile_page_id ) : home_url( '/profile' );
-				$redirect = add_query_arg( 'registered_from_paywall', '1', $redirect );
+				$redirect = add_query_arg( array( 'registered_from_paywall' => '1', 'ap_src' => $post_id ), $redirect ); // ap_src: return here after paying.
 				$redirect .= '#subscribe';
 				wp_safe_redirect( $redirect );
 				exit;

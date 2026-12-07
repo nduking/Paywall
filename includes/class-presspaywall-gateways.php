@@ -17,6 +17,10 @@ class PressPaywall_Gateways {
 		// Register webhook endpoint
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 
+		// Remember the page a reader set out to subscribe from, to send them back after paying.
+		add_action( 'template_redirect', array( __CLASS__, 'remember_return_point' ) );
+		add_action( 'wp_footer', array( __CLASS__, 'render_payment_notice' ) );
+
 		// PressPaywall AJAX hooks
 		add_action( 'wp_ajax_presspaywall_paypal_complete', array( $this, 'ajax_paypal_complete' ) );
 		add_action( 'wp_ajax_presspaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
@@ -200,6 +204,13 @@ class PressPaywall_Gateways {
 		return 1 === (int) $inserted;
 	}
 
+	/** User a transaction was applied to, or 0. */
+	private static function transaction_owner( $gateway, $txn_id ) {
+		global $wpdb;
+		$key = 'aeropaywall_txn_' . md5( $gateway . '|' . $txn_id );
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $key ) );
+	}
+
 	/**
 	 * Turn a paid corporate checkout into an active corporate account: apply the seats and
 	 * domains that were paid for and grant the admin role.
@@ -322,6 +333,145 @@ class PressPaywall_Gateways {
 				'permission_callback' => '__return_true', // Validation performed in callback
 			)
 		);
+		register_rest_route(
+			'aeropaywall/v1',
+			'/paystack-webhook',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'handle_paystack_webhook' ),
+				'permission_callback' => '__return_true', // Paystack signs each request; checked in the callback.
+			)
+		);
+	}
+
+	/** Cookie holding the page to return to after a successful payment. */
+	const RETURN_COOKIE = 'ap_return_to';
+
+	/** Pages that are part of signing up and paying, never a place to "return" to. */
+	private static function is_account_page( $post_id ) {
+		$post = $post_id ? get_post( $post_id ) : null;
+		if ( ! $post || 'page' !== $post->post_type ) {
+			return false;
+		}
+		if ( preg_match( '/\[(?:presspaywall|aeropaywall)_(?:signup|login|pricing|profile|b2b)\b/i', (string) $post->post_content ) ) {
+			return true;
+		}
+		$slugs = (array) apply_filters( 'presspaywall_account_page_slugs', array( 'signup', 'login', 'pricing', 'profile', 'logout', 'b2b-dashboard' ) );
+		return in_array( $post->post_name, $slugs, true );
+	}
+
+	private static function is_account_url( $url ) {
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( false !== strpos( $path, '/wp-login.php' ) || false !== strpos( $path, '/wp-admin' ) || false !== strpos( $path, '/wp-json' ) ) {
+			return true;
+		}
+		return self::is_account_page( url_to_postid( $url ) );
+	}
+
+	/** Query arguments that belong to one visit (messages, checkout state) and are dropped from a return URL. */
+	private static function strip_transient_args( $url ) {
+		return remove_query_arg( array( 'ap_msg', 'ap_error', 'ap_payment', 'ap_src', 'registration_success', 'registered_from_paywall', 'payment', 'gateway', 'action' ), $url );
+	}
+
+	/**
+	 * On the sign-up, sign-in, pricing and account pages: remember where the reader came from
+	 * (the article named by ?ap_src=, else the page that linked here) for two hours.
+	 * Moving between those pages keeps the original place.
+	 */
+	public static function remember_return_point() {
+		if ( ! is_page() || ! self::is_account_page( get_queried_object_id() ) || headers_sent() ) {
+			return;
+		}
+
+		$url = '';
+		$src = isset( $_GET['ap_src'] ) ? absint( $_GET['ap_src'] ) : 0;
+		if ( $src && 'publish' === get_post_status( $src ) && is_post_publicly_viewable( $src ) ) {
+			$url = get_permalink( $src );
+		} elseif ( ! empty( $_SERVER['HTTP_REFERER'] ) ) {
+			$ref = wp_validate_redirect( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), '' );
+			if ( $ref && ! self::is_account_url( $ref ) ) {
+				$url = $ref;
+			}
+		}
+		if ( ! $url ) {
+			return;
+		}
+
+		$url = self::strip_transient_args( $url );
+		setcookie(
+			self::RETURN_COOKIE,
+			$url,
+			array(
+				'expires'  => time() + 2 * HOUR_IN_SECONDS,
+				'path'     => COOKIEPATH ? COOKIEPATH : '/',
+				'domain'   => COOKIE_DOMAIN,
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+		$_COOKIE[ self::RETURN_COOKIE ] = $url;
+	}
+
+	/**
+	 * Where to send a reader whose payment just succeeded: the page they subscribed from, marked
+	 * with ?ap_payment=success. '' when nothing was remembered (the checkout page then reloads).
+	 * Forgets the remembered page, so it is used once.
+	 */
+	public static function consume_return_url() {
+		$url = isset( $_COOKIE[ self::RETURN_COOKIE ] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_COOKIE[ self::RETURN_COOKIE ] ) ), '' ) : '';
+		if ( isset( $_COOKIE[ self::RETURN_COOKIE ] ) && ! headers_sent() ) {
+			setcookie( self::RETURN_COOKIE, '', array( 'expires' => time() - HOUR_IN_SECONDS, 'path' => COOKIEPATH ? COOKIEPATH : '/', 'domain' => COOKIE_DOMAIN, 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+		}
+		unset( $_COOKIE[ self::RETURN_COOKIE ] );
+		if ( ! $url || self::is_account_url( $url ) ) {
+			return '';
+		}
+		return add_query_arg( 'ap_payment', 'success', self::strip_transient_args( $url ) );
+	}
+
+	/**
+	 * Confirmation shown on the page a reader returns to after paying. Themes that show their
+	 * own can turn it off with the presspaywall_show_payment_notice filter.
+	 */
+	public static function render_payment_notice() {
+		if ( ! isset( $_GET['ap_payment'] ) || 'success' !== $_GET['ap_payment'] || ! is_user_logged_in() ) {
+			return;
+		}
+		if ( ! apply_filters( 'presspaywall_show_payment_notice', true ) ) {
+			return;
+		}
+		?>
+		<div class="ap-payment-notice" role="status" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 32px);padding:12px 20px;border-radius:8px;background:#0f172a;color:#fff;font:500 15px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(15,23,42,.25);">
+			Payment successful. Your subscription is active.
+		</div>
+		<script>setTimeout(function(){var n=document.querySelector('.ap-payment-notice');if(n){n.remove();}},6000);</script>
+		<?php
+	}
+
+	/**
+	 * Signed checkout details for a payment that may be confirmed by webhook (with no browser
+	 * session): who is paying and the country they were in. Valid for 7 days.
+	 */
+	public static function checkout_context( $user_id ) {
+		$payload = (int) $user_id . '|' . PressPaywall_Geo::visitor_country() . '|' . time();
+		return $payload . '|' . hash_hmac( 'sha256', $payload, wp_salt( 'auth' ) );
+	}
+
+	/** @return array{user_id:int,country:string}|null */
+	private static function read_checkout_context( $token ) {
+		$parts = explode( '|', (string) $token );
+		if ( 4 !== count( $parts ) ) {
+			return null;
+		}
+		list( $uid, $country, $ts, $sig ) = $parts;
+		if ( ! hash_equals( hash_hmac( 'sha256', $uid . '|' . $country . '|' . $ts, wp_salt( 'auth' ) ), $sig ) ) {
+			return null;
+		}
+		if ( (int) $ts < time() - 7 * DAY_IN_SECONDS ) {
+			return null;
+		}
+		return array( 'user_id' => (int) $uid, 'country' => (string) $country );
 	}
 
 	/**
@@ -966,45 +1116,79 @@ class PressPaywall_Gateways {
 	 * @param string $paid_currency Currency the gateway reports.
 	 */
 	private function complete_verified_payment( $gateway, $txn_id, $paid_amount, $paid_currency ) {
-		$user_id   = get_current_user_id();
 		$plan_tier = isset( $_POST['plan_tier'] ) ? sanitize_key( wp_unslash( $_POST['plan_tier'] ) ) : 'monthly';
-		$currency  = self::normalize_currency( $paid_currency );
-
-		if ( $currency === '' ) {
-			wp_send_json_error( array( 'message' => 'This payment was made in an unsupported currency.' ) );
-		}
-
-		// Geo-pricing: visitors outside Nigeria are charged in US dollars. A Naira payment from abroad
-		// means the checkout was bypassed; it is not applied (log it so it can be refunded).
-		if ( ! PressPaywall_Geo::payment_currency_allowed( $currency ) ) {
-			error_log( sprintf(
-				'PressPaywall geo-pricing: refused %s payment %s from %s (user %d) - visitors outside Nigeria pay in USD. Refund if collected.',
-				$currency, $txn_id, PressPaywall_Geo::visitor_country(), get_current_user_id()
-			) );
-			wp_send_json_error( array( 'message' => 'Payments from outside Nigeria are charged in US dollars. This payment was made in Naira and has not been applied; please contact support for a refund.' ) );
-		}
-
-		$txn_id = (string) $txn_id;
-		if ( $txn_id === '' ) {
-			wp_send_json_error( array( 'message' => 'The payment gateway did not return a transaction ID.' ) );
-		}
-
-		$coupon = isset( $_POST['coupon'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['coupon'] ) ) ) : '';
+		$coupon    = isset( $_POST['coupon'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['coupon'] ) ) ) : '';
 		if ( $coupon === '' && isset( $_COOKIE['ap_discount_code'] ) ) {
 			$coupon = strtoupper( sanitize_text_field( wp_unslash( $_COOKIE['ap_discount_code'] ) ) );
 		}
 
+		$result = self::apply_verified_payment( get_current_user_id(), $gateway, $txn_id, $paid_amount, $paid_currency, $plan_tier, $coupon, PressPaywall_Geo::visitor_country() );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+
+		wp_send_json_success( array(
+			'message'  => 'Subscription successfully activated!',
+			'redirect' => self::consume_return_url(),
+		) );
+	}
+
+	/**
+	 * Apply a payment the gateway has confirmed: check the amount matches the server-side price of
+	 * the plan, that the currency is allowed for the country the reader paid from, and that the
+	 * transaction has not been used before; then activate. Safe to call twice for one payment
+	 * (browser confirmation and webhook): the second call for the same reader succeeds and changes nothing.
+	 *
+	 * @param int    $user_id       Reader paying.
+	 * @param string $gateway       Gateway slug.
+	 * @param string $txn_id        Gateway's own transaction identifier (from its API or signed webhook).
+	 * @param float  $paid_amount   Amount collected, in major units (e.g. 9.99, 7999).
+	 * @param string $paid_currency Currency the gateway reports.
+	 * @param string $plan_tier     Plan the reader chose.
+	 * @param string $coupon        Discount code, upper case, or ''.
+	 * @param string $country       Two-letter country the reader paid from ('' unknown).
+	 * @return true|WP_Error
+	 */
+	private static function apply_verified_payment( $user_id, $gateway, $txn_id, $paid_amount, $paid_currency, $plan_tier, $coupon, $country ) {
+		$user_id  = (int) $user_id;
+		$currency = self::normalize_currency( $paid_currency );
+
+		if ( ! $user_id ) {
+			return new WP_Error( 'no_user', 'Authentication required.' );
+		}
+		if ( $currency === '' ) {
+			return new WP_Error( 'currency', 'This payment was made in an unsupported currency.' );
+		}
+
+		$txn_id = (string) $txn_id;
+		if ( $txn_id === '' ) {
+			return new WP_Error( 'no_txn', 'The payment gateway did not return a transaction ID.' );
+		}
+
+		// Geo-pricing: visitors outside Nigeria are charged in US dollars. A Naira payment from abroad
+		// means the checkout was bypassed; it is not applied (log it so it can be refunded).
+		if ( ! PressPaywall_Geo::payment_currency_allowed( $currency, $country ) ) {
+			error_log( sprintf(
+				'PressPaywall geo-pricing: refused %s payment %s from %s (user %d) - visitors outside Nigeria pay in USD. Refund if collected.',
+				$currency, $txn_id, $country, $user_id
+			) );
+			return new WP_Error( 'geo', 'Payments from outside Nigeria are charged in US dollars. This payment was made in Naira and has not been applied; please contact support for a refund.' );
+		}
+
 		$plan = self::resolve_plan( $user_id, $plan_tier, $currency, $coupon );
 		if ( is_wp_error( $plan ) ) {
-			wp_send_json_error( array( 'message' => $plan->get_error_message() ) );
+			return $plan;
 		}
 
 		if ( ! self::amount_covers( $paid_amount, $plan['price'] ) ) {
-			wp_send_json_error( array( 'message' => 'The amount paid does not match the price of the selected plan. Please contact support.' ) );
+			return new WP_Error( 'amount', 'The amount paid does not match the price of the selected plan. Please contact support.' );
 		}
 
 		if ( ! self::claim_transaction( $gateway, $txn_id, $user_id ) ) {
-			wp_send_json_error( array( 'message' => 'This payment has already been applied to an account.' ) );
+			if ( self::transaction_owner( $gateway, $txn_id ) === $user_id ) {
+				return true; // Already applied to this reader (the webhook or the browser got there first).
+			}
+			return new WP_Error( 'claimed', 'This payment has already been applied to an account.' );
 		}
 
 		update_user_meta( $user_id, '_aeropaywall_billing_currency', $currency );
@@ -1013,8 +1197,67 @@ class PressPaywall_Gateways {
 		}
 		update_user_meta( $user_id, '_aeropaywall_plan_tier', $plan_tier );
 		self::activate_subscriber( $user_id, $plan['expire_ts'], $gateway, $txn_id, (float) $paid_amount, $plan['seats'] );
+		return true;
+	}
 
-		wp_send_json_success( array( 'message' => 'Subscription successfully activated!' ) );
+	/**
+	 * Paystack webhook (charge.success): applies a payment even if the reader closed the page
+	 * before the browser confirmed it. Set this URL in Paystack: Settings > API Keys & Webhooks.
+	 * Answers 200 for everything except a bad signature, so Paystack does not retry payments that
+	 * can never be applied (those are logged).
+	 */
+	public function handle_paystack_webhook( WP_REST_Request $request ) {
+		$settings = get_option( 'aeropaywall_settings', array() );
+		$secret   = isset( $settings['paystack_secret_key'] ) ? trim( $settings['paystack_secret_key'] ) : '';
+		if ( $secret === '' ) {
+			return new WP_REST_Response( array( 'status' => 'paystack_not_configured' ), 503 );
+		}
+
+		$body      = $request->get_body();
+		$signature = (string) $request->get_header( 'x-paystack-signature' );
+		if ( $signature === '' || ! hash_equals( hash_hmac( 'sha512', $body, $secret ), strtolower( $signature ) ) ) {
+			return new WP_REST_Response( array( 'status' => 'invalid_signature' ), 401 );
+		}
+
+		$event = json_decode( $body, true );
+		$data  = is_array( $event ) && isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
+		if ( ! is_array( $event ) || ! isset( $event['event'] ) || 'charge.success' !== $event['event'] || ! isset( $data['status'] ) || 'success' !== $data['status'] ) {
+			return new WP_REST_Response( array( 'status' => 'ignored' ), 200 );
+		}
+
+		$meta = isset( $data['metadata'] ) ? $data['metadata'] : array();
+		if ( is_string( $meta ) ) {
+			$meta = json_decode( $meta, true );
+		}
+		if ( ! is_array( $meta ) || empty( $meta['ap_ctx'] ) ) {
+			return new WP_REST_Response( array( 'status' => 'ignored' ), 200 ); // Not a reader subscription checkout.
+		}
+
+		$reference = isset( $data['reference'] ) ? sanitize_text_field( $data['reference'] ) : '';
+		$ctx       = self::read_checkout_context( $meta['ap_ctx'] );
+		$user      = $ctx ? get_userdata( $ctx['user_id'] ) : false;
+		if ( ! $user ) {
+			error_log( sprintf( 'PressPaywall Paystack webhook: payment %s has invalid or expired checkout details; not applied.', $reference ) );
+			return new WP_REST_Response( array( 'status' => 'not_applied' ), 200 );
+		}
+
+		$payer_email = isset( $data['customer']['email'] ) ? (string) $data['customer']['email'] : '';
+		if ( strcasecmp( $payer_email, $user->user_email ) !== 0 ) {
+			error_log( sprintf( 'PressPaywall Paystack webhook: payment %s was made from a different email than user %d; not applied.', $reference, $user->ID ) );
+			return new WP_REST_Response( array( 'status' => 'not_applied' ), 200 );
+		}
+
+		$plan_tier = isset( $meta['plan_tier'] ) ? sanitize_key( $meta['plan_tier'] ) : 'monthly';
+		$coupon    = isset( $meta['coupon'] ) ? strtoupper( sanitize_text_field( $meta['coupon'] ) ) : '';
+		$amount    = isset( $data['amount'] ) ? ( (int) $data['amount'] ) / 100 : 0.0; // Paystack reports kobo/cents.
+		$currency  = isset( $data['currency'] ) ? $data['currency'] : '';
+
+		$result = self::apply_verified_payment( $user->ID, 'paystack', $reference, $amount, $currency, $plan_tier ? $plan_tier : 'monthly', $coupon, $ctx['country'] );
+		if ( is_wp_error( $result ) ) {
+			error_log( sprintf( 'PressPaywall Paystack webhook: payment %s for user %d not applied: %s', $reference, $user->ID, $result->get_error_message() ) );
+			return new WP_REST_Response( array( 'status' => 'not_applied' ), 200 );
+		}
+		return new WP_REST_Response( array( 'status' => 'applied' ), 200 );
 	}
 
 	/**

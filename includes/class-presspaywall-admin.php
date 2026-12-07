@@ -2464,6 +2464,13 @@ class PressPaywall_Admin {
 									<p class="description">Paystack Secret API Key (starts with <code>sk_</code>).</p>
 								</td>
 							</tr>
+							<tr>
+								<th scope="row">Webhook URL</th>
+								<td>
+									<code style="user-select: all;"><?php echo esc_html( home_url( '/wp-json/aeropaywall/v1/paystack-webhook' ) ); ?></code>
+									<p class="description">In the Paystack dashboard, Settings &rarr; API Keys &amp; Webhooks, paste this as the Webhook URL (for Test and Live mode separately). It activates subscriptions even if the reader closes the page straight after paying. Requests are checked with your secret key.</p>
+								</td>
+							</tr>
 						</table>
 					</div>
 
