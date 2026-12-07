@@ -180,6 +180,108 @@ class PressPaywall_Admin {
 	/**
 	 * RENDER: Admin Dashboard with Stats and interactive charts.
 	 */
+	/**
+	 * Revenue from subscribers' payment histories, kept apart by currency.
+	 *
+	 * gross: everything collected (first payments and renewals).
+	 * mrr:   active subscriptions' price spread over their billing period, in months
+	 *        (a quarterly plan counts a third of its price per month; lifetime plans are left out).
+	 * sales: number of payments per gateway.
+	 *
+	 * @return array{gross:array<string,float>,mrr:array<string,float>,sales:array<string,int>,currencies:string[]}
+	 */
+	public static function revenue_summary() {
+		global $wpdb;
+
+		$settings = get_option( 'aeropaywall_settings', array() );
+		$default  = PressPaywall_Gateways::normalize_currency( isset( $settings['b2c_currency'] ) ? $settings['b2c_currency'] : 'USD' );
+		$default  = $default ? $default : 'USD';
+
+		// Always show the currencies readers can pay in, even before the first sale.
+		$currencies = PressPaywall_Geo::enabled() ? array( PressPaywall_Geo::HOME_CURRENCY, PressPaywall_Geo::FOREIGN_CURRENCY ) : array( $default );
+		$gross      = array_fill_keys( $currencies, 0.0 );
+		$mrr        = array_fill_keys( $currencies, 0.0 );
+
+		$labels = array( 'stripe' => 'Stripe', 'paypal' => 'PayPal', 'paystack' => 'Paystack', 'flutterwave' => 'Flutterwave' );
+		$sales  = array();
+		foreach ( $labels as $key => $label ) {
+			$on = 'stripe' === $key ? ! empty( $settings['stripe_publishable_key'] ) : ( 'paypal' === $key ? ! empty( $settings['paypal_client_id'] ) : ! empty( $settings[ $key . '_enabled' ] ) );
+			if ( $on ) {
+				$sales[ $label ] = 0;
+			}
+		}
+
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT h.meta_value AS history, e.meta_value AS expire
+			 FROM {$wpdb->usermeta} h
+			 LEFT JOIN {$wpdb->usermeta} e ON e.user_id = h.user_id AND e.meta_key = %s
+			 WHERE h.meta_key = %s",
+			'_aeropaywall_expire_date',
+			'_aeropaywall_subscription_history'
+		) );
+
+		$now   = time();
+		$month = 30.4375 * DAY_IN_SECONDS;
+		foreach ( (array) $rows as $row ) {
+			$history = maybe_unserialize( $row->history );
+			if ( ! is_array( $history ) || ! $history ) {
+				continue;
+			}
+			foreach ( $history as $entry ) {
+				if ( ! is_array( $entry ) ) {
+					continue;
+				}
+				$cur = PressPaywall_Gateways::normalize_currency( isset( $entry['currency'] ) ? $entry['currency'] : '' );
+				$cur = $cur ? $cur : $default;
+				$gross[ $cur ] = ( isset( $gross[ $cur ] ) ? $gross[ $cur ] : 0.0 ) + (float) ( isset( $entry['price'] ) ? $entry['price'] : 0 );
+
+				$gw    = isset( $entry['gateway'] ) ? (string) $entry['gateway'] : '';
+				$label = isset( $labels[ $gw ] ) ? $labels[ $gw ] : ( $gw !== '' ? ucfirst( $gw ) : '' );
+				if ( $label !== '' ) {
+					$sales[ $label ] = ( isset( $sales[ $label ] ) ? $sales[ $label ] : 0 ) + 1;
+				}
+			}
+
+			// Monthly recurring revenue: the latest payment of a subscription that is still running.
+			$last = end( $history );
+			if ( ! is_array( $last ) || (int) $row->expire <= $now ) {
+				continue;
+			}
+			$start  = isset( $last['timestamp'] ) ? (int) $last['timestamp'] : 0;
+			$end    = isset( $last['expire_date'] ) ? (int) $last['expire_date'] : (int) $row->expire;
+			$months = ( $end > $start && $start > 0 ) ? ( $end - $start ) / $month : 1;
+			if ( $months > 120 ) {
+				continue; // Lifetime access: not recurring.
+			}
+			$cur = PressPaywall_Gateways::normalize_currency( isset( $last['currency'] ) ? $last['currency'] : '' );
+			$cur = $cur ? $cur : $default;
+			$mrr[ $cur ] = ( isset( $mrr[ $cur ] ) ? $mrr[ $cur ] : 0.0 ) + (float) ( isset( $last['price'] ) ? $last['price'] : 0 ) / max( 1, round( $months ) );
+		}
+
+		if ( ! $sales ) {
+			$sales = array( 'Payments' => 0 );
+		}
+
+		return array(
+			'gross'      => $gross,
+			'mrr'        => $mrr,
+			'sales'      => $sales,
+			'currencies' => array_values( array_unique( array_merge( $currencies, array_keys( $gross ), array_keys( $mrr ) ) ) ),
+		);
+	}
+
+	/**
+	 * One line per currency, e.g. "₦23,997.00" over "$29.97".
+	 */
+	private static function money_lines( $amounts, $currencies ) {
+		$lines = array();
+		foreach ( $currencies as $cur ) {
+			$amount  = isset( $amounts[ $cur ] ) ? (float) $amounts[ $cur ] : 0.0;
+			$lines[] = '<span class="ap-money" title="' . esc_attr( $cur ) . '">' . esc_html( PressPaywall_Geo::symbol( $cur ) . number_format( $amount, 2 ) ) . '</span>';
+		}
+		return implode( '', $lines );
+	}
+
 	public function render_admin_dashboard() {
 		global $wpdb;
 
@@ -229,26 +331,9 @@ class PressPaywall_Admin {
 
 		$total_active = $active_subs + $expiring_subs;
 
-		// Calculate financial numbers
-		$settings  = get_option( 'aeropaywall_settings', array() );
-		$price     = isset( $settings['b2c_price'] ) ? (float) $settings['b2c_price'] : 9.99;
-		$currency  = isset( $settings['b2c_currency'] ) ? strtoupper( $settings['b2c_currency'] ) : 'USD';
-		$symbol    = ( $currency === 'EUR' ) ? '&euro;' : ( ( $currency === 'GBP' ) ? '&pound;' : ( ( $currency === 'NGN' ) ? '&#8358;' : '$' ) );
-		
-		$mrr       = $total_active * $price;
-
-		$billing_stats = get_option( 'aeropaywall_billing_stats', array() );
-		$total_revenue = 0.0;
-		$stripe_sales  = 0;
-		$paypal_sales  = 0;
-
-		if ( is_array( $billing_stats ) ) {
-			foreach ( $billing_stats as $day => $d ) {
-				$total_revenue += isset( $d['revenue'] ) ? (float) $d['revenue'] : 0.0;
-				$stripe_sales  += isset( $d['stripe'] ) ? (int) $d['stripe'] : 0;
-				$paypal_sales  += isset( $d['paypal'] ) ? (int) $d['paypal'] : 0;
-			}
-		}
+		// Revenue, per currency (Naira payments in Naira, dollar payments in dollars).
+		$settings = get_option( 'aeropaywall_settings', array() );
+		$revenue  = self::revenue_summary();
 
 		// 2. Fetch daily traffic view stats
 		$stats = get_option( 'aeropaywall_stats', array() );
@@ -316,7 +401,7 @@ class PressPaywall_Admin {
 						<span>Monthly Recurring Revenue</span>
 						<div class="stat-icon icon-b2b"></div>
 					</div>
-					<h3><?php echo $symbol . number_format( $mrr, 2 ); ?></h3>
+					<h3><?php echo self::money_lines( $revenue['mrr'], $revenue['currencies'] ); // Escaped in money_lines(). ?></h3>
 					<div class="stat-sub">
 						<span>B2B Corporate Portals: <strong><?php echo $b2b_admins; ?></strong></span>
 					</div>
@@ -327,9 +412,15 @@ class PressPaywall_Admin {
 						<span>Gross Revenue Collected</span>
 						<div class="stat-icon icon-views"></div>
 					</div>
-					<h3><?php echo $symbol . number_format( $total_revenue, 2 ); ?></h3>
+					<h3><?php echo self::money_lines( $revenue['gross'], $revenue['currencies'] ); // Escaped in money_lines(). ?></h3>
 					<div class="stat-sub">
-						<span>Stripe: <strong><?php echo $stripe_sales; ?></strong> | PayPal: <strong><?php echo $paypal_sales; ?></strong></span>
+						<?php
+						$sales_parts = array();
+						foreach ( $revenue['sales'] as $gw => $count ) {
+							$sales_parts[] = esc_html( $gw ) . ': <strong>' . (int) $count . '</strong>';
+						}
+						echo '<span>' . implode( ' | ', $sales_parts ) . '</span>';
+						?>
 					</div>
 				</div>
 

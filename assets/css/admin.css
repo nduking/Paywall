@@ -88,6 +88,9 @@
 	margin: 12px 0 6px 0 !important;
 	letter-spacing: -0.5px;
 }
+/* Revenue per currency: one amount per line */
+.stat-card h3 .ap-money { display: block; line-height: 1.2; }
+.stat-card h3 .ap-money + .ap-money { font-size: 22px; color: #334155; margin-top: 4px; }
 
 .stat-sub {
 	font-size: 11px;
