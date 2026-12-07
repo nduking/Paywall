@@ -3,7 +3,7 @@
  * Plugin Name: PressPaywall SaaS Licensing Server
  * Plugin URI: https://github.com/google-deepmind/presspaywall
  * Description: Centralized SaaS licensing server plugin for PressPaywall. Manages client domains, database license keys, exposes REST validation endpoints, and runs yearly renewals cron.
- * Version: 2.2.0
+ * Version: 2.3.0
  * Author: Antigravity
  * Author URI: https://deepmind.google
  * License: GPLv2 or later
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define constants
-define( 'PRESSPAYWALL_SAAS_SERVER_VERSION', '2.2.0' );
+define( 'PRESSPAYWALL_SAAS_SERVER_VERSION', '2.3.0' );
 define( 'PRESSPAYWALL_SAAS_SERVER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PRESSPAYWALL_SAAS_SERVER_URL', plugin_dir_url( __FILE__ ) );
 

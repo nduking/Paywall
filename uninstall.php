@@ -41,6 +41,9 @@ foreach ( $options_to_delete as $option ) {
 	delete_option( $option );
 }
 
+// Per-payment records: pending checkouts, used transaction references, PayPal capture links.
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'presspaywall\\_pending\\_%' OR option_name LIKE 'presspaywall\\_txn\\_%' OR option_name LIKE 'presspaywall\\_ppcap\\_%'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
 // 3. Drop custom database tables
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}presspaywall_article_reads" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}presspaywall_counters" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared

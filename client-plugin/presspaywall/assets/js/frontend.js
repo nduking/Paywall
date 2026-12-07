@@ -11,6 +11,38 @@ function presspaywallFormatPrice(symbol, value) {
 	return symbol + (parseFloat(value) || 0).toLocaleString(undefined, { minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2 });
 }
 
+/**
+ * Ask the server to start a PayPal / Paystack / Flutterwave payment. The server prices the plan and
+ * returns the reference the gateway will carry back in its webhook, so the subscription is applied
+ * even if the reader closes the tab straight after paying.
+ * Resolves with { reference, amount, currency }; rejects with a message for the reader.
+ */
+function presspaywallStartPayment(gateway, planTier, coupon, currency) {
+	return new Promise(function(resolve, reject) {
+		jQuery.ajax({
+			url: presspaywall_vars.ajax_url,
+			type: 'POST',
+			data: {
+				action: 'presspaywall_start_payment',
+				gateway: gateway,
+				plan_tier: planTier || 'monthly',
+				coupon: coupon || '',
+				currency: currency || '',
+				nonce: presspaywall_vars.nonce
+			}
+		}).done(function(res) {
+			if (res && res.success && res.data && res.data.reference) {
+				res.data.amount = parseFloat(res.data.amount);
+				resolve(res.data);
+			} else {
+				reject((res && res.data && res.data.message) || 'We could not start the payment. Please try again.');
+			}
+		}).fail(function() {
+			reject('We could not reach the server to start the payment. Please check your connection and try again.');
+		});
+	});
+}
+
 // Cache-Safe Client-Side Ad Block for Premium Subscribers
 (function() {
 	function getCookie(name) {

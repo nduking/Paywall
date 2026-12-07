@@ -1141,33 +1141,35 @@ class PressPaywall_Shortcodes {
 															var userEmail = '<?php echo esc_js( wp_get_current_user() ? wp_get_current_user()->user_email : "" ); ?>';
 															var amountInKobo = Math.round(totalPrice * 100);
 
-															var handler = PaystackPop.setup({
-																key: '<?php echo esc_js( $paystack_pub ); ?>',
-																email: userEmail,
-																amount: amountInKobo,
-																currency: currency,
-																ref: 'AP_PAY_' + Math.floor((Math.random() * 1000000000) + 1),
-																callback: function(res) {
-																	$.ajax({
-																		url: presspaywall_vars.ajax_url,
-																		type: 'POST',
-																		data: {
-																			action: 'presspaywall_paystack_complete',
-																			reference: res.reference,
-																			plan_tier: 'b2b',
-																			nonce: presspaywall_vars.nonce
-																		},
-																		success: function(completeRes) {
-																			if (completeRes.success) {
-																				window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
-																			} else {
-																				alert('Upgrade verification failed: ' + completeRes.data.message);
+															presspaywallStartPayment('paystack', 'b2b', '', currency).then(function(pp) {
+																var handler = PaystackPop.setup({
+																	key: '<?php echo esc_js( $paystack_pub ); ?>',
+																	email: userEmail,
+																	amount: Math.round(pp.amount * 100),
+																	currency: pp.currency,
+																	ref: pp.reference,
+																	callback: function(res) {
+																		$.ajax({
+																			url: presspaywall_vars.ajax_url,
+																			type: 'POST',
+																			data: {
+																				action: 'presspaywall_paystack_complete',
+																				reference: res.reference,
+																				plan_tier: 'b2b',
+																				nonce: presspaywall_vars.nonce
+																			},
+																			success: function(completeRes) {
+																				if (completeRes.success) {
+																					window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
+																				} else {
+																					alert('Upgrade verification failed: ' + completeRes.data.message);
+																				}
 																			}
-																		}
-																	});
-																}
-															});
-															handler.openIframe();
+																		});
+																	}
+																});
+																handler.openIframe();
+															}, function(msg) { alert(msg); });
 														} else {
 															alert('Failed to save B2B details: ' + response.data.message);
 														}
@@ -1212,36 +1214,38 @@ class PressPaywall_Shortcodes {
 															var userEmail = '<?php echo esc_js( wp_get_current_user() ? wp_get_current_user()->user_email : "" ); ?>';
 															var userName = '<?php echo esc_js( wp_get_current_user() ? wp_get_current_user()->display_name : "" ); ?>';
 
-															FlutterwaveCheckout({
-																public_key: '<?php echo esc_js( $flw_pub ); ?>',
-																tx_ref: 'AP_FW_' + Math.floor((Math.random() * 1000000000) + 1),
-																amount: totalPrice,
-																currency: currency,
-																payment_options: 'card, banktransfer, ussd',
-																customer: {
-																	email: userEmail,
-																	name: userName
-																},
-																callback: function(res) {
-																	$.ajax({
-																		url: presspaywall_vars.ajax_url,
-																		type: 'POST',
-																		data: {
-																			action: 'presspaywall_flutterwave_complete',
-																			transaction_id: res.transaction_id || res.tx_ref,
-																			plan_tier: 'b2b',
-																			nonce: presspaywall_vars.nonce
-																		},
-																		success: function(completeRes) {
-																			if (completeRes.success) {
-																				window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
-																			} else {
-																				alert('Upgrade verification failed: ' + completeRes.data.message);
+															presspaywallStartPayment('flutterwave', 'b2b', '', currency).then(function(pp) {
+																FlutterwaveCheckout({
+																	public_key: '<?php echo esc_js( $flw_pub ); ?>',
+																	tx_ref: pp.reference,
+																	amount: pp.amount,
+																	currency: pp.currency,
+																	payment_options: 'card, banktransfer, ussd',
+																	customer: {
+																		email: userEmail,
+																		name: userName
+																	},
+																	callback: function(res) {
+																		$.ajax({
+																			url: presspaywall_vars.ajax_url,
+																			type: 'POST',
+																			data: {
+																				action: 'presspaywall_flutterwave_complete',
+																				transaction_id: res.transaction_id || res.tx_ref,
+																				plan_tier: 'b2b',
+																				nonce: presspaywall_vars.nonce
+																			},
+																			success: function(completeRes) {
+																				if (completeRes.success) {
+																					window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Corporate plan upgrade successful!');
+																				} else {
+																					alert('Upgrade verification failed: ' + completeRes.data.message);
+																				}
 																			}
-																		}
-																	});
-																}
-															});
+																		});
+																	}
+																});
+															}, function(msg) { alert(msg); });
 														} else {
 															alert('Failed to save B2B details: ' + response.data.message);
 														}
@@ -1273,27 +1277,31 @@ class PressPaywall_Shortcodes {
 															var discountAmount = subtotal * (discountPercent / 100);
 															var totalPrice = subtotal - discountAmount;
 															
-															$.ajax({
-																url: presspaywall_vars.ajax_url,
-																type: 'POST',
-																async: false,
-																data: {
-																	action: 'presspaywall_save_b2b_upgrade_meta',
-																	ap_company: company,
-																	ap_b2b_domains: domains,
-																	ap_b2b_seats: seats,
-																	ap_currency: currency,
-																	nonce: presspaywall_vars.nonce
-																}
-															});
-
-															return actions.order.create({
-																purchase_units: [{
-																	amount: {
-																		value: totalPrice.toFixed(2)
+															return new Promise(function(resolve, reject) {
+																$.ajax({
+																	url: presspaywall_vars.ajax_url,
+																	type: 'POST',
+																	data: {
+																		action: 'presspaywall_save_b2b_upgrade_meta',
+																		ap_company: company,
+																		ap_b2b_domains: domains,
+																		ap_b2b_seats: seats,
+																		ap_currency: currency,
+																		nonce: presspaywall_vars.nonce
 																	}
-																}]
-															});
+																}).done(function(res) {
+																	if (res && res.success) { resolve(); } else { reject((res && res.data && res.data.message) || 'Failed to save corporate details.'); }
+																}).fail(function() { reject('Failed to save corporate details.'); });
+															}).then(function() {
+																return presspaywallStartPayment('paypal', 'b2b', '', currency);
+															}).then(function(pp) {
+																return actions.order.create({
+																	purchase_units: [{
+																		custom_id: pp.reference,
+																		amount: { value: pp.amount.toFixed(2), currency_code: pp.currency }
+																	}]
+																});
+															}, function(msg) { alert(msg); throw new Error(msg); });
 														},
 														onApprove: function(data, actions) {
 															return actions.order.capture().then(function(details) {
@@ -2656,14 +2664,15 @@ class PressPaywall_Shortcodes {
 										if (typeof paypal !== 'undefined') {
 											paypal.Buttons({
 												createOrder: function(data, actions) {
-													var selectedPrice = $('#ap_selected_price').val() || '9.99';
-													return actions.order.create({
-														purchase_units: [{
-															amount: {
-																value: selectedPrice
-															}
-														}]
-													});
+													var currency = $('#ap_pricing_currency_select').length > 0 ? $('#ap_pricing_currency_select').val() : '<?php echo esc_js( $b2c_currency ); ?>';
+													return presspaywallStartPayment('paypal', $('#ap_selected_tier').val() || 'monthly', ($('#ap_coupon_code_input').val() || '').trim(), currency).then(function(pp) {
+														return actions.order.create({
+															purchase_units: [{
+																custom_id: pp.reference,
+																amount: { value: pp.amount.toFixed(2), currency_code: pp.currency }
+															}]
+														});
+													}, function(msg) { alert(msg); throw new Error(msg); });
 												},
 												onApprove: function(data, actions) {
 													return actions.order.capture().then(function(details) {
@@ -2726,38 +2735,40 @@ class PressPaywall_Shortcodes {
 											var currency = $('#ap_pricing_currency_select').length > 0 ? $('#ap_pricing_currency_select').val() : '<?php echo esc_js( $b2c_currency ); ?>';
 											var amountInKobo = Math.round(selectedPrice * 100);
 
-											var handler = PaystackPop.setup({
-												key: '<?php echo esc_js( $paystack_pub ); ?>',
-												email: userEmail,
-												amount: amountInKobo,
-												currency: currency,
-												ref: 'AP_PAY_' + Math.floor((Math.random() * 1000000000) + 1),
-												callback: function(response) {
-													$.ajax({
-														url: presspaywall_vars.ajax_url,
-														type: 'POST',
-														data: {
-															action: 'presspaywall_paystack_complete',
-															reference: response.reference,
-															plan_tier: selectedTier,
-															coupon: $('#ap_coupon_code_input').val() ? $('#ap_coupon_code_input').val().trim() : '',
-															currency: currency,
-															nonce: presspaywall_vars.nonce
-														},
-														success: function(res) {
-															if (res.success) {
-																window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Paystack! Your subscription is active.');
-															} else {
-																alert('Paystack verification failed: ' + res.data.message);
+											presspaywallStartPayment('paystack', selectedTier, ($('#ap_coupon_code_input').val() || '').trim(), currency).then(function(pp) {
+												var handler = PaystackPop.setup({
+													key: '<?php echo esc_js( $paystack_pub ); ?>',
+													email: userEmail,
+													amount: Math.round(pp.amount * 100),
+													currency: pp.currency,
+													ref: pp.reference,
+													callback: function(response) {
+														$.ajax({
+															url: presspaywall_vars.ajax_url,
+															type: 'POST',
+															data: {
+																action: 'presspaywall_paystack_complete',
+																reference: response.reference,
+																plan_tier: selectedTier,
+																coupon: $('#ap_coupon_code_input').val() ? $('#ap_coupon_code_input').val().trim() : '',
+																currency: currency,
+																nonce: presspaywall_vars.nonce
+															},
+															success: function(res) {
+																if (res.success) {
+																	window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Paystack! Your subscription is active.');
+																} else {
+																	alert('Paystack verification failed: ' + res.data.message);
+																}
 															}
-														}
-													});
-												},
-												onClose: function() {
-													alert('Payment window closed.');
-												}
-											});
-											handler.openIframe();
+														});
+													},
+													onClose: function() {
+														alert('Payment window closed.');
+													}
+												});
+												handler.openIframe();
+											}, function(msg) { alert(msg); });
 										});
 
 										// Flutterwave Payment Button Click
@@ -2775,41 +2786,43 @@ class PressPaywall_Shortcodes {
 
 											var currency = $('#ap_pricing_currency_select').length > 0 ? $('#ap_pricing_currency_select').val() : '<?php echo esc_js( $b2c_currency ); ?>';
 
-											FlutterwaveCheckout({
-												public_key: '<?php echo esc_js( $flw_pub ); ?>',
-												tx_ref: 'AP_FW_' + Math.floor((Math.random() * 1000000000) + 1),
-												amount: selectedPrice,
-												currency: currency,
-												payment_options: 'card, banktransfer, ussd',
-												customer: {
-													email: userEmail,
-													name: userName
-												},
-												callback: function(response) {
-													$.ajax({
-														url: presspaywall_vars.ajax_url,
-														type: 'POST',
-														data: {
-															action: 'presspaywall_flutterwave_complete',
-															transaction_id: response.transaction_id || response.tx_ref,
-															plan_tier: selectedTier,
-															coupon: $('#ap_coupon_code_input').val() ? $('#ap_coupon_code_input').val().trim() : '',
-															currency: currency,
-															nonce: presspaywall_vars.nonce
-														},
-														success: function(res) {
-															if (res.success) {
-																window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Flutterwave! Your subscription is active.');
-															} else {
-																alert('Flutterwave verification failed: ' + res.data.message);
+											presspaywallStartPayment('flutterwave', selectedTier, ($('#ap_coupon_code_input').val() || '').trim(), currency).then(function(pp) {
+												FlutterwaveCheckout({
+													public_key: '<?php echo esc_js( $flw_pub ); ?>',
+													tx_ref: pp.reference,
+													amount: pp.amount,
+													currency: pp.currency,
+													payment_options: 'card, banktransfer, ussd',
+													customer: {
+														email: userEmail,
+														name: userName
+													},
+													callback: function(response) {
+														$.ajax({
+															url: presspaywall_vars.ajax_url,
+															type: 'POST',
+															data: {
+																action: 'presspaywall_flutterwave_complete',
+																transaction_id: response.transaction_id || response.tx_ref,
+																plan_tier: selectedTier,
+																coupon: $('#ap_coupon_code_input').val() ? $('#ap_coupon_code_input').val().trim() : '',
+																currency: currency,
+																nonce: presspaywall_vars.nonce
+															},
+															success: function(res) {
+																if (res.success) {
+																	window.location.href = window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful via Flutterwave! Your subscription is active.');
+																} else {
+																	alert('Flutterwave verification failed: ' + res.data.message);
+																}
 															}
-														}
-													});
-												},
-												onClose: function() {
-													alert('Payment window closed.');
-												}
-											});
+														});
+													},
+													onClose: function() {
+														alert('Payment window closed.');
+													}
+												});
+											}, function(msg) { alert(msg); });
 										});
 									});
 								</script>

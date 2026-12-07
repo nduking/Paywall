@@ -1,7 +1,7 @@
 # PressPaywall — System Setup, Administration & User Manual
 
 **Plugin Name:** PressPaywall  
-**Version:** 2.2.0  
+**Version:** 2.3.0  
 **Target Audience:** Site Administrators, Editors, Enterprise Corporate Clients & Developers  
 **Platform:** WordPress 5.8+ (PHP 7.4 - 8.3 compatible)  
 
@@ -170,19 +170,38 @@ Individual B2C subscribers can seamlessly transition to a Corporate Admin accoun
 
 Navigate to **PressPaywall → Settings → Payment Gateways**.
 
-### 7.1 Stripe
-- Enter your **Stripe Publishable Key**, **Secret Key**, and **Webhook Secret**.
-- Supports major credit and debit cards globally via Stripe Elements.
+### 7.1 Webhooks (all gateways)
+Each gateway has its own webhook URL, shown on the settings page next to that gateway. With the webhook set up, a payment is applied even if the reader closes the browser tab straight after paying. Refunds and chargebacks are applied too. Each payment is applied only once, whether the reader's browser or the webhook reports it first.
 
-### 7.2 PayPal
-- Enter your **PayPal Client ID** and **PayPal Secret Key**.
+| Gateway | Webhook URL | What to set up |
+|---|---|---|
+| Stripe | `https://yoursite.com/wp-json/presspaywall/v1/webhook/stripe` | Add the URL in Stripe → Developers → Webhooks and paste the **Signing Secret** (`whsec_…`) into PressPaywall. |
+| PayPal | `https://yoursite.com/wp-json/presspaywall/v1/webhook/paypal` | Add the URL to your app in the PayPal Developer Dashboard and paste the **Webhook ID** into PressPaywall. |
+| Paystack | `https://yoursite.com/wp-json/presspaywall/v1/webhook/paystack` | Paste the URL into Paystack → Settings → API Keys & Webhooks. Nothing else is needed: events are signed with your secret key. |
+| Flutterwave | `https://yoursite.com/wp-json/presspaywall/v1/webhook/flutterwave` | Paste the URL into Flutterwave → Settings → Webhooks, make up a long random **Secret hash**, and enter the same value in PressPaywall. |
+
+Events handled:
+- **Stripe:** `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid` (renewals), `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`.
+- **PayPal:** Payment capture completed, Payment capture refunded, Payment capture reversed, Customer dispute created.
+- **Paystack:** `charge.success`, `refund.processed`.
+- **Flutterwave:** `charge.completed`. Each payment is double-checked with Flutterwave before it is applied. Flutterwave refunds are not sent by webhook, so remove access by hand from **Users** if you refund a Flutterwave payment.
+
+A full refund or a chargeback on the reader's current subscription ends their access straight away. Partial refunds, and refunds of an older payment, are logged for review and leave access unchanged. Sites set up before per-gateway URLs existed can keep their Stripe webhook pointed at `/wp-json/presspaywall/v1/webhook`.
+
+### 7.2 Stripe
+- Enter your **Stripe Publishable Key**, **Secret Key**, and **Webhook Signing Secret**.
+- Supports major credit and debit cards globally via Stripe Checkout.
+
+### 7.3 PayPal
+- Enter your **PayPal Client ID**, **PayPal Secret Key** and **Webhook ID**.
 - Toggle between **Sandbox** (for testing) and **Live** modes.
+- PayPal does not take Naira, so it is offered only to readers paying in US dollars.
 
-### 7.3 Paystack & Flutterwave (African Payments)
+### 7.4 Paystack & Flutterwave (African Payments)
 - **Paystack:** Enter **Public Key** and **Secret Key**. Enables debit cards, bank transfers, USSD, and Apple Pay for NGN transactions.
-- **Flutterwave:** Enter **Public Key** and **Secret Key**. Handles multi-currency African collections and mobile money payments.
+- **Flutterwave:** Enter **Public Key**, **Secret Key** and **Webhook Secret Hash**. Handles multi-currency African collections and mobile money payments.
 
-### 7.4 Dev/Testing Mock Gateway
+### 7.5 Dev/Testing Mock Gateway
 - When API keys are left blank or mock mode is enabled, the system displays a testing banner allowing instant subscription activations for local staging and design reviews.
 
 ---
@@ -306,4 +325,4 @@ PressPaywall includes a comprehensive `uninstall.php` routine. If the plugin is 
 
 ---
 
-*Manual updated for PressPaywall v2.2.0 — Antigravity Engineering*
+*Manual updated for PressPaywall v2.3.0 — Antigravity Engineering*

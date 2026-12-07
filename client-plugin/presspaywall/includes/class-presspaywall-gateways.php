@@ -22,6 +22,13 @@ class PressPaywall_Gateways {
 		add_action( 'wp_ajax_presspaywall_paystack_complete', array( $this, 'ajax_paystack_complete' ) );
 		add_action( 'wp_ajax_presspaywall_flutterwave_complete', array( $this, 'ajax_flutterwave_complete' ) );
 		add_action( 'wp_ajax_presspaywall_save_b2b_upgrade_meta', array( $this, 'ajax_save_b2b_upgrade_meta' ) );
+
+		// Start a PayPal / Paystack / Flutterwave payment: the server prices it and issues the reference
+		// the gateway carries back in its webhook.
+		add_action( 'wp_ajax_presspaywall_start_payment', array( $this, 'ajax_start_payment' ) );
+
+		// Abandoned checkouts are cleaned up daily.
+		add_action( 'presspaywall_daily_cron', array( __CLASS__, 'prune_pending_checkouts' ) );
 		add_action( 'wp_ajax_presspaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
 		add_action( 'wp_ajax_nopriv_presspaywall_validate_coupon', array( $this, 'ajax_validate_coupon' ) );
 	}
@@ -188,6 +195,32 @@ class PressPaywall_Gateways {
 				'permission_callback' => '__return_true', // Validation performed in callback
 			)
 		);
+
+		// One endpoint per gateway. /webhook (above) stays the Stripe endpoint for existing setups.
+		$routes = array(
+			'stripe'      => 'handle_gateway_webhook',
+			'paystack'    => 'handle_paystack_webhook',
+			'flutterwave' => 'handle_flutterwave_webhook',
+			'paypal'      => 'handle_paypal_webhook',
+		);
+		foreach ( $routes as $gateway => $callback ) {
+			register_rest_route(
+				'presspaywall/v1',
+				'/webhook/' . $gateway,
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, $callback ),
+					'permission_callback' => '__return_true', // Each handler verifies the gateway's signature.
+				)
+			);
+		}
+	}
+
+	/**
+	 * Webhook URL to paste into a gateway's dashboard.
+	 */
+	public static function webhook_url( $gateway ) {
+		return rest_url( 'presspaywall/v1/webhook/' . $gateway );
 	}
 
 	/**
@@ -518,12 +551,20 @@ class PressPaywall_Gateways {
 	 * Shared tail of the client-confirmed gateways (PayPal, Paystack, Flutterwave): check the amount,
 	 * claim the transaction, activate. Sends the JSON response and exits.
 	 */
-	private function finish_client_confirmed_payment( $gateway, $reference, $paid_amount, $paid_currency ) {
+	private function finish_client_confirmed_payment( $gateway, $reference, $paid_amount, $paid_currency, $pending_ref = '' ) {
 		$user_id   = get_current_user_id();
 		$plan_tier = isset( $_POST['plan_tier'] ) ? sanitize_key( wp_unslash( $_POST['plan_tier'] ) ) : 'monthly';
 		$coupon    = isset( $_POST['coupon'] ) ? sanitize_text_field( wp_unslash( $_POST['coupon'] ) ) : '';
 		if ( '' === $coupon && isset( $_COOKIE['ap_discount_code'] ) ) {
 			$coupon = sanitize_text_field( wp_unslash( $_COOKIE['ap_discount_code'] ) );
+		}
+
+		// Payments started with ajax_start_payment() carry their reference: the plan and coupon recorded
+		// on the server when the payment started take precedence over what the browser sends now.
+		$pending = self::get_pending_checkout( $pending_ref );
+		if ( $pending && (int) $pending['user_id'] === $user_id && $pending['gateway'] === $gateway ) {
+			$plan_tier = $pending['plan_tier'];
+			$coupon    = $pending['coupon'];
 		}
 
 		// Geo-pricing: visitors outside Nigeria are charged in US dollars. A Naira payment from abroad
@@ -551,7 +592,429 @@ class PressPaywall_Gateways {
 		}
 
 		self::complete_purchase( $user_id, $quote, $gateway, $reference, $paid_amount );
+		self::delete_pending_checkout( $pending_ref );
 		wp_send_json_success( array( 'message' => 'Subscription successfully activated!' ) );
+	}
+
+	/*
+	 * ------------------------------------------------------------------
+	 * Pending checkouts (PayPal, Paystack, Flutterwave)
+	 * ------------------------------------------------------------------
+	 * The browser asks the server to start each payment. The server prices it and stores who is paying
+	 * for what under a fresh reference, which is handed to the gateway (Paystack "reference", Flutterwave
+	 * "tx_ref", PayPal "custom_id") and comes back in the webhook. The webhook can then activate the plan
+	 * even if the reader closed the tab before the browser reported the payment.
+	 */
+
+	const PENDING_PREFIX = 'presspaywall_pending_';
+	const PENDING_TTL    = 7 * DAY_IN_SECONDS;
+
+	private static function pending_option( $reference ) {
+		return self::PENDING_PREFIX . md5( (string) $reference );
+	}
+
+	private static function get_pending_checkout( $reference ) {
+		if ( ! is_string( $reference ) || '' === $reference ) {
+			return null;
+		}
+		$pending = get_option( self::pending_option( $reference ) );
+		if ( ! is_array( $pending ) || empty( $pending['reference'] ) || ! hash_equals( $pending['reference'], $reference ) ) {
+			return null;
+		}
+		if ( (int) $pending['created'] < time() - self::PENDING_TTL ) {
+			return null;
+		}
+		return $pending;
+	}
+
+	private static function delete_pending_checkout( $reference ) {
+		if ( is_string( $reference ) && '' !== $reference ) {
+			delete_option( self::pending_option( $reference ) );
+		}
+	}
+
+	/**
+	 * Daily: forget checkouts that were started but never paid.
+	 */
+	public static function prune_pending_checkouts() {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 500",
+			$wpdb->esc_like( self::PENDING_PREFIX ) . '%'
+		) );
+		foreach ( $rows as $row ) {
+			$pending = maybe_unserialize( $row->option_value );
+			if ( ! is_array( $pending ) || (int) $pending['created'] < time() - self::PENDING_TTL ) {
+				delete_option( $row->option_name );
+			}
+		}
+	}
+
+	/**
+	 * AJAX: price a PayPal / Paystack / Flutterwave payment on the server and issue its reference.
+	 * Returns { reference, amount, currency } for the browser to pass to the gateway's checkout.
+	 */
+	public function ajax_start_payment() {
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
+
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in or register to complete payment.' ) );
+		}
+
+		$gateway = isset( $_POST['gateway'] ) ? sanitize_key( wp_unslash( $_POST['gateway'] ) ) : '';
+		if ( ! in_array( $gateway, array( 'paypal', 'paystack', 'flutterwave' ), true ) ) {
+			wp_send_json_error( array( 'message' => 'Unknown payment method.' ) );
+		}
+
+		$user_id   = get_current_user_id();
+		$plan_tier = isset( $_POST['plan_tier'] ) ? sanitize_key( wp_unslash( $_POST['plan_tier'] ) ) : 'monthly';
+		$coupon    = isset( $_POST['coupon'] ) ? sanitize_text_field( wp_unslash( $_POST['coupon'] ) ) : '';
+		if ( '' === $coupon && isset( $_COOKIE['ap_discount_code'] ) ) {
+			$coupon = sanitize_text_field( wp_unslash( $_COOKIE['ap_discount_code'] ) );
+		}
+
+		$currency = isset( $_POST['currency'] ) ? self::normalize_currency( wp_unslash( $_POST['currency'] ) ) : '';
+		if ( '' === $currency ) {
+			$currency = self::normalize_currency( get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ) ?: 'USD';
+		}
+		if ( PressPaywall_Geo::currency_locked() ) {
+			$currency = PressPaywall_Geo::currency(); // Geo-pricing decides, not the form.
+		}
+		if ( 'paypal' === $gateway && 'NGN' === $currency ) {
+			wp_send_json_error( array( 'message' => 'PayPal does not support Naira payments. Please choose Paystack or Flutterwave.' ) );
+		}
+
+		$seats = ( 'b2b' === $plan_tier ) ? self::get_requested_b2b_seats( $user_id ) : 0;
+		$quote = self::get_plan_quote( $user_id, $plan_tier, $currency, $coupon, $seats );
+		if ( is_wp_error( $quote ) ) {
+			wp_send_json_error( array( 'message' => $quote->get_error_message() ) );
+		}
+
+		$prefixes  = array( 'paypal' => 'PP-PPL-', 'paystack' => 'PP-PSK-', 'flutterwave' => 'PP-FLW-' ); // Paystack allows only letters, digits, - . =
+		$reference = $prefixes[ $gateway ] . strtoupper( wp_generate_password( 20, false ) );
+
+		update_option( self::pending_option( $reference ), array(
+			'reference' => $reference,
+			'gateway'   => $gateway,
+			'user_id'   => $user_id,
+			'plan_tier' => $quote['plan_tier'],
+			'coupon'    => isset( $quote['coupon'] ) ? (string) $quote['coupon'] : '',
+			'currency'  => $quote['currency'],
+			'seats'     => (int) $quote['seats'],
+			'price'     => (float) $quote['price'],
+			'created'   => time(),
+		), false );
+		update_user_meta( $user_id, '_presspaywall_billing_currency', $quote['currency'] );
+
+		wp_send_json_success( array(
+			'reference' => $reference,
+			'amount'    => round( (float) $quote['price'], 2 ),
+			'currency'  => $quote['currency'],
+		) );
+	}
+
+	/**
+	 * Shared tail of the PayPal / Paystack / Flutterwave webhooks: apply a verified payment to the
+	 * checkout it was started for. $claim_ref is the same transaction key the browser path claims, so
+	 * whichever arrives first activates the plan and the other is ignored.
+	 */
+	private static function complete_webhook_payment( $gateway, $claim_ref, $pending_ref, $paid_amount, $paid_currency ) {
+		// Gateways resend events, and the browser may have applied this payment first.
+		if ( self::user_for_transaction( $gateway, $claim_ref ) ) {
+			self::delete_pending_checkout( $pending_ref );
+			return new WP_REST_Response( array( 'status' => 'already_processed' ), 200 );
+		}
+
+		$pending = self::get_pending_checkout( $pending_ref );
+		if ( ! $pending || $pending['gateway'] !== $gateway ) {
+			// Not started by this site (or long expired). Record it so it can be matched by hand.
+			self::log_payment_review( $gateway, $claim_ref, 0, sprintf( 'Webhook payment of %s %s with no matching checkout (reference %s).', $paid_amount, $paid_currency, $pending_ref ) );
+			return new WP_REST_Response( array( 'status' => 'unknown_checkout' ), 200 );
+		}
+
+		$user_id = (int) $pending['user_id'];
+		if ( ! get_userdata( $user_id ) ) {
+			self::log_payment_review( $gateway, $claim_ref, $user_id, 'Webhook payment for a deleted account.' );
+			return new WP_REST_Response( array( 'status' => 'unknown_user' ), 200 );
+		}
+
+		$quote = self::get_plan_quote( $user_id, $pending['plan_tier'], $pending['currency'], $pending['coupon'], (int) $pending['seats'] );
+		if ( is_wp_error( $quote ) ) {
+			self::log_payment_review( $gateway, $claim_ref, $user_id, $quote->get_error_message() );
+			return new WP_REST_Response( array( 'status' => 'quote_failed' ), 200 );
+		}
+
+		// The price may have changed since the checkout started; the amount quoted then is what was agreed.
+		$quote['price'] = min( (float) $quote['price'], (float) $pending['price'] );
+		if ( ! self::payment_covers_quote( $quote, $paid_amount, $paid_currency ) ) {
+			self::log_payment_review( $gateway, $claim_ref, $user_id, sprintf( 'Paid %s %s, expected %s %s for %s', $paid_amount, $paid_currency, $quote['price'], $quote['currency'], $pending['plan_tier'] ) );
+			return new WP_REST_Response( array( 'status' => 'amount_mismatch' ), 200 );
+		}
+
+		if ( ! self::claim_transaction( $gateway, $claim_ref, $user_id ) ) {
+			self::delete_pending_checkout( $pending_ref );
+			return new WP_REST_Response( array( 'status' => 'already_processed' ), 200 );
+		}
+
+		self::complete_purchase( $user_id, $quote, $gateway, $claim_ref, $paid_amount );
+		self::delete_pending_checkout( $pending_ref );
+		return new WP_REST_Response( array( 'status' => 'success', 'message' => 'Subscriber activated' ), 200 );
+	}
+
+	/**
+	 * Account a claimed gateway transaction belongs to (see claim_transaction()), or 0.
+	 */
+	private static function user_for_transaction( $gateway, $reference ) {
+		$record = json_decode( (string) get_option( 'presspaywall_txn_' . md5( $gateway . '|' . $reference ), '' ), true );
+		return is_array( $record ) && ! empty( $record['user_id'] ) ? (int) $record['user_id'] : 0;
+	}
+
+	/**
+	 * A gateway refund or chargeback. A full refund of the reader's current subscription removes access;
+	 * partial refunds, and refunds of an older payment the reader has since renewed past, are logged for review.
+	 *
+	 * @param float|null $refunded Amount refunded, or null for a chargeback (always treated as full).
+	 */
+	private static function handle_gateway_reversal( $gateway, $reference, $refunded, $status ) {
+		$user_id = self::user_for_transaction( $gateway, $reference );
+		if ( ! $user_id ) {
+			return new WP_REST_Response( array( 'status' => 'unknown_transaction' ), 200 );
+		}
+
+		if ( (string) get_user_meta( $user_id, '_presspaywall_subscription_id', true ) !== (string) $reference ) {
+			self::log_payment_review( $gateway, $reference, $user_id, ucfirst( $status ) . ' on an earlier payment; current access left unchanged.' );
+			return new WP_REST_Response( array( 'status' => 'not_current_subscription' ), 200 );
+		}
+
+		if ( null !== $refunded ) {
+			$paid = 0.0;
+			$history = get_user_meta( $user_id, '_presspaywall_subscription_history', true );
+			foreach ( is_array( $history ) ? $history : array() as $entry ) {
+				if ( isset( $entry['subscription_id'], $entry['price'] ) && (string) $entry['subscription_id'] === (string) $reference && (float) $entry['price'] > 0 ) {
+					$paid = (float) $entry['price'];
+				}
+			}
+			if ( $paid > 0 && (float) $refunded + 0.01 < $paid ) {
+				self::log_payment_review( $gateway, $reference, $user_id, sprintf( 'Partial refund of %s (paid %s); access left unchanged.', $refunded, $paid ) );
+				return new WP_REST_Response( array( 'status' => 'partial_refund' ), 200 );
+			}
+		}
+
+		self::revoke_access( $user_id, $status, $reference, $gateway );
+		return new WP_REST_Response( array( 'status' => 'revoked' ), 200 );
+	}
+
+	/**
+	 * POST /webhook/paystack. Signed with HMAC-SHA512 of the raw body using the secret key.
+	 * Events: charge.success (activate), refund.processed (remove access).
+	 */
+	public function handle_paystack_webhook( WP_REST_Request $request ) {
+		$settings = get_option( 'presspaywall_settings', array() );
+		$secret   = isset( $settings['paystack_secret_key'] ) ? trim( $settings['paystack_secret_key'] ) : '';
+		$payload  = $request->get_body();
+		$sig      = (string) $request->get_header( 'x-paystack-signature' );
+
+		if ( '' === $secret || 'mock' === $secret ) {
+			return new WP_REST_Response( array( 'status' => 'not_configured' ), 503 );
+		}
+		if ( '' === $payload || '' === $sig || ! hash_equals( hash_hmac( 'sha512', $payload, $secret ), strtolower( $sig ) ) ) {
+			return new WP_REST_Response( array( 'status' => 'invalid_signature' ), 401 );
+		}
+
+		$event = json_decode( $payload, true );
+		$type  = isset( $event['event'] ) ? (string) $event['event'] : '';
+		$data  = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
+
+		if ( 'charge.success' === $type ) {
+			if ( ! isset( $data['status'], $data['reference'], $data['amount'], $data['currency'] ) || 'success' !== $data['status'] ) {
+				return new WP_REST_Response( array( 'status' => 'ignored' ), 200 );
+			}
+			// Paystack amounts are in the currency's subunit (kobo / cents).
+			return self::complete_webhook_payment( 'paystack', (string) $data['reference'], (string) $data['reference'], ( (int) $data['amount'] ) / 100, strtoupper( $data['currency'] ) );
+		}
+
+		if ( 'refund.processed' === $type && ! empty( $data['transaction_reference'] ) ) {
+			$refunded = isset( $data['amount'] ) ? ( (int) $data['amount'] ) / 100 : null;
+			return self::handle_gateway_reversal( 'paystack', (string) $data['transaction_reference'], $refunded, 'refunded' );
+		}
+
+		return new WP_REST_Response( array( 'status' => 'unhandled_event' ), 200 );
+	}
+
+	/**
+	 * POST /webhook/flutterwave. Flutterwave sends the "secret hash" set in its dashboard in the
+	 * verif-hash header; the transaction is then re-verified with the API, as Flutterwave recommends.
+	 * Event: charge.completed.
+	 */
+	public function handle_flutterwave_webhook( WP_REST_Request $request ) {
+		$settings = get_option( 'presspaywall_settings', array() );
+		$secret   = isset( $settings['flutterwave_secret_key'] ) ? trim( $settings['flutterwave_secret_key'] ) : '';
+		$hash     = isset( $settings['flutterwave_webhook_hash'] ) ? trim( $settings['flutterwave_webhook_hash'] ) : '';
+		$given    = (string) $request->get_header( 'verif-hash' );
+
+		if ( '' === $secret || 'mock' === $secret || '' === $hash ) {
+			return new WP_REST_Response( array( 'status' => 'not_configured' ), 503 );
+		}
+		if ( '' === $given || ! hash_equals( $hash, $given ) ) {
+			return new WP_REST_Response( array( 'status' => 'invalid_signature' ), 401 );
+		}
+
+		$event = json_decode( $request->get_body(), true );
+		$type  = isset( $event['event'] ) ? (string) $event['event'] : ( isset( $event['event.type'] ) ? (string) $event['event.type'] : '' );
+		$data  = isset( $event['data'] ) && is_array( $event['data'] ) ? $event['data'] : array();
+
+		if ( 'charge.completed' !== $type || empty( $data['id'] ) ) {
+			return new WP_REST_Response( array( 'status' => 'unhandled_event' ), 200 );
+		}
+
+		// Never trust the webhook body for the amount: ask Flutterwave.
+		$response = wp_remote_get(
+			'https://api.flutterwave.com/v3/transactions/' . rawurlencode( (string) $data['id'] ) . '/verify',
+			array(
+				'headers' => array( 'Authorization' => 'Bearer ' . $secret ),
+				'timeout' => 15,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return new WP_REST_Response( array( 'status' => 'gateway_unreachable' ), 503 ); // Flutterwave retries.
+		}
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		$txn  = isset( $body['data'] ) && is_array( $body['data'] ) ? $body['data'] : array();
+		if ( ! isset( $body['status'], $txn['status'], $txn['id'], $txn['amount'], $txn['currency'], $txn['tx_ref'] ) || 'success' !== $body['status'] || 'successful' !== $txn['status'] ) {
+			return new WP_REST_Response( array( 'status' => 'not_successful' ), 200 );
+		}
+
+		// Claimed by Flutterwave's transaction id, the same key the browser path uses.
+		return self::complete_webhook_payment( 'flutterwave', (string) $txn['id'], (string) $txn['tx_ref'], (float) $txn['amount'], strtoupper( $txn['currency'] ) );
+	}
+
+	/**
+	 * PayPal REST access token, or '' on failure.
+	 */
+	private static function paypal_access_token( $settings, &$api_base = null ) {
+		$client_id = isset( $settings['paypal_client_id'] ) ? trim( $settings['paypal_client_id'] ) : '';
+		$secret    = isset( $settings['paypal_secret'] ) ? trim( $settings['paypal_secret'] ) : '';
+		$api_base  = ! empty( $settings['paypal_sandbox'] ) ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
+		if ( '' === $client_id || '' === $secret ) {
+			return '';
+		}
+		$response = wp_remote_post(
+			$api_base . '/v1/oauth2/token',
+			array(
+				'headers' => array(
+					'Authorization' => 'Basic ' . base64_encode( $client_id . ':' . $secret ),
+					'Content-Type'  => 'application/x-www-form-urlencoded',
+				),
+				'body'    => array( 'grant_type' => 'client_credentials' ),
+				'timeout' => 15,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return '';
+		}
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		return isset( $data['access_token'] ) ? (string) $data['access_token'] : '';
+	}
+
+	/**
+	 * Remember which order a PayPal capture belongs to, so refunds and disputes (which name the
+	 * capture) can be traced to the order that activated the plan.
+	 */
+	private static function remember_paypal_capture( $capture_id, $order_id ) {
+		if ( '' !== (string) $capture_id && '' !== (string) $order_id ) {
+			update_option( 'presspaywall_ppcap_' . md5( (string) $capture_id ), (string) $order_id, false );
+		}
+	}
+
+	private static function paypal_order_for_capture( $capture_id ) {
+		return (string) get_option( 'presspaywall_ppcap_' . md5( (string) $capture_id ), '' );
+	}
+
+	/**
+	 * POST /webhook/paypal. Verified with PayPal's verify-webhook-signature API against the Webhook ID.
+	 * Events: PAYMENT.CAPTURE.COMPLETED (activate), PAYMENT.CAPTURE.REFUNDED / PAYMENT.CAPTURE.REVERSED
+	 * and CUSTOMER.DISPUTE.CREATED (remove access).
+	 */
+	public function handle_paypal_webhook( WP_REST_Request $request ) {
+		$settings   = get_option( 'presspaywall_settings', array() );
+		$webhook_id = isset( $settings['paypal_webhook_id'] ) ? trim( $settings['paypal_webhook_id'] ) : '';
+		$payload    = $request->get_body();
+
+		if ( '' === $webhook_id ) {
+			return new WP_REST_Response( array( 'status' => 'not_configured' ), 503 );
+		}
+		$event = json_decode( $payload, true );
+		if ( ! is_array( $event ) || empty( $event['event_type'] ) ) {
+			return new WP_REST_Response( array( 'status' => 'invalid_payload' ), 400 );
+		}
+
+		$api_base = '';
+		$token    = self::paypal_access_token( $settings, $api_base );
+		if ( '' === $token ) {
+			return new WP_REST_Response( array( 'status' => 'gateway_unreachable' ), 503 ); // PayPal retries.
+		}
+
+		// The event goes back to PayPal byte for byte, so build the JSON around the raw body.
+		$headers = array();
+		foreach ( array( 'auth_algo', 'cert_url', 'transmission_id', 'transmission_sig', 'transmission_time' ) as $field ) {
+			$headers[ $field ] = (string) $request->get_header( 'paypal-' . str_replace( '_', '-', $field ) );
+			if ( '' === $headers[ $field ] ) {
+				return new WP_REST_Response( array( 'status' => 'invalid_signature' ), 401 );
+			}
+		}
+		$verify_body = substr( wp_json_encode( array_merge( $headers, array( 'webhook_id' => $webhook_id ) ) ), 0, -1 ) . ',"webhook_event":' . $payload . '}';
+
+		$verify = wp_remote_post(
+			$api_base . '/v1/notifications/verify-webhook-signature',
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $token,
+					'Content-Type'  => 'application/json',
+				),
+				'body'    => $verify_body,
+				'timeout' => 15,
+			)
+		);
+		if ( is_wp_error( $verify ) ) {
+			return new WP_REST_Response( array( 'status' => 'gateway_unreachable' ), 503 );
+		}
+		$result = json_decode( wp_remote_retrieve_body( $verify ), true );
+		if ( ! isset( $result['verification_status'] ) || 'SUCCESS' !== $result['verification_status'] ) {
+			return new WP_REST_Response( array( 'status' => 'invalid_signature' ), 401 );
+		}
+
+		$resource = isset( $event['resource'] ) && is_array( $event['resource'] ) ? $event['resource'] : array();
+
+		switch ( $event['event_type'] ) {
+			case 'PAYMENT.CAPTURE.COMPLETED':
+				$order_id = isset( $resource['supplementary_data']['related_ids']['order_id'] ) ? (string) $resource['supplementary_data']['related_ids']['order_id'] : '';
+				if ( '' === $order_id || empty( $resource['id'] ) || ! isset( $resource['status'], $resource['amount']['value'], $resource['amount']['currency_code'] ) || 'COMPLETED' !== $resource['status'] ) {
+					return new WP_REST_Response( array( 'status' => 'ignored' ), 200 );
+				}
+				self::remember_paypal_capture( $resource['id'], $order_id );
+				// Claimed by order id, the same key the browser path uses.
+				return self::complete_webhook_payment( 'paypal', $order_id, isset( $resource['custom_id'] ) ? (string) $resource['custom_id'] : '', (float) $resource['amount']['value'], strtoupper( $resource['amount']['currency_code'] ) );
+
+			case 'PAYMENT.CAPTURE.REFUNDED':
+				// The resource is the refund; its "up" link points at the refunded capture.
+				$capture_id = '';
+				foreach ( isset( $resource['links'] ) && is_array( $resource['links'] ) ? $resource['links'] : array() as $link ) {
+					if ( isset( $link['rel'], $link['href'] ) && 'up' === $link['rel'] && preg_match( '#/captures/([A-Za-z0-9-]+)#', $link['href'], $m ) ) {
+						$capture_id = $m[1];
+					}
+				}
+				$refunded = isset( $resource['amount']['value'] ) ? (float) $resource['amount']['value'] : null;
+				return self::handle_gateway_reversal( 'paypal', self::paypal_order_for_capture( $capture_id ), $refunded, 'refunded' );
+
+			case 'PAYMENT.CAPTURE.REVERSED':
+				return self::handle_gateway_reversal( 'paypal', self::paypal_order_for_capture( isset( $resource['id'] ) ? $resource['id'] : '' ), null, 'disputed' );
+
+			case 'CUSTOMER.DISPUTE.CREATED':
+				$capture_id = isset( $resource['disputed_transactions'][0]['seller_transaction_id'] ) ? (string) $resource['disputed_transactions'][0]['seller_transaction_id'] : '';
+				return self::handle_gateway_reversal( 'paypal', self::paypal_order_for_capture( $capture_id ), null, 'disputed' );
+		}
+
+		return new WP_REST_Response( array( 'status' => 'unhandled_event' ), 200 );
 	}
 
 	/**
@@ -864,7 +1327,7 @@ class PressPaywall_Gateways {
 	/**
 	 * Remove a user's paid access immediately (refund / chargeback). B2B members lose access with their admin.
 	 */
-	public static function revoke_access( $user_id, $status, $reference ) {
+	public static function revoke_access( $user_id, $status, $reference, $gateway = 'stripe' ) {
 		update_user_meta( $user_id, '_presspaywall_expire_date', time() - 1 );
 		update_user_meta( $user_id, '_presspaywall_subscription_status', $status );
 
@@ -872,7 +1335,7 @@ class PressPaywall_Gateways {
 		$history = is_array( $history ) ? $history : array();
 		$history[] = array(
 			'timestamp'       => time(),
-			'gateway'         => 'stripe',
+			'gateway'         => $gateway,
 			'subscription_id' => $reference,
 			'price'           => 0,
 			'currency'        => get_user_meta( $user_id, '_presspaywall_billing_currency', true ) ?: 'USD',
@@ -881,7 +1344,7 @@ class PressPaywall_Gateways {
 		);
 		update_user_meta( $user_id, '_presspaywall_subscription_history', $history );
 
-		self::log_payment_review( 'stripe', $reference, $user_id, 'Access revoked: ' . $status );
+		self::log_payment_review( $gateway, $reference, $user_id, 'Access revoked: ' . $status );
 		do_action( 'presspaywall_subscription_revoked', $user_id, $status, $reference );
 	}
 
@@ -1151,6 +1614,9 @@ class PressPaywall_Gateways {
 				}
 				$paid_currency = $capture['amount']['currency_code'];
 				$paid_amount  += (float) $capture['amount']['value'];
+				if ( ! empty( $capture['id'] ) ) {
+					self::remember_paypal_capture( $capture['id'], $order_data['id'] );
+				}
 			}
 		}
 
@@ -1158,7 +1624,8 @@ class PressPaywall_Gateways {
 			wp_send_json_error( array( 'message' => 'No completed payment was found on this order.' ) );
 		}
 
-		$this->finish_client_confirmed_payment( 'paypal', $order_data['id'], $paid_amount, $paid_currency );
+		$pending_ref = isset( $units[0]['custom_id'] ) ? (string) $units[0]['custom_id'] : '';
+		$this->finish_client_confirmed_payment( 'paypal', $order_data['id'], $paid_amount, $paid_currency, $pending_ref );
 	}
 
 	/**
@@ -1214,7 +1681,7 @@ class PressPaywall_Gateways {
 		}
 
 		// Paystack reports amounts in the currency's subunit (kobo / cents).
-		$this->finish_client_confirmed_payment( 'paystack', (string) $data['reference'], ( (int) $data['amount'] ) / 100, $data['currency'] );
+		$this->finish_client_confirmed_payment( 'paystack', (string) $data['reference'], ( (int) $data['amount'] ) / 100, $data['currency'], (string) $data['reference'] );
 	}
 
 	/**
@@ -1270,7 +1737,7 @@ class PressPaywall_Gateways {
 		}
 
 		// Claim by Flutterwave's canonical transaction id, not the client-supplied value.
-		$this->finish_client_confirmed_payment( 'flutterwave', (string) $data['id'], (float) $data['amount'], $data['currency'] );
+		$this->finish_client_confirmed_payment( 'flutterwave', (string) $data['id'], (float) $data['amount'], $data['currency'], isset( $data['tx_ref'] ) ? (string) $data['tx_ref'] : '' );
 	}
 
 	/**

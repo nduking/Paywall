@@ -1925,6 +1925,7 @@ class PressPaywall_Admin {
 		$paypal_cid    = isset( $settings['paypal_client_id'] ) ? esc_attr( $settings['paypal_client_id'] ) : '';
 		$paypal_sec    = isset( $settings['paypal_secret'] ) ? esc_attr( $settings['paypal_secret'] ) : '';
 		$paypal_sand   = isset( $settings['paypal_sandbox'] ) ? (int) $settings['paypal_sandbox'] : 1;
+		$paypal_hook   = isset( $settings['paypal_webhook_id'] ) ? esc_attr( $settings['paypal_webhook_id'] ) : '';
 
 		// Paystack configurations
 		$paystack_pub  = isset( $settings['paystack_public_key'] ) ? esc_attr( $settings['paystack_public_key'] ) : '';
@@ -1935,6 +1936,7 @@ class PressPaywall_Admin {
 		$flutterwave_pub  = isset( $settings['flutterwave_public_key'] ) ? esc_attr( $settings['flutterwave_public_key'] ) : '';
 		$flutterwave_sec  = isset( $settings['flutterwave_secret_key'] ) ? esc_attr( $settings['flutterwave_secret_key'] ) : '';
 		$flutterwave_on   = isset( $settings['flutterwave_enabled'] ) ? (int) $settings['flutterwave_enabled'] : 0;
+		$flutterwave_hash = isset( $settings['flutterwave_webhook_hash'] ) ? esc_attr( $settings['flutterwave_webhook_hash'] ) : '';
 
 		$b2b_pricing    = isset( $settings['b2b_pricing_url'] ) ? esc_url( $settings['b2b_pricing_url'] ) : '';
 		$b2b_duration   = isset( $settings['b2b_subscription_duration'] ) ? (int) $settings['b2b_subscription_duration'] : 365;
@@ -1942,7 +1944,8 @@ class PressPaywall_Admin {
 		$casual_limit   = isset( $settings['segment_casual'] ) ? (int) $settings['segment_casual'] : 3;
 		$engaged_limit  = isset( $settings['segment_engaged'] ) ? (int) $settings['segment_engaged'] : 8;
 
-		$webhook_endpoint = home_url( '/wp-json/presspaywall/v1/webhook' );
+		$webhook_endpoint = PressPaywall_Gateways::webhook_url( 'stripe' );
+		$webhook_style    = 'background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 11px; user-select: all;';
 
 		// B2C Plan Customizer options
 		$b2c_plan_title    = isset( $settings['b2c_plan_title'] ) ? esc_attr( $settings['b2c_plan_title'] ) : 'Individual Premium';
@@ -2565,7 +2568,8 @@ class PressPaywall_Admin {
 								<td>
 									<input name="presspaywall_settings[stripe_webhook_secret]" type="password" id="stripe_webhook_secret" value="<?php echo $stripe_web; ?>" class="regular-text">
 									<p class="description">Configure Stripe Webhook redirects to target your site's endpoint below. Signing Secret starts with <code>whsec_</code>.</p>
-									<p style="margin-top: 10px;"><code>Webhook Target Endpoint:</code> <strong style="background: #f1f5f9; padding: 4px 8px; border-radius: 4px; font-size: 11px;"><?php echo esc_html( $webhook_endpoint ); ?></strong></p>
+									<p style="margin-top: 10px;"><code>Webhook Target Endpoint:</code> <strong style="<?php echo esc_attr( $webhook_style ); ?>"><?php echo esc_html( $webhook_endpoint ); ?></strong></p>
+									<p class="description">Events to send: <code>checkout.session.completed</code>, <code>checkout.session.async_payment_succeeded</code>, <code>invoice.paid</code>, <code>customer.subscription.deleted</code>, <code>charge.refunded</code>, <code>charge.dispute.created</code>. (Older setups pointing at <code>/wp-json/presspaywall/v1/webhook</code> keep working.)</p>
 								</td>
 							</tr>
 						</table>
@@ -2593,6 +2597,15 @@ class PressPaywall_Admin {
 									<input type="hidden" name="presspaywall_settings[paypal_sandbox]" value="0">
 									<input name="presspaywall_settings[paypal_sandbox]" type="checkbox" id="paypal_sandbox" value="1" <?php checked( $paypal_sand, 1 ); ?>>
 									<label for="paypal_sandbox">Enable Sandbox/Testing Mode</label>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><label for="paypal_webhook_id">Webhook ID</label></th>
+								<td>
+									<input name="presspaywall_settings[paypal_webhook_id]" type="text" id="paypal_webhook_id" value="<?php echo $paypal_hook; ?>" class="regular-text">
+									<p class="description">In the PayPal Developer Dashboard, open your app, add a webhook with the URL below, then paste the <strong>Webhook ID</strong> it shows here. Payments are applied even if the reader closes the tab, and refunds and disputes remove access.</p>
+									<p style="margin-top: 10px;"><code>Webhook URL:</code> <strong style="<?php echo esc_attr( $webhook_style ); ?>"><?php echo esc_html( PressPaywall_Gateways::webhook_url( 'paypal' ) ); ?></strong></p>
+									<p class="description">Events to send: <code>Payment capture completed</code>, <code>Payment capture refunded</code>, <code>Payment capture reversed</code>, <code>Customer dispute created</code>.</p>
 								</td>
 							</tr>
 						</table>
@@ -2624,6 +2637,13 @@ class PressPaywall_Admin {
 									<p class="description">Paystack Secret API Key (starts with <code>sk_</code>).</p>
 								</td>
 							</tr>
+							<tr>
+								<th scope="row">Webhook URL</th>
+								<td>
+									<strong style="<?php echo esc_attr( $webhook_style ); ?>"><?php echo esc_html( PressPaywall_Gateways::webhook_url( 'paystack' ) ); ?></strong>
+									<p class="description">Paste this into Paystack under <strong>Settings → API Keys &amp; Webhooks → Webhook URL</strong>. Paystack signs each event with your secret key, so nothing else is needed. Successful charges are applied even if the reader closes the tab, and refunds remove access.</p>
+								</td>
+							</tr>
 						</table>
 					</div>
 
@@ -2651,6 +2671,14 @@ class PressPaywall_Admin {
 								<td>
 									<input name="presspaywall_settings[flutterwave_secret_key]" type="password" id="flutterwave_secret_key" value="<?php echo $flutterwave_sec; ?>" class="regular-text">
 									<p class="description">Flutterwave Secret API Key (starts with <code>FLWSECK-</code>).</p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><label for="flutterwave_webhook_hash">Webhook Secret Hash</label></th>
+								<td>
+									<input name="presspaywall_settings[flutterwave_webhook_hash]" type="password" id="flutterwave_webhook_hash" value="<?php echo $flutterwave_hash; ?>" class="regular-text" autocomplete="new-password">
+									<p class="description">In Flutterwave, go to <strong>Settings → Webhooks</strong>, paste the URL below, make up a long random <strong>Secret hash</strong>, and enter the same value here. Each payment is double-checked with Flutterwave before it is applied.</p>
+									<p style="margin-top: 10px;"><code>Webhook URL:</code> <strong style="<?php echo esc_attr( $webhook_style ); ?>"><?php echo esc_html( PressPaywall_Gateways::webhook_url( 'flutterwave' ) ); ?></strong></p>
 								</td>
 							</tr>
 						</table>

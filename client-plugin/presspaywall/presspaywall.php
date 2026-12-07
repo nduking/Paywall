@@ -3,9 +3,9 @@
  * Plugin Name: PressPaywall
  * Plugin URI: https://github.com/google-deepmind/presspaywall
  * Description: A lightweight, high-conversion metered paywall plugin with B2B corporate wholesale subscriptions, dynamic audience segmentation, multi-currency checkout, and reader monetization.
- * Version: 2.2.0
- * Author: Antigravity
- * Author URI: https://deepmind.google
+ * Version: 2.3.0
+ * Author: Auxano Support Ltd
+ * Author URI: https://
  * License: GPLv2 or later
  * Text Domain: presspaywall
  */
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define constants
-define( 'PRESSPAYWALL_VERSION', '2.2.0' );
+define( 'PRESSPAYWALL_VERSION', '2.3.0' );
 define( 'PRESSPAYWALL_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PRESSPAYWALL_URL', plugin_dir_url( __FILE__ ) );
 
