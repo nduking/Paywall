@@ -30,6 +30,7 @@ class PressPaywall_Gateways {
 		// Start a PayPal / Paystack / Flutterwave payment: the server prices it and issues the reference
 		// the gateway carries back in its webhook.
 		add_action( 'wp_ajax_presspaywall_start_payment', array( $this, 'ajax_start_payment' ) );
+		add_action( 'wp_ajax_presspaywall_gateway_complete', array( $this, 'ajax_gateway_complete' ) );
 
 		// Abandoned checkouts are cleaned up daily.
 		add_action( 'presspaywall_daily_cron', array( __CLASS__, 'prune_pending_checkouts' ) );
@@ -337,6 +338,123 @@ class PressPaywall_Gateways {
 	public static function normalize_currency( $currency ) {
 		$currency = strtoupper( trim( (string) $currency ) );
 		return in_array( $currency, array( 'USD', 'NGN' ), true ) ? $currency : '';
+	}
+
+	/** Gateways built into PressPaywall. Others (Monnify, Squad, Zest, ...) join through the presspaywall_payment_gateways filter. */
+	const CORE_GATEWAYS = array( 'stripe', 'paypal', 'paystack', 'flutterwave' );
+
+	/** Default routing when the admin has not chosen: Paystack takes Naira, Stripe takes US dollars. */
+	const DEFAULT_CURRENCY_GATEWAYS = array(
+		'NGN' => 'paystack',
+		'USD' => 'stripe',
+	);
+
+	/**
+	 * Every payment gateway the site can route a currency to.
+	 *
+	 * Add-on gateways register here with the presspaywall_payment_gateways filter:
+	 *
+	 *     add_filter( 'presspaywall_payment_gateways', function ( $gateways, $settings ) {
+	 *         $gateways['squad'] = array(
+	 *             'label'      => 'Squad',
+	 *             'currencies' => array( 'NGN', 'USD' ),
+	 *             'configured' => ! empty( $settings['squad_secret_key'] ),
+	 *         );
+	 *         return $gateways;
+	 *     }, 10, 2 );
+	 *
+	 * See docs/payment-gateways.md for the button, verification and webhook hooks an add-on implements.
+	 *
+	 * @return array slug => { label, currencies: string[], configured: bool }
+	 */
+	public static function payment_gateways( $settings = null ) {
+		$settings = is_array( $settings ) ? $settings : get_option( 'presspaywall_settings', array() );
+		$get      = function ( $key ) use ( $settings ) {
+			return isset( $settings[ $key ] ) ? trim( (string) $settings[ $key ] ) : '';
+		};
+
+		$gateways = array(
+			'stripe'      => array(
+				'label'      => 'Stripe',
+				'currencies' => array( 'USD', 'NGN' ),
+				'configured' => '' !== $get( 'stripe_secret_key' ) && '' !== $get( 'stripe_publishable_key' ),
+			),
+			'paypal'      => array(
+				'label'      => 'PayPal',
+				'currencies' => array( 'USD' ), // PayPal does not support Naira.
+				'configured' => '' !== $get( 'paypal_client_id' ) && '' !== $get( 'paypal_secret' ),
+			),
+			'paystack'    => array(
+				'label'      => 'Paystack',
+				'currencies' => array( 'NGN', 'USD' ), // USD needs a Paystack account approved for dollar payments.
+				'configured' => '' !== $get( 'paystack_public_key' ) && '' !== $get( 'paystack_secret_key' ) && ! empty( $settings['paystack_enabled'] ),
+			),
+			'flutterwave' => array(
+				'label'      => 'Flutterwave',
+				'currencies' => array( 'NGN', 'USD' ),
+				'configured' => '' !== $get( 'flutterwave_public_key' ) && '' !== $get( 'flutterwave_secret_key' ) && ! empty( $settings['flutterwave_enabled'] ),
+			),
+		);
+
+		$extra = apply_filters( 'presspaywall_payment_gateways', $gateways, $settings );
+		if ( is_array( $extra ) ) {
+			foreach ( $extra as $slug => $gateway ) {
+				$slug = sanitize_key( $slug );
+				if ( '' === $slug || 'any' === $slug || ! is_array( $gateway ) || in_array( $slug, self::CORE_GATEWAYS, true ) ) {
+					continue; // Add-ons may add gateways, not redefine the built-in ones.
+				}
+				$currencies = array_values( array_filter( array_map( array( __CLASS__, 'normalize_currency' ), isset( $gateway['currencies'] ) ? (array) $gateway['currencies'] : array() ) ) );
+				if ( ! $currencies ) {
+					continue;
+				}
+				$gateways[ $slug ] = array(
+					'label'      => isset( $gateway['label'] ) ? (string) $gateway['label'] : ucfirst( $slug ),
+					'currencies' => $currencies,
+					'configured' => ! empty( $gateway['configured'] ),
+				);
+			}
+		}
+		return $gateways;
+	}
+
+	/** Add-on gateways (registered through the filter), which render their own checkout buttons. */
+	public static function addon_gateways( $settings = null ) {
+		return array_diff_key( self::payment_gateways( $settings ), array_flip( self::CORE_GATEWAYS ) );
+	}
+
+	/**
+	 * The one gateway that takes payments in $currency (settings gateway_ngn / gateway_usd),
+	 * or '' when the admin chose "any enabled gateway".
+	 */
+	public static function gateway_for_currency( $currency, $settings = null ) {
+		$currency = self::normalize_currency( $currency );
+		if ( '' === $currency ) {
+			return '';
+		}
+		$settings = is_array( $settings ) ? $settings : get_option( 'presspaywall_settings', array() );
+		$key      = 'gateway_' . strtolower( $currency );
+		$gateway  = isset( $settings[ $key ] ) ? sanitize_key( $settings[ $key ] ) : self::DEFAULT_CURRENCY_GATEWAYS[ $currency ];
+		$gateways = self::payment_gateways( $settings );
+		return isset( $gateways[ $gateway ] ) && in_array( $currency, $gateways[ $gateway ]['currencies'], true ) ? $gateway : '';
+	}
+
+	/** Whether $gateway may take a payment in $currency: it supports the currency and is the one routed to it. */
+	public static function gateway_allowed_for_currency( $gateway, $currency, $settings = null ) {
+		$currency = self::normalize_currency( $currency );
+		$gateways = self::payment_gateways( $settings );
+		if ( '' === $currency || ! isset( $gateways[ $gateway ] ) || ! in_array( $currency, $gateways[ $gateway ]['currencies'], true ) ) {
+			return false;
+		}
+		$assigned = self::gateway_for_currency( $currency, $settings );
+		return '' === $assigned || $assigned === $gateway;
+	}
+
+	/** Reader-facing refusal for a gateway that does not take this currency. */
+	public static function wrong_gateway_message( $currency, $settings = null ) {
+		$assigned = self::gateway_for_currency( $currency, $settings );
+		$gateways = self::payment_gateways( $settings );
+		$name     = $assigned ? $gateways[ $assigned ]['label'] : 'another payment option';
+		return sprintf( 'Payments in %s go through %s. Please choose that option.', 'NGN' === self::normalize_currency( $currency ) ? 'Naira' : 'US dollars', $name );
 	}
 
 	/**
@@ -782,7 +900,8 @@ class PressPaywall_Gateways {
 		}
 
 		$gateway = isset( $_POST['gateway'] ) ? sanitize_key( wp_unslash( $_POST['gateway'] ) ) : '';
-		if ( ! in_array( $gateway, array( 'paypal', 'paystack', 'flutterwave' ), true ) ) {
+		// Stripe starts on the server (process_stripe_checkout); every other gateway, add-ons included, starts here.
+		if ( 'stripe' === $gateway || ! array_key_exists( $gateway, self::payment_gateways() ) ) {
 			wp_send_json_error( array( 'message' => 'Unknown payment method.' ) );
 		}
 
@@ -800,8 +919,8 @@ class PressPaywall_Gateways {
 		if ( PressPaywall_Geo::currency_locked() ) {
 			$currency = PressPaywall_Geo::currency(); // Geo-pricing decides, not the form.
 		}
-		if ( 'paypal' === $gateway && 'NGN' === $currency ) {
-			wp_send_json_error( array( 'message' => 'PayPal does not support Naira payments. Please choose Paystack or Flutterwave.' ) );
+		if ( ! self::gateway_allowed_for_currency( $gateway, $currency ) ) {
+			wp_send_json_error( array( 'message' => self::wrong_gateway_message( $currency ) ) );
 		}
 
 		$seats = ( 'b2b' === $plan_tier ) ? self::get_requested_b2b_seats( $user_id ) : 0;
@@ -811,7 +930,9 @@ class PressPaywall_Gateways {
 		}
 
 		$prefixes  = array( 'paypal' => 'PP-PPL-', 'paystack' => 'PP-PSK-', 'flutterwave' => 'PP-FLW-' ); // Paystack allows only letters, digits, - . =
-		$reference = $prefixes[ $gateway ] . strtoupper( wp_generate_password( 20, false ) );
+		// Add-on gateways get PP-XXX- from their slug. Letters and digits only, which every gateway accepts.
+		$prefix    = isset( $prefixes[ $gateway ] ) ? $prefixes[ $gateway ] : 'PP-' . strtoupper( substr( preg_replace( '/[^a-z0-9]/', '', $gateway ), 0, 3 ) ) . '-';
+		$reference = $prefix . strtoupper( wp_generate_password( 20, false ) );
 
 		update_option( self::pending_option( $reference ), array(
 			'reference' => $reference,
@@ -879,6 +1000,60 @@ class PressPaywall_Gateways {
 		self::complete_purchase( $user_id, $quote, $gateway, $claim_ref, $paid_amount );
 		self::delete_pending_checkout( $pending_ref );
 		return new WP_REST_Response( array( 'status' => 'success', 'message' => 'Subscriber activated' ), 200 );
+	}
+
+	/**
+	 * For add-on gateways' webhooks: apply a payment the add-on has already verified with its gateway
+	 * (signature checked, or the transaction re-fetched from the gateway's API with the secret key).
+	 * $reference is the one presspaywallStartPayment() issued and the add-on passed to its checkout.
+	 * Safe to call more than once for the same payment.
+	 *
+	 * @return string success | already_processed | unknown_checkout | unknown_user | quote_failed | amount_mismatch | wrong_gateway
+	 */
+	public static function confirm_gateway_payment( $gateway, $reference, $paid_amount, $paid_currency ) {
+		$gateway = sanitize_key( $gateway );
+		if ( ! array_key_exists( $gateway, self::addon_gateways() ) ) {
+			return 'wrong_gateway';
+		}
+		$response = self::complete_webhook_payment( $gateway, (string) $reference, (string) $reference, (float) $paid_amount, strtoupper( (string) $paid_currency ) );
+		$data     = $response->get_data();
+		return isset( $data['status'] ) ? $data['status'] : 'unknown';
+	}
+
+	/**
+	 * AJAX: the reader finished an add-on gateway's checkout. The add-on verifies the payment on the
+	 * server through the presspaywall_verify_{gateway}_payment filter, which receives null and the
+	 * reference and returns array( 'amount' => float, 'currency' => 'NGN'|'USD' ) for a successful
+	 * payment, or a WP_Error. The browser's word alone never activates a plan.
+	 */
+	public function ajax_gateway_complete() {
+		check_ajax_referer( 'presspaywall_nonce', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in to complete payment.' ) );
+		}
+		$gateway   = isset( $_POST['gateway'] ) ? sanitize_key( wp_unslash( $_POST['gateway'] ) ) : '';
+		$reference = isset( $_POST['reference'] ) ? sanitize_text_field( wp_unslash( $_POST['reference'] ) ) : '';
+		if ( '' === $reference || ! array_key_exists( $gateway, self::addon_gateways() ) ) {
+			wp_send_json_error( array( 'message' => 'Unknown payment method.' ) );
+		}
+		// Only references this site issued to this reader for this gateway (see ajax_start_payment()).
+		// A missing checkout may already have been applied by the gateway's webhook.
+		$pending = self::get_pending_checkout( $reference );
+		if ( ! $pending || (int) $pending['user_id'] !== get_current_user_id() || $pending['gateway'] !== $gateway ) {
+			if ( (int) self::user_for_transaction( $gateway, $reference ) === get_current_user_id() ) {
+				wp_send_json_success( array( 'message' => 'Subscription successfully activated!', 'redirect' => self::consume_return_url() ) );
+			}
+			wp_send_json_error( array( 'message' => 'This checkout has expired. Please start again.' ) );
+		}
+
+		$verified = apply_filters( "presspaywall_verify_{$gateway}_payment", null, $reference );
+		if ( is_wp_error( $verified ) ) {
+			wp_send_json_error( array( 'message' => $verified->get_error_message() ) );
+		}
+		if ( ! is_array( $verified ) || ! isset( $verified['amount'], $verified['currency'] ) ) {
+			wp_send_json_error( array( 'message' => 'We could not confirm this payment with the gateway. If you were charged, please contact us.' ) );
+		}
+		$this->finish_client_confirmed_payment( $gateway, $reference, (float) $verified['amount'], strtoupper( (string) $verified['currency'] ), $reference );
 	}
 
 	/**
@@ -1158,6 +1333,9 @@ class PressPaywall_Gateways {
 		if ( PressPaywall_Geo::currency_locked() ) {
 			$currency = PressPaywall_Geo::currency(); // Charge in the visitor's geo currency.
 			update_user_meta( $user_id, '_presspaywall_billing_currency', $currency );
+		}
+		if ( ! self::gateway_allowed_for_currency( 'stripe', $currency, $settings ) ) {
+			return new WP_Error( 'wrong_gateway', self::wrong_gateway_message( $currency, $settings ) );
 		}
 
 		$plan_tier = sanitize_key( $plan_tier );

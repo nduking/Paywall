@@ -17,6 +17,30 @@ function presspaywallFormatPrice(symbol, value) {
  * even if the reader closes the tab straight after paying.
  * Resolves with { reference, amount, currency }; rejects with a message for the reader.
  */
+/**
+ * For add-on gateways: after the gateway's popup reports success, ask the server to verify the payment
+ * (presspaywall_verify_{gateway}_payment) and activate the plan. Sends the reader back to where they
+ * subscribed from, or reloads the checkout with a message.
+ */
+function presspaywallCompletePayment(gateway, reference) {
+	return new Promise(function(resolve, reject) {
+		jQuery.ajax({
+			url: presspaywall_vars.ajax_url,
+			type: 'POST',
+			data: { action: 'presspaywall_gateway_complete', gateway: gateway, reference: reference, nonce: presspaywall_vars.nonce }
+		}).done(function(res) {
+			if (res && res.success) {
+				window.location.href = (res.data && res.data.redirect) ? res.data.redirect : window.location.pathname + '?ap_msg=' + encodeURIComponent('Payment successful! Your account is upgraded.');
+				resolve(res.data);
+			} else {
+				reject((res && res.data && res.data.message) || 'We could not confirm the payment. If you were charged, please contact us with reference ' + reference + '.');
+			}
+		}).fail(function() {
+			reject('We could not reach the server to confirm the payment. If you were charged, please contact us with reference ' + reference + '.');
+		});
+	});
+}
+
 function presspaywallStartPayment(gateway, planTier, coupon, currency) {
 	return new Promise(function(resolve, reject) {
 		jQuery.ajax({
@@ -671,6 +695,19 @@ jQuery(document).ready(function($) {
 		}
 	});
 
+	// Each currency is paid through one gateway (Settings > Payment Gateways); hide the rest.
+	function presspaywallShowGatewaysFor(currency) {
+		if (typeof presspaywall_vars === 'undefined') return;
+		var map = presspaywall_vars.currency_gateways || {};
+		var assigned = map[currency] || '';
+		$('[data-ap-gateway]').each(function() {
+			var gw = $(this).attr('data-ap-gateway');
+			var supported = presspaywall_vars.gateway_currencies && presspaywall_vars.gateway_currencies[gw];
+			var allowed = (!supported || supported.indexOf(currency) !== -1) && (!assigned || assigned === gw);
+			$(this).toggle(allowed);
+		});
+	}
+
 	// 7. Subscribe Currency Selector Switcher inside My Account
 	$(document).on('change', '#ap_pricing_currency_select', function() {
 		var currency = $(this).val();
@@ -693,6 +730,9 @@ jQuery(document).ready(function($) {
 
 		// Update hidden currency inputs
 		$('.ap-form-selected-currency').val(currency);
+
+		// Show only the gateway that takes this currency.
+		presspaywallShowGatewaysFor(currency);
 
 		// Ensure the symbol on b2c-price-amount is correct
 		var priceVal = parseFloat($('#ap_selected_price').val() || '9.99');

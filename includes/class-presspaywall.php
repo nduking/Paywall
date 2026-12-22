@@ -160,6 +160,12 @@ class PressPaywall {
 				'login_url'    => esc_url( $login_url ),
 				'signup_url'   => esc_url( $signup_url ),
 				'logo_url'     => esc_url( $logo_url ),
+				// Which gateway takes each currency ('' = any enabled gateway); the checkout hides the others.
+				'currency_gateways' => array(
+					'NGN' => PressPaywall_Gateways::gateway_for_currency( 'NGN', $settings ),
+					'USD' => PressPaywall_Gateways::gateway_for_currency( 'USD', $settings ),
+				),
+				'gateway_currencies' => wp_list_pluck( PressPaywall_Gateways::payment_gateways( $settings ), 'currencies' ),
 			)
 		);
 	}

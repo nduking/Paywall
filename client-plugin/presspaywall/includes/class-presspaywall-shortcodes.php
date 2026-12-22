@@ -486,6 +486,22 @@ class PressPaywall_Shortcodes {
 		$paystack_on  = isset( $settings['paystack_enabled'] ) ? (int) $settings['paystack_enabled'] : 0;
 		$flw_pub      = isset( $settings['flutterwave_public_key'] ) ? trim( $settings['flutterwave_public_key'] ) : '';
 		$flw_on       = isset( $settings['flutterwave_enabled'] ) ? (int) $settings['flutterwave_enabled'] : 0;
+		if ( PressPaywall_Geo::currency_locked() ) {
+			// The visitor's currency is fixed, so only render the gateway that takes it.
+			$ap_route_cur = PressPaywall_Geo::currency( $settings );
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'stripe', $ap_route_cur, $settings ) ) {
+				$stripe_pub = '';
+			}
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'paypal', $ap_route_cur, $settings ) ) {
+				$paypal_cid = '';
+			}
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'paystack', $ap_route_cur, $settings ) ) {
+				$paystack_on = 0;
+			}
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'flutterwave', $ap_route_cur, $settings ) ) {
+				$flw_on = 0;
+			}
+		}
 		$error   = isset( $_GET['ap_error'] ) ? sanitize_text_field( $_GET['ap_error'] ) : '';
 		$msg     = isset( $_GET['ap_msg'] ) ? sanitize_text_field( $_GET['ap_msg'] ) : '';
 
@@ -982,7 +998,7 @@ class PressPaywall_Shortcodes {
 
 										<div class="checkout-gateways-container" style="margin-top: 20px; display: grid; gap: 12px;">
 											<?php if ( ! empty( $stripe_pub ) ) : ?>
-												<form action="" method="post" id="upgrade-b2b-stripe-form" style="margin-bottom: 0;">
+												<form action="" method="post" id="upgrade-b2b-stripe-form" data-ap-gateway="stripe" style="margin-bottom: 0;">
 													<?php wp_nonce_field( 'ap_stripe_nonce', 'ap_nonce' ); ?>
 													<input type="hidden" name="ap_action" value="stripe_checkout">
 													<input type="hidden" name="ap_plan_tier" value="b2b">
@@ -1008,20 +1024,33 @@ class PressPaywall_Shortcodes {
 											<?php endif; ?>
 
 											<?php if ( ! empty( $paypal_cid ) ) : ?>
-												<div id="presspaywall-b2b-upgrade-paypal-container" style="margin-top: 5px;"></div>
+												<div id="presspaywall-b2b-upgrade-paypal-container" data-ap-gateway="paypal" style="margin-top: 5px;"></div>
 											<?php endif; ?>
 
 											<?php if ( ! empty( $paystack_pub ) && $paystack_on ) : ?>
-												<div>
+												<div data-ap-gateway="paystack">
 													<button type="button" id="presspaywall-b2b-upgrade-paystack-btn" class="presspaywall-btn presspaywall-btn-primary presspaywall-btn-block" style="background: #09a5db !important; color: #fff; border: none; font-weight: 600; padding: 14px; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-size: 15px; width: 100%;">Upgrade via Paystack</button>
 												</div>
 											<?php endif; ?>
 
 											<?php if ( ! empty( $flw_pub ) && $flw_on ) : ?>
-												<div>
+												<div data-ap-gateway="flutterwave">
 													<button type="button" id="presspaywall-b2b-upgrade-flutterwave-btn" class="presspaywall-btn presspaywall-btn-primary presspaywall-btn-block" style="background: #f5a623 !important; color: #fff; border: none; font-weight: 600; padding: 14px; border-radius: 8px; cursor: pointer; transition: background 0.2s; font-size: 15px; width: 100%;">Upgrade via Flutterwave</button>
 												</div>
 											<?php endif; ?>
+
+											<?php
+											// Add-on gateways (Monnify, Squad, Zest, ...) draw their own button through presspaywall_checkout_button.
+											foreach ( PressPaywall_Gateways::addon_gateways( $settings ) as $ap_gw => $ap_info ) :
+												if ( ! $ap_info['configured'] || ( PressPaywall_Geo::currency_locked() && ! PressPaywall_Gateways::gateway_allowed_for_currency( $ap_gw, PressPaywall_Geo::currency( $settings ), $settings ) ) ) {
+													continue;
+												}
+												$ap_addon_shown = true;
+												?>
+												<div data-ap-gateway="<?php echo esc_attr( $ap_gw ); ?>" style="margin-top: 10px; margin-bottom: 10px;">
+													<?php do_action( 'presspaywall_checkout_button', $ap_gw, array( 'context' => 'b2b-upgrade', 'label' => 'Upgrade', 'currency' => $b2c_currency ) ); ?>
+												</div>
+											<?php endforeach; ?>
 										</div>
 									</div>
 								</div>
@@ -2547,6 +2576,22 @@ class PressPaywall_Shortcodes {
 		$paystack_on  = isset( $settings['paystack_enabled'] ) ? (int) $settings['paystack_enabled'] : 0;
 		$flw_pub      = isset( $settings['flutterwave_public_key'] ) ? trim( $settings['flutterwave_public_key'] ) : '';
 		$flw_on       = isset( $settings['flutterwave_enabled'] ) ? (int) $settings['flutterwave_enabled'] : 0;
+		if ( PressPaywall_Geo::currency_locked() ) {
+			// The visitor's currency is fixed, so only render the gateway that takes it.
+			$ap_route_cur = PressPaywall_Geo::currency( $settings );
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'stripe', $ap_route_cur, $settings ) ) {
+				$stripe_pub = '';
+			}
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'paypal', $ap_route_cur, $settings ) ) {
+				$paypal_cid = '';
+			}
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'paystack', $ap_route_cur, $settings ) ) {
+				$paystack_on = 0;
+			}
+			if ( ! PressPaywall_Gateways::gateway_allowed_for_currency( 'flutterwave', $ap_route_cur, $settings ) ) {
+				$flw_on = 0;
+			}
+		}
 
 		$user_id      = get_current_user_id();
 		$is_premium   = false;
@@ -2635,7 +2680,7 @@ class PressPaywall_Shortcodes {
 							</div>
 						<?php elseif ( is_user_logged_in() ) : ?>
 							<?php if ( ! empty( $stripe_pub ) ) : ?>
-								<form action="" method="post" style="margin-bottom: 12px;">
+								<form action="" method="post" data-ap-gateway="stripe" style="margin-bottom: 12px;">
 									<?php wp_nonce_field( 'ap_stripe_nonce', 'ap_nonce' ); ?>
 									<input type="hidden" name="ap_action" value="stripe_checkout">
 									<input type="hidden" class="ap-form-selected-tier" name="ap_plan_tier" value="<?php echo esc_attr( $default_tier ); ?>">
@@ -2657,7 +2702,7 @@ class PressPaywall_Shortcodes {
 							<?php endif; ?>
 							
 							<?php if ( ! empty( $paypal_cid ) ) : ?>
-								<div id="presspaywall-paypal-button-container" style="margin-top: 10px;"></div>
+								<div id="presspaywall-paypal-button-container" data-ap-gateway="paypal" style="margin-top: 10px;"></div>
 								<script src="https://www.paypal.com/sdk/js?client-id=<?php echo esc_attr( $paypal_cid ); ?>&currency=<?php echo esc_attr( $b2c_currency ); ?>"></script>
 								<script>
 									jQuery(document).ready(function($) {
@@ -2704,17 +2749,35 @@ class PressPaywall_Shortcodes {
 							<?php endif; ?>
 
 							<?php if ( ! empty( $paystack_pub ) && $paystack_on ) : ?>
-								<div style="margin-top: 10px; margin-bottom: 10px;">
+								<div data-ap-gateway="paystack" style="margin-top: 10px; margin-bottom: 10px;">
 									<button type="button" id="presspaywall-paystack-btn" class="presspaywall-btn presspaywall-btn-block" style="background: #09a5db; color: #fff; border: none; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; transition: background 0.2s;"><?php echo $b2c_cta; ?> via Paystack</button>
 								</div>
 								<script src="https://js.paystack.co/v1/inline.js"></script>
 							<?php endif; ?>
 
 							<?php if ( ! empty( $flw_pub ) && $flw_on ) : ?>
-								<div style="margin-top: 10px; margin-bottom: 10px;">
+								<div data-ap-gateway="flutterwave" style="margin-top: 10px; margin-bottom: 10px;">
 									<button type="button" id="presspaywall-flutterwave-btn" class="presspaywall-btn presspaywall-btn-block" style="background: #f5a623; color: #fff; border: none; font-weight: 600; padding: 12px; border-radius: 8px; cursor: pointer; transition: background 0.2s;"><?php echo $b2c_cta; ?> via Flutterwave</button>
 								</div>
 								<script src="https://checkout.flutterwave.com/v3.js"></script>
+							<?php endif; ?>
+
+							<?php $ap_addon_shown = false; ?>
+							<?php
+							// Add-on gateways (Monnify, Squad, Zest, ...) draw their own button through presspaywall_checkout_button.
+							foreach ( PressPaywall_Gateways::addon_gateways( $settings ) as $ap_gw => $ap_info ) :
+								if ( ! $ap_info['configured'] || ( PressPaywall_Geo::currency_locked() && ! PressPaywall_Gateways::gateway_allowed_for_currency( $ap_gw, PressPaywall_Geo::currency( $settings ), $settings ) ) ) {
+									continue;
+								}
+								$ap_addon_shown = true;
+								?>
+								<div data-ap-gateway="<?php echo esc_attr( $ap_gw ); ?>" style="margin-top: 10px; margin-bottom: 10px;">
+									<?php do_action( 'presspaywall_checkout_button', $ap_gw, array( 'context' => 'b2c', 'label' => $b2c_cta, 'currency' => $b2c_currency ) ); ?>
+								</div>
+							<?php endforeach; ?>
+
+							<?php if ( empty( $stripe_pub ) && empty( $paypal_cid ) && ! ( ! empty( $paystack_pub ) && $paystack_on ) && ! ( ! empty( $flw_pub ) && $flw_on ) && ! $ap_addon_shown && ! PressPaywall_Gateways::mock_payments_enabled() ) : ?>
+								<p class="presspaywall-no-gateway" style="text-align: center; font-size: 13px; color: #64748b; margin: 10px 0;">Online payment in <?php echo esc_html( 'NGN' === $b2c_currency ? 'Naira' : 'US dollars' ); ?> isn't available right now. Please try again later or contact us.</p>
 							<?php endif; ?>
 
 							<?php if ( ( ! empty( $paystack_pub ) && $paystack_on ) || ( ! empty( $flw_pub ) && $flw_on ) ) : ?>

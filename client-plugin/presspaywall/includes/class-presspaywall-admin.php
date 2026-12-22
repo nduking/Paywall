@@ -2544,7 +2544,40 @@ class PressPaywall_Admin {
 
 				<!-- TAB 3: PAYMENT GATEWAYS -->
 				<div class="tab-content" id="tab-gateways">
-					
+
+					<!-- Currency routing: one gateway per currency -->
+					<?php $ap_gateways = PressPaywall_Gateways::payment_gateways( $settings ); ?>
+					<div class="settings-panel">
+						<h3>Payment Gateway per Currency</h3>
+						<p class="description">Readers paying in Naira and readers paying in US dollars each see only the gateway chosen here; the other gateways are hidden for that currency and refused by the server. Each list shows the gateways that can collect that currency.</p>
+						<table class="form-table">
+							<?php foreach ( array( 'NGN' => 'Naira (NGN) payments', 'USD' => 'US dollar (USD) payments' ) as $ap_cur => $ap_label ) :
+								$ap_key      = 'gateway_' . strtolower( $ap_cur );
+								$ap_selected = PressPaywall_Gateways::gateway_for_currency( $ap_cur, $settings );
+								?>
+								<tr>
+									<th scope="row"><label for="<?php echo esc_attr( $ap_key ); ?>"><?php echo esc_html( $ap_label ); ?></label></th>
+									<td>
+										<select name="presspaywall_settings[<?php echo esc_attr( $ap_key ); ?>]" id="<?php echo esc_attr( $ap_key ); ?>">
+											<?php foreach ( $ap_gateways as $ap_gw => $ap_info ) :
+												if ( ! in_array( $ap_cur, $ap_info['currencies'], true ) ) {
+													continue;
+												}
+												?>
+												<option value="<?php echo esc_attr( $ap_gw ); ?>" <?php selected( $ap_selected, $ap_gw ); ?>><?php echo esc_html( $ap_info['label'] . ( $ap_info['configured'] ? '' : ' (not set up)' ) ); ?></option>
+											<?php endforeach; ?>
+											<option value="any" <?php selected( $ap_selected, '' ); ?>>Any enabled gateway</option>
+										</select>
+										<?php if ( '' !== $ap_selected && empty( $ap_gateways[ $ap_selected ]['configured'] ) ) : ?>
+											<p class="description" style="color: #b91c1c;"><strong><?php echo esc_html( $ap_gateways[ $ap_selected ]['label'] ); ?> is not set up yet</strong>: add its keys (and enable it), or readers paying in <?php echo esc_html( $ap_cur ); ?> will have no way to pay.</p>
+										<?php endif; ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</table>
+						<p class="description">Other gateways (for example Monnify, Squad or Zest) appear in these lists once their PressPaywall add-on is installed. Paystack and Flutterwave can collect US dollars once the gateway has enabled USD on your account.</p>
+					</div>
+
 					<!-- Panel 8: Stripe -->
 					<div class="settings-panel">
 						<h3>8. Stripe Payment Gateway Configurations</h3>
