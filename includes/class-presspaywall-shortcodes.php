@@ -236,13 +236,13 @@ class PressPaywall_Shortcodes {
 		// Fetch enabled tiers
 		$b2c_price_monthly    = isset( $settings['b2c_price_monthly'] ) ? (float) $settings['b2c_price_monthly'] : 9.99;
 		$b2c_price_quarterly  = isset( $settings['b2c_price_quarterly'] ) ? (float) $settings['b2c_price_quarterly'] : 24.99;
-		$b2c_price_biannually = isset( $settings['b2c_price_biannually'] ) ? (float) $settings['b2c_price_biannually'] : 44.99;
+		$b2c_price_biannually = isset( $settings['b2c_price_biannually'] ) ? (float) $settings['b2c_price_biannually'] : 30.00;
 		$b2c_price_annually   = isset( $settings['b2c_price_annually'] ) ? (float) $settings['b2c_price_annually'] : 50.00;
 		$b2c_price_lifetime   = isset( $settings['b2c_price_lifetime'] ) ? (float) $settings['b2c_price_lifetime'] : 199.99;
 
 		$b2c_ngn_price_monthly    = isset( $settings['b2c_ngn_price_monthly'] ) ? (float) $settings['b2c_ngn_price_monthly'] : 7999;
 		$b2c_ngn_price_quarterly  = isset( $settings['b2c_ngn_price_quarterly'] ) ? (float) $settings['b2c_ngn_price_quarterly'] : 19999;
-		$b2c_ngn_price_biannually = isset( $settings['b2c_ngn_price_biannually'] ) ? (float) $settings['b2c_ngn_price_biannually'] : 35999;
+		$b2c_ngn_price_biannually = isset( $settings['b2c_ngn_price_biannually'] ) ? (float) $settings['b2c_ngn_price_biannually'] : 30000;
 		$b2c_ngn_price_annually   = isset( $settings['b2c_ngn_price_annually'] ) ? (float) $settings['b2c_ngn_price_annually'] : 50000;
 		$b2c_ngn_price_lifetime   = isset( $settings['b2c_ngn_price_lifetime'] ) ? (float) $settings['b2c_ngn_price_lifetime'] : 149999;
 
@@ -2521,7 +2521,7 @@ class PressPaywall_Shortcodes {
 		// Load B2C multi-tier configurations
 		$b2c_price_monthly    = isset( $settings['b2c_price_monthly'] ) ? (float) $settings['b2c_price_monthly'] : 9.99;
 		$b2c_price_quarterly  = isset( $settings['b2c_price_quarterly'] ) ? (float) $settings['b2c_price_quarterly'] : 24.99;
-		$b2c_price_biannually = isset( $settings['b2c_price_biannually'] ) ? (float) $settings['b2c_price_biannually'] : 44.99;
+		$b2c_price_biannually = isset( $settings['b2c_price_biannually'] ) ? (float) $settings['b2c_price_biannually'] : 30.00;
 		$b2c_price_annually   = isset( $settings['b2c_price_annually'] ) ? (float) $settings['b2c_price_annually'] : 50.00;
 		$b2c_price_lifetime   = isset( $settings['b2c_price_lifetime'] ) ? (float) $settings['b2c_price_lifetime'] : 199.99;
 
