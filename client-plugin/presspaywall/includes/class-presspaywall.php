@@ -341,7 +341,7 @@ class PressPaywall {
 			'b2c_ngn_price_monthly'    => 7999,
 			'b2c_ngn_price_quarterly'  => 19999,
 			'b2c_ngn_price_biannually' => 35999,
-			'b2c_ngn_price_annually'   => 59999,
+			'b2c_ngn_price_annually'   => 50000,
 			'b2c_ngn_price_lifetime'   => 149999,
 			'b2b_ngn_plan_price'       => 39999,
 			'paywall_tags'             => array(),
@@ -356,6 +356,22 @@ class PressPaywall {
 				$changed = true;
 			}
 		}
+
+		// One-time move of the annual plan to the Sovereignty Call rates
+		// (N50,000 / $50). Only the old defaults are replaced: a price the
+		// publisher set by hand is kept.
+		if ( ! get_option( 'presspaywall_annual_price_v2' ) ) {
+			if ( isset( $settings['b2c_ngn_price_annually'] ) && abs( (float) $settings['b2c_ngn_price_annually'] - 59999 ) < 0.001 ) {
+				$settings['b2c_ngn_price_annually'] = 50000;
+				$changed = true;
+			}
+			if ( isset( $settings['b2c_price_annually'] ) && abs( (float) $settings['b2c_price_annually'] - 79.99 ) < 0.001 ) {
+				$settings['b2c_price_annually'] = 50.00;
+				$changed = true;
+			}
+			update_option( 'presspaywall_annual_price_v2', 1 );
+		}
+
 		if ( $changed ) {
 			update_option( 'presspaywall_settings', $settings );
 		}
@@ -378,7 +394,7 @@ class PressPaywall {
 				'b2c_price_monthly'    => 9.99,
 				'b2c_price_quarterly'  => 24.99,
 				'b2c_price_biannually' => 44.99,
-				'b2c_price_annually'   => 79.99,
+				'b2c_price_annually'   => 50.00,
 				'b2c_price_lifetime'   => 199.99,
 				'b2c_enable_monthly'    => 1,
 				'b2c_enable_quarterly'  => 1,
@@ -446,7 +462,7 @@ class PressPaywall {
 				'b2c_ngn_price_monthly'    => 7999,
 				'b2c_ngn_price_quarterly'  => 19999,
 				'b2c_ngn_price_biannually' => 35999,
-				'b2c_ngn_price_annually'   => 59999,
+				'b2c_ngn_price_annually'   => 50000,
 				'b2c_ngn_price_lifetime'   => 149999,
 				'b2b_ngn_plan_price'       => 39999,
 				'email_reset_subject'      => 'Password Reset Request',

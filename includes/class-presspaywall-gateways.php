@@ -577,7 +577,7 @@ class PressPaywall_Gateways {
 				'monthly'    => array( 9.99, 7999.0, 30 ),
 				'quarterly'  => array( 24.99, 19999.0, 90 ),
 				'biannually' => array( 44.99, 35999.0, 182 ),
-				'annually'   => array( 79.99, 59999.0, 365 ),
+				'annually'   => array( 50.00, 50000.0, 365 ),
 				'lifetime'   => array( 199.99, 149999.0, 0 ),
 			);
 			if ( ! isset( $tiers[ $plan_tier ] ) ) {
