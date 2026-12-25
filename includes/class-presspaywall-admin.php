@@ -1956,8 +1956,8 @@ class PressPaywall_Admin {
 		// B2B Plan Customizer options
 		$b2b_plan_title    = isset( $settings['b2b_plan_title'] ) ? esc_attr( $settings['b2b_plan_title'] ) : 'Enterprise Corporate';
 		$b2b_plan_desc     = isset( $settings['b2b_plan_desc'] ) ? esc_attr( $settings['b2b_plan_desc'] ) : '';
-		$b2b_plan_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
-		$b2b_ngn_plan_price = isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0;
+		$b2b_plan_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00;
+		$b2b_ngn_plan_price = isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0;
 		$b2b_plan_cycle    = isset( $settings['b2b_plan_cycle'] ) ? $settings['b2b_plan_cycle'] : 'monthly';
 		$b2b_plan_features = isset( $settings['b2b_plan_features'] ) ? esc_textarea( $settings['b2b_plan_features'] ) : '';
 		$b2b_plan_cta      = isset( $settings['b2b_plan_cta'] ) ? esc_attr( $settings['b2b_plan_cta'] ) : 'Register Organization';
@@ -3483,7 +3483,7 @@ class PressPaywall_Admin {
 							if ( $start_ts >= $start_timestamp && $start_ts <= $end_timestamp ) {
 								$seats = (int) get_user_meta( $u->ID, '_presspaywall_b2b_seats', true ) ?: 10;
 								$settings = get_option( 'presspaywall_settings', array() );
-								$price_per_seat = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
+								$price_per_seat = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00;
 								$currency = isset( $settings['b2b_currency'] ) ? strtoupper( $settings['b2b_currency'] ) : 'USD';
 								$rev = $price_per_seat * $seats;
 

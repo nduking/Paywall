@@ -369,9 +369,9 @@ class PressPaywall_Emails {
 		
 		$plan_tier = get_user_meta( $user_id, '_presspaywall_plan_tier', true );
 		if ( $plan_tier === 'b2b' ) {
-			$b2b_price = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
+			$b2b_price = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00;
 			if ( $currency === 'NGN' ) {
-				$b2b_price = isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0;
+				$b2b_price = isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0;
 			}
 			$seats = (int) get_user_meta( $user_id, '_presspaywall_b2b_seats', true );
 			if ( $seats < 1 ) {

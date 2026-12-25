@@ -414,8 +414,8 @@ class PressPaywall_Shortcodes {
 
 						<!-- Config values for JS calculator -->
 						<div id="b2b-calc-config" style="display: none;"
-							data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>"
-							data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"
+							data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00; ?>"
+							data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0; ?>"
 							data-threshold="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>"
 							data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>"
 							data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>">
@@ -426,7 +426,7 @@ class PressPaywall_Shortcodes {
 							<h4>Corporate Pricing Calculator</h4>
 							<div class="b2b-calc-row">
 								<span>Base Price Per Seat:</span>
-								<span id="calc-base-price" class="calc-val">$49.99</span>
+								<span id="calc-base-price" class="calc-val">$50.00</span>
 							</div>
 							<div class="b2b-calc-row">
 								<span>Number of Seats:</span>
@@ -434,7 +434,7 @@ class PressPaywall_Shortcodes {
 							</div>
 							<div class="b2b-calc-row">
 								<span>Subtotal:</span>
-								<span id="calc-subtotal" class="calc-val">$49.99</span>
+								<span id="calc-subtotal" class="calc-val">$50.00</span>
 							</div>
 							<div class="b2b-calc-row">
 								<span>Volume Discount (<span id="calc-discount-percent">5</span>%):</span>
@@ -475,7 +475,7 @@ class PressPaywall_Shortcodes {
 		$settings     = get_option( 'presspaywall_settings', array() );
 		$b2c_currency = PressPaywall_Geo::currency( $settings );
 		$b2c_symbol   = esc_html( PressPaywall_Geo::symbol( $b2c_currency ) );
-		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
+		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00;
 		$b2b_cycle    = isset( $settings['b2b_plan_cycle'] ) ? $settings['b2b_plan_cycle'] : 'monthly';
 		$stripe_pub   = isset( $settings['stripe_publishable_key'] ) ? trim( $settings['stripe_publishable_key'] ) : '';
 		$paypal_cid   = isset( $settings['paypal_client_id'] ) ? trim( $settings['paypal_client_id'] ) : '';
@@ -936,7 +936,7 @@ class PressPaywall_Shortcodes {
 										<p class="section-desc" style="margin-bottom: 20px;">Establish a corporate group account to purchase wholesale seats for your organization and whitelist your domains.</p>
 										
 										<div class="checkout-pricing-box" style="background: rgba(99, 102, 241, 0.04); border-color: rgba(99, 102, 241, 0.25); margin: 20px 0; padding: 15px; border-radius: 12px; border: 1px solid;">
-											<span class="price-amount" id="upgrade-b2b-price-amount" style="color: #6366f1; font-size: 28px; font-weight: 800;" data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>" data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"><?php echo $b2c_symbol . number_format( ( 'NGN' === strtoupper( $b2c_currency ) && isset( $settings['b2b_ngn_plan_price'] ) ) ? (float) $settings['b2b_ngn_plan_price'] : ( 'NGN' === strtoupper( $b2c_currency ) ? 39999.0 : $b2b_price ), 2 ); ?></span>
+											<span class="price-amount" id="upgrade-b2b-price-amount" style="color: #6366f1; font-size: 28px; font-weight: 800;" data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00; ?>" data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0; ?>"><?php echo $b2c_symbol . number_format( ( 'NGN' === strtoupper( $b2c_currency ) && isset( $settings['b2b_ngn_plan_price'] ) ) ? (float) $settings['b2b_ngn_plan_price'] : ( 'NGN' === strtoupper( $b2c_currency ) ? 50000.0 : $b2b_price ), 2 ); ?></span>
 											<span class="price-cycle" style="font-size: 14px; color: #64748b;">/ <?php echo ucfirst( $b2b_cycle ); ?> per seat</span>
 										</div>
 
@@ -964,8 +964,8 @@ class PressPaywall_Shortcodes {
 
 										<!-- B2B Upgrade Config values for JS calculator -->
 										<div id="b2b-upgrade-calc-config" style="display: none;"
-											data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99; ?>"
-											data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0; ?>"
+											data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00; ?>"
+											data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0; ?>"
 											data-threshold="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>"
 											data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>"
 											data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>">
@@ -976,7 +976,7 @@ class PressPaywall_Shortcodes {
 											<h4 style="margin-top: 0; margin-bottom: 12px; font-size: 15px; font-weight: 700; color: #0f172a;">Corporate Pricing Calculator</h4>
 											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 8px; color: #475569;">
 												<span>Base Price Per Seat:</span>
-												<span id="upgrade-calc-base-price" class="calc-val" style="font-weight: 600;">$49.99</span>
+												<span id="upgrade-calc-base-price" class="calc-val" style="font-weight: 600;">$50.00</span>
 											</div>
 											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 8px; color: #475569;">
 												<span>Number of Seats:</span>
@@ -988,7 +988,7 @@ class PressPaywall_Shortcodes {
 											</div>
 											<div class="b2b-calc-row" style="display: flex; justify-content: space-between; margin-bottom: 12px; color: #475569;">
 												<span>Volume Discount (<span id="upgrade-calc-discount-percent">10</span>%):</span>
-												<span id="upgrade-calc-discount-val" class="calc-val" style="font-weight: 600; color: #10b981;">-$49.99</span>
+												<span id="upgrade-calc-discount-val" class="calc-val" style="font-weight: 600; color: #10b981;">-$50.00</span>
 											</div>
 											<div class="b2b-calc-row total-row" style="display: flex; justify-content: space-between; padding-top: 12px; border-top: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; font-size: 16px;">
 												<span>Corporate Annual Total:</span>
@@ -2560,7 +2560,7 @@ class PressPaywall_Shortcodes {
 		}
 
 		// Load B2B configurations
-		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99;
+		$b2b_price    = isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00;
 		$b2b_cycle    = isset( $settings['b2b_plan_cycle'] ) ? $settings['b2b_plan_cycle'] : 'monthly';
 		$b2b_title    = isset( $settings['b2b_plan_title'] ) ? esc_html( $settings['b2b_plan_title'] ) : 'Enterprise Corporate';
 		$b2b_desc     = isset( $settings['b2b_plan_desc'] ) ? esc_html( $settings['b2b_plan_desc'] ) : 'Sleek organizational bypass access with whitelisted domains.';
@@ -2905,7 +2905,7 @@ class PressPaywall_Shortcodes {
 					<p class="section-desc"><?php echo $b2b_desc; ?></p>
 					
 					<div class="checkout-pricing-box" style="background: rgba(99, 102, 241, 0.04); border-color: rgba(99, 102, 241, 0.25);">
-						<span class="price-amount" id="b2b-price-amount" style="color: #6366f1;" data-price-usd="<?php echo esc_attr( $b2b_price ); ?>" data-price-ngn="<?php echo esc_attr( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 ); ?>"><?php echo $b2c_symbol . number_format( ( 'NGN' === strtoupper( $b2c_currency ) && isset( $settings['b2b_ngn_plan_price'] ) ) ? (float) $settings['b2b_ngn_plan_price'] : ( 'NGN' === strtoupper( $b2c_currency ) ? 39999.0 : $b2b_price ), 2 ); ?></span>
+						<span class="price-amount" id="b2b-price-amount" style="color: #6366f1;" data-price-usd="<?php echo esc_attr( $b2b_price ); ?>" data-price-ngn="<?php echo esc_attr( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0 ); ?>"><?php echo $b2c_symbol . number_format( ( 'NGN' === strtoupper( $b2c_currency ) && isset( $settings['b2b_ngn_plan_price'] ) ) ? (float) $settings['b2b_ngn_plan_price'] : ( 'NGN' === strtoupper( $b2c_currency ) ? 50000.0 : $b2b_price ), 2 ); ?></span>
 						<span class="price-cycle">/ <?php echo ucfirst( $b2b_cycle ); ?></span>
 					</div>
 

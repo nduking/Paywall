@@ -150,8 +150,8 @@ class PressPaywall_Gateways {
 		$price = $is_ngn ? 7999.0 : 9.99;
 		if ( $tier === 'b2b' ) {
 			$price = $is_ngn
-				? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
-				: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
+				? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0 )
+				: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00 );
 		} elseif ( strpos( $tier, 'custom_' ) === 0 ) {
 			$custom_idx = (int) str_replace( 'custom_', '', $tier );
 			$custom_plans = isset( $settings['custom_plans'] ) ? $settings['custom_plans'] : array();
@@ -559,8 +559,8 @@ class PressPaywall_Gateways {
 			$duration = max( 1, (int) $cplan['days'] );
 		} elseif ( 'b2b' === $plan_tier ) {
 			$per_seat = $is_ngn
-				? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 39999.0 )
-				: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 49.99 );
+				? ( isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0 )
+				: ( isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00 );
 
 			$b2b_seats = max( 1, (int) $seats );
 			$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;

@@ -343,7 +343,7 @@ class PressPaywall {
 			'b2c_ngn_price_biannually' => 30000,
 			'b2c_ngn_price_annually'   => 50000,
 			'b2c_ngn_price_lifetime'   => 149999,
-			'b2b_ngn_plan_price'       => 39999,
+			'b2b_ngn_plan_price'       => 50000,
 			'paywall_tags'             => array(),
 			'email_reset_subject'      => 'Password Reset Request',
 			'email_reset_title'        => 'Reset Your Password',
@@ -368,6 +368,11 @@ class PressPaywall {
 			'presspaywall_biannual_price_v2' => array(
 				'b2c_ngn_price_biannually' => array( 35999, 30000 ),
 				'b2c_price_biannually'     => array( 44.99, 30.00 ),
+			),
+			// Institutions pay the individual annual price for each seat.
+			'presspaywall_b2b_seat_price_v2' => array(
+				'b2b_ngn_plan_price' => array( 39999, 50000 ),
+				'b2b_plan_price'     => array( 49.99, 50.00 ),
 			),
 		);
 		foreach ( $price_moves as $flag => $moves ) {
@@ -436,7 +441,7 @@ class PressPaywall {
 				'b2c_plan_cta'           => 'Upgrade Now',
 				'b2b_plan_title'         => 'Enterprise Corporate',
 				'b2b_plan_desc'          => 'Sleek organizational bypass access with whitelisted email domains, bulk seats management, and member portals.',
-				'b2b_plan_price'         => 49.99,
+				'b2b_plan_price'         => 50.00,
 				'b2b_plan_cycle'         => 'monthly',
 				'b2b_plan_features'      => "Unlimited seats whitelist\nAutomated employee invites\nSelf-service corporate portal\nDedicated success manager",
 				'b2b_plan_cta'           => 'Register Organization',
@@ -475,7 +480,7 @@ class PressPaywall {
 				'b2c_ngn_price_biannually' => 30000,
 				'b2c_ngn_price_annually'   => 50000,
 				'b2c_ngn_price_lifetime'   => 149999,
-				'b2b_ngn_plan_price'       => 39999,
+				'b2b_ngn_plan_price'       => 50000,
 				'email_reset_subject'      => 'Password Reset Request',
 				'email_reset_title'        => 'Reset Your Password',
 				'email_reset_body'         => "<p>Hello {username},</p>\n<p>We received a request to reset the password for your account on <strong>{site_title}</strong>.</p>\n<p>Click the button below to choose a new password:</p>\n<p style=\"text-align: center; margin: 30px 0;\">\n  <a href=\"{reset_url}\" class=\"email-btn\" style=\"display: inline-block; padding: 12px 30px; background-color: #3b82f6; color: #ffffff !important; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;\">Reset My Password</a>\n</p>\n<p>Or copy and paste this link into your browser:<br><a href=\"{reset_url}\">{reset_url}</a></p>\n<p>If you did not make this request, you can safely ignore this email. Your password will remain unchanged.</p>",
