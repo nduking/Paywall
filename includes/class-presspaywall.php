@@ -61,7 +61,7 @@ class PressPaywall {
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-shortcodes.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-gateways.php';
 		require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-saas-client.php';
-		// Sovereignty Call add-on (edition PDFs, Founding 100): this site only, not in the client build.
+		// Sovereignty Call add-on (edition PDFs, Founding 150): this site only, not in the client build.
 		if ( file_exists( PRESSPAYWALL_PATH . 'includes/class-presspaywall-sovereignty.php' ) ) {
 			require_once PRESSPAYWALL_PATH . 'includes/class-presspaywall-sovereignty.php';
 		}

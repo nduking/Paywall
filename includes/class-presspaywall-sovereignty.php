@@ -4,8 +4,8 @@
  *
  * Handles:
  * - Protected per-post / per-edition PDF uploads & authenticated downloads
- * - Founding 100 cap (100 members), unique membership numbers, 3-year rate lock
- * - Founding 100 CSV backfill migration tool
+ * - Founding 150 cap (150 members), unique membership numbers, 3-year rate lock
+ * - Founding 150 CSV backfill migration tool
  * - Downloadable / printable Founding Member certificates & public verification
  */
 
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class PressPaywall_Sovereignty {
 
-	const FOUNDING_CAP = 100;
+	const FOUNDING_CAP = 150;
 
 	public function init() {
 		// Meta box for edition PDF & metadata
@@ -31,7 +31,7 @@ class PressPaywall_Sovereignty {
 		add_filter( 'the_content', array( $this, 'append_edition_pdf_box' ), 110 );
 		add_filter( 'the_content', array( $this, 'prepend_founding_member_profile_card' ), 15 );
 
-		// Admin submenu for Founding 100 & Backfill Importer
+		// Admin submenu for Founding 150 & Backfill Importer
 		add_action( 'admin_menu', array( $this, 'register_admin_menu' ), 25 );
 
 		// Public shortcodes
@@ -260,7 +260,7 @@ class PressPaywall_Sovereignty {
 	}
 
 	/**
-	 * Count current Founding 100 members.
+	 * Count current Founding 150 members.
 	 */
 	public function get_founding_members( $only_public = false ) {
 		$args = array(
@@ -281,7 +281,7 @@ class PressPaywall_Sovereignty {
 	}
 
 	/**
-	 * Get next available Founding 100 membership number (SC-F100-001 .. SC-F100-100).
+	 * Get next available Founding 150 membership number (SC-F100-001 .. SC-F100-150; the SC-F100 prefix is kept from the original 100-member cohort so issued certificates stay valid).
 	 */
 	public function allocate_next_founding_number() {
 		$members = $this->get_founding_members( false );
@@ -305,13 +305,13 @@ class PressPaywall_Sovereignty {
 	}
 
 	/**
-	 * Register Founding 100 admin page under PressPaywall.
+	 * Register Founding 150 admin page under PressPaywall.
 	 */
 	public function register_admin_menu() {
 		add_submenu_page(
 			'presspaywall',
-			__( 'Founding 100', 'presspaywall' ),
-			__( 'Founding 100', 'presspaywall' ),
+			__( 'Founding 150', 'presspaywall' ),
+			__( 'Founding 150', 'presspaywall' ),
 			'manage_options',
 			'presspaywall-founding100',
 			array( $this, 'render_founding100_admin_page' )
@@ -319,7 +319,7 @@ class PressPaywall_Sovereignty {
 	}
 
 	/**
-	 * Render Founding 100 Admin Page + CSV Backfill Importer.
+	 * Render Founding 150 Admin Page + CSV Backfill Importer.
 	 */
 	public function render_founding100_admin_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -430,7 +430,7 @@ class PressPaywall_Sovereignty {
 					update_user_meta( $user_id, '_presspaywall_currency', sanitize_text_field( $data['currency'] ?? 'NGN' ) );
 				}
 				fclose( $handle );
-				$notice = sprintf( __( 'Backfill complete: %d created, %d updated, %d skipped (invalid or over 100-member cap).', 'presspaywall' ), $added, $updated, $skipped );
+				$notice = sprintf( __( 'Backfill complete: %1$d created, %2$d updated, %3$d skipped (invalid or over %4$d-member cap).', 'presspaywall' ), $added, $updated, $skipped, self::FOUNDING_CAP );
 			}
 		}
 
@@ -440,7 +440,7 @@ class PressPaywall_Sovereignty {
 		$sample_url = wp_nonce_url( add_query_arg( array( 'page' => 'presspaywall-founding100', 'download_f100_sample' => '1' ), admin_url( 'admin.php' ) ), 'presspaywall_f100_sample' );
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Sovereignty Call — Founding 100 Management & Backfill', 'presspaywall' ); ?></h1>
+			<h1><?php esc_html_e( 'Sovereignty Call — Founding 150 Management & Backfill', 'presspaywall' ); ?></h1>
 
 			<?php if ( $notice ) : ?>
 				<div class="notice notice-success"><p><?php echo esc_html( $notice ); ?></p></div>
@@ -451,7 +451,7 @@ class PressPaywall_Sovereignty {
 
 			<div style="display:flex;gap:16px;margin:16px 0;">
 				<div style="background:#fff;border:1px solid #ccd0d4;padding:16px 24px;border-radius:6px;">
-					<div style="font-size:12px;color:#666;text-transform:uppercase;">Founding 100 Filled</div>
+					<div style="font-size:12px;color:#666;text-transform:uppercase;">Founding 150 Filled</div>
 					<div style="font-size:28px;font-weight:700;color:#005b96;"><?php echo esc_html( $count ); ?> / <?php echo esc_html( self::FOUNDING_CAP ); ?></div>
 				</div>
 				<div style="background:#fff;border:1px solid #ccd0d4;padding:16px 24px;border-radius:6px;">
@@ -461,17 +461,17 @@ class PressPaywall_Sovereignty {
 			</div>
 
 			<div style="background:#fff;border:1px solid #ccd0d4;padding:20px;border-radius:6px;margin-bottom:24px;max-width:780px;">
-				<h2 style="margin-top:0;"><?php esc_html_e( 'Backfill Migration — Import Pre-Collected Founding 100 Sign-Ups', 'presspaywall' ); ?></h2>
-				<p><?php esc_html_e( 'Upload a CSV of your pre-collected Founding 100 members. Preserves admission dates, assigns unique membership numbers, enforces the 100-member cap, applies the 3-year rate lock, and generates verification references.', 'presspaywall' ); ?></p>
+				<h2 style="margin-top:0;"><?php esc_html_e( 'Backfill Migration — Import Pre-Collected Founding 150 Sign-Ups', 'presspaywall' ); ?></h2>
+				<p><?php esc_html_e( 'Upload a CSV of your pre-collected Founding 150 members. Preserves admission dates, assigns unique membership numbers, enforces the founding member cap, applies the 3-year rate lock, and generates verification references.', 'presspaywall' ); ?></p>
 				<p><a href="<?php echo esc_url( $sample_url ); ?>" class="button"><?php esc_html_e( 'Download Sample Backfill CSV', 'presspaywall' ); ?></a></p>
 				<form method="post" enctype="multipart/form-data">
 					<?php wp_nonce_field( 'presspaywall_f100_import_nonce', 'presspaywall_f100_nonce' ); ?>
 					<input type="file" name="f100_csv" accept=".csv" required>
-					<button type="submit" name="presspaywall_f100_import" class="button button-primary"><?php esc_html_e( 'Import Founding 100 CSV', 'presspaywall' ); ?></button>
+					<button type="submit" name="presspaywall_f100_import" class="button button-primary"><?php esc_html_e( 'Import Founding 150 CSV', 'presspaywall' ); ?></button>
 				</form>
 			</div>
 
-			<h2><?php esc_html_e( 'Founding 100 Registry', 'presspaywall' ); ?></h2>
+			<h2><?php esc_html_e( 'Founding 150 Registry', 'presspaywall' ); ?></h2>
 			<table class="widefat striped">
 				<thead>
 					<tr>
@@ -488,7 +488,7 @@ class PressPaywall_Sovereignty {
 				</thead>
 				<tbody>
 					<?php if ( empty( $members ) ) : ?>
-						<tr><td colspan="9"><?php esc_html_e( 'No Founding 100 members imported or registered yet.', 'presspaywall' ); ?></td></tr>
+						<tr><td colspan="9"><?php esc_html_e( 'No Founding 150 members imported or registered yet.', 'presspaywall' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $members as $m ) :
 							$num       = get_user_meta( $m->ID, '_presspaywall_founding_number', true );
@@ -537,7 +537,7 @@ class PressPaywall_Sovereignty {
 		}
 
 		if ( '1' !== get_user_meta( $target_user_id, '_presspaywall_founding_member', true ) ) {
-			wp_die( esc_html__( 'This account is not registered as a Founding 100 Member.', 'presspaywall' ), 403 );
+			wp_die( esc_html__( 'This account is not registered as a Founding 150 Member.', 'presspaywall' ), 403 );
 		}
 
 		$user      = get_userdata( $target_user_id );
@@ -573,12 +573,12 @@ class PressPaywall_Sovereignty {
 			</div>
 			<div class="cert">
 				<img src="<?php echo esc_url( $logo_url ); ?>" alt="Sundiata Post" class="cert-logo">
-				<div class="eyebrow">Sovereignty Call &bull; Founding 100 Cohort</div>
+				<div class="eyebrow">Sovereignty Call &bull; Founding 150 Cohort</div>
 				<h1>Certificate of Founding Membership</h1>
 				<div class="tagline">Ideas That Govern &mdash; A Sundiata Post Publication</div>
 				<p>This certifies that</p>
 				<div class="member-name"><?php echo esc_html( $full_name ); ?></div>
-				<p>is an admitted Member of the <strong>Sovereignty Call Founding 100</strong>, entitled to all twelve annual editions, protected founding-rate privileges through <strong><?php echo esc_html( $rate_lock ); ?></strong>, and full archive access.</p>
+				<p>is an admitted Member of the <strong>Sovereignty Call Founding 150</strong>, entitled to all twelve annual editions, protected founding-rate privileges through <strong><?php echo esc_html( $rate_lock ); ?></strong>, and full archive access.</p>
 				<div class="meta-grid">
 					<div><strong>Membership No.</strong><br><?php echo esc_html( $f_number ); ?></div>
 					<div><strong>Date of Admission</strong><br><?php echo esc_html( $admitted ); ?></div>
@@ -618,7 +618,7 @@ class PressPaywall_Sovereignty {
 		$cert_url  = add_query_arg( 'presspaywall_certificate', '1', home_url( '/' ) );
 
 		return '<div style="margin:0 0 1.5rem;padding:1.25rem 1.5rem;border:1px solid #005b96;border-left:5px solid #e53935;background:#f4f8fb;border-radius:6px;">
-			<div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#e53935;font-weight:700;">Founding 100 Member</div>
+			<div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#e53935;font-weight:700;">Founding 150 Member</div>
 			<h3 style="margin:4px 0 8px;color:#005b96;">Membership No: ' . esc_html( $f_number ) . '</h3>
 			<p style="margin:0 0 12px;">3-Year Protected Rate Lock through <strong>' . esc_html( $rate_lock ) . '</strong> &bull; Verification Ref: <code>' . esc_html( $cert_ref ) . '</code></p>
 			<a href="' . esc_url( $cert_url ) . '" target="_blank" class="btn-primary" style="margin-top:0;background:#005b96;">View / Download Certificate (PDF)</a>
@@ -638,8 +638,8 @@ class PressPaywall_Sovereignty {
 		<div class="sc-founding-directory" style="background:#fff;border:1px solid #dedede;border-radius:8px;padding:1.5rem;">
 			<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;">
 				<div>
-					<h2 style="margin:0;color:#005b96;">Founding 100 Roll</h2>
-					<p style="margin:4px 0 0;color:#555;">Capped at 100 members across Nigeria and the diaspora, with a 3-year rate lock.</p>
+					<h2 style="margin:0;color:#005b96;">Founding 150 Roll</h2>
+					<p style="margin:4px 0 0;color:#555;">Capped at <?php echo esc_html( self::FOUNDING_CAP ); ?> members across Nigeria and the diaspora, with a 3-year rate lock.</p>
 				</div>
 				<div style="background:#005b96;color:#fff;padding:0.6rem 1rem;border-radius:6px;font-weight:700;">
 					<?php echo esc_html( count( $all_members ) ); ?> / <?php echo esc_html( self::FOUNDING_CAP ); ?> Claimed (<?php echo esc_html( $remaining ); ?> left)
