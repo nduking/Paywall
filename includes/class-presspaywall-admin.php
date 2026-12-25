@@ -2483,14 +2483,14 @@ class PressPaywall_Admin {
 							<tr>
 								<th scope="row"><label for="b2b_discount_low">Discount % Below Threshold</label></th>
 								<td>
-									<input name="presspaywall_settings[b2b_discount_low]" type="number" step="0.1" id="b2b_discount_low" value="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>" class="small-text" required>%
+									<input name="presspaywall_settings[b2b_discount_low]" type="number" step="0.1" id="b2b_discount_low" value="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 0; ?>" class="small-text" required>%
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Discount applied for user counts below threshold.</span>
 								</td>
 							</tr>
 							<tr>
 								<th scope="row"><label for="b2b_discount_high">Discount % At/Above Threshold</label></th>
 								<td>
-									<input name="presspaywall_settings[b2b_discount_high]" type="number" step="0.1" id="b2b_discount_high" value="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>" class="small-text" required>%
+									<input name="presspaywall_settings[b2b_discount_high]" type="number" step="0.1" id="b2b_discount_high" value="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 0; ?>" class="small-text" required>%
 									<span style="margin-left: 10px; font-size: 13px; color: #64748b; vertical-align: middle;">Discount applied for user counts at or above threshold.</span>
 								</td>
 							</tr>

@@ -417,8 +417,8 @@ class PressPaywall_Shortcodes {
 							data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00; ?>"
 							data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0; ?>"
 							data-threshold="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>"
-							data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>"
-							data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>">
+							data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 0; ?>"
+							data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 0; ?>">
 						</div>
 
 						<!-- Calculator display card -->
@@ -967,8 +967,8 @@ class PressPaywall_Shortcodes {
 											data-price-usd="<?php echo isset( $settings['b2b_plan_price'] ) ? (float) $settings['b2b_plan_price'] : 50.00; ?>"
 											data-price-ngn="<?php echo isset( $settings['b2b_ngn_plan_price'] ) ? (float) $settings['b2b_ngn_plan_price'] : 50000.0; ?>"
 											data-threshold="<?php echo isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10; ?>"
-											data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5.0; ?>"
-											data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10.0; ?>">
+											data-disc-low="<?php echo isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 0; ?>"
+											data-disc-high="<?php echo isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 0; ?>">
 										</div>
 
 										<!-- Calculator display card -->
@@ -1069,8 +1069,8 @@ class PressPaywall_Shortcodes {
 												var isNgn = currency === 'NGN';
 												var pricePerSeat = isNgn ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
 												var threshold = parseInt($config.data('threshold')) || 10;
-												var discLow = parseFloat($config.data('disc-low')) || 5.0;
-												var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+												var discLow = parseFloat($config.data('disc-low')) || 0;
+												var discHigh = parseFloat($config.data('disc-high')) || 0;
 												var seats = parseInt($('#ap_b2b_upgrade_seats').val()) || 1;
 												if (seats < 1) seats = 1;
 												var subtotal = pricePerSeat * seats;
@@ -1083,6 +1083,7 @@ class PressPaywall_Shortcodes {
 												$('#upgrade-calc-seats').text(seats);
 												$('#upgrade-calc-subtotal').text(symbol + subtotal.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
 												$('#upgrade-calc-discount-percent').text(discountPercent);
+												$('#upgrade-calc-discount-percent').closest('.b2b-calc-row').toggle(discountPercent > 0);
 												$('#upgrade-calc-discount-val').text(symbol + discountAmount.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
 												$('#upgrade-calc-total').text(symbol + total.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
 												
@@ -1147,8 +1148,8 @@ class PressPaywall_Shortcodes {
 												var $config = $('#b2b-upgrade-calc-config');
 												var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
 												var threshold = parseInt($config.data('threshold')) || 10;
-												var discLow = parseFloat($config.data('disc-low')) || 5.0;
-												var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+												var discLow = parseFloat($config.data('disc-low')) || 0;
+												var discHigh = parseFloat($config.data('disc-high')) || 0;
 												var discountPercent = parseInt(seats) >= threshold ? discHigh : discLow;
 												var subtotal = pricePerSeat * parseInt(seats);
 												var discountAmount = subtotal * (discountPercent / 100);
@@ -1220,8 +1221,8 @@ class PressPaywall_Shortcodes {
 												var $config = $('#b2b-upgrade-calc-config');
 												var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
 												var threshold = parseInt($config.data('threshold')) || 10;
-												var discLow = parseFloat($config.data('disc-low')) || 5.0;
-												var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+												var discLow = parseFloat($config.data('disc-low')) || 0;
+												var discHigh = parseFloat($config.data('disc-high')) || 0;
 												var discountPercent = parseInt(seats) >= threshold ? discHigh : discLow;
 												var subtotal = pricePerSeat * parseInt(seats);
 												var discountAmount = subtotal * (discountPercent / 100);
@@ -1299,8 +1300,8 @@ class PressPaywall_Shortcodes {
 															var $config = $('#b2b-upgrade-calc-config');
 															var pricePerSeat = currency === 'NGN' ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
 															var threshold = parseInt($config.data('threshold')) || 10;
-															var discLow = parseFloat($config.data('disc-low')) || 5.0;
-															var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+															var discLow = parseFloat($config.data('disc-low')) || 0;
+															var discHigh = parseFloat($config.data('disc-high')) || 0;
 															var discountPercent = parseInt(seats) >= threshold ? discHigh : discLow;
 															var subtotal = pricePerSeat * parseInt(seats);
 															var discountAmount = subtotal * (discountPercent / 100);

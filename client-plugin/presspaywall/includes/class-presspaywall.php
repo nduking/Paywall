@@ -335,8 +335,8 @@ class PressPaywall {
 		$settings = get_option( 'presspaywall_settings', array() );
 		$new_keys = array(
 			'b2b_discount_threshold' => 10,
-			'b2b_discount_low'       => 5,
-			'b2b_discount_high'      => 10,
+			'b2b_discount_low'       => 0,
+			'b2b_discount_high'      => 0,
 			'b2b_per_seat_price'     => 0,
 			'b2c_ngn_price_monthly'    => 7999,
 			'b2c_ngn_price_quarterly'  => 19999,
@@ -373,6 +373,11 @@ class PressPaywall {
 			'presspaywall_b2b_seat_price_v2' => array(
 				'b2b_ngn_plan_price' => array( 39999, 50000 ),
 				'b2b_plan_price'     => array( 49.99, 50.00 ),
+			),
+			// No volume discount: institutions pay seats x the seat price.
+			'presspaywall_b2b_discount_v2'   => array(
+				'b2b_discount_low'  => array( 5, 0 ),
+				'b2b_discount_high' => array( 10, 0 ),
 			),
 		);
 		foreach ( $price_moves as $flag => $moves ) {
@@ -472,8 +477,8 @@ class PressPaywall {
 				'promo_cta_text_about_expire' => 'Extend Subscription',
 				'promo_cta_url_about_expire'  => '',
 				'b2b_discount_threshold' => 10,   // seats at-or-above this get high discount
-				'b2b_discount_low'       => 5,    // % discount below threshold
-				'b2b_discount_high'      => 10,   // % discount at/above threshold
+				'b2b_discount_low'       => 0,    // % discount below threshold
+				'b2b_discount_high'      => 0,   // % discount at/above threshold
 				'b2b_per_seat_price'     => 0,    // if >0, overrides b2b_plan_price for per-seat calc
 				'b2c_ngn_price_monthly'    => 7999,
 				'b2c_ngn_price_quarterly'  => 19999,

@@ -283,8 +283,8 @@ jQuery(document).ready(function($) {
 		
 		var pricePerSeat = isNgn ? parseFloat($config.data('price-ngn')) : parseFloat($config.data('price-usd'));
 		var threshold = parseInt($config.data('threshold')) || 10;
-		var discLow = parseFloat($config.data('disc-low')) || 5.0;
-		var discHigh = parseFloat($config.data('disc-high')) || 10.0;
+		var discLow = parseFloat($config.data('disc-low')) || 0;
+		var discHigh = parseFloat($config.data('disc-high')) || 0;
 		
 		var seats = parseInt($('#ap_b2b_seats').val()) || 1;
 		if (seats < 1) seats = 1;
@@ -301,6 +301,7 @@ jQuery(document).ready(function($) {
 		$('#calc-seats').text(seats);
 		$('#calc-subtotal').text(symbol + subtotal.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
 		$('#calc-discount-percent').text(discountPercent);
+		$('#calc-discount-percent').closest('.b2b-calc-row').toggle(discountPercent > 0);
 		$('#calc-discount-val').text(symbol + discountAmount.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
 		$('#calc-total').text(symbol + total.toLocaleString(undefined, {minimumFractionDigits: isNgn ? 0 : 2, maximumFractionDigits: isNgn ? 0 : 2}));
 	}

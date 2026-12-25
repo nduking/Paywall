@@ -379,8 +379,8 @@ class PressPaywall_Emails {
 			}
 			
 			$threshold = isset( $settings['b2b_discount_threshold'] ) ? (int) $settings['b2b_discount_threshold'] : 10;
-			$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 5;
-			$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 10;
+			$disc_low  = isset( $settings['b2b_discount_low'] ) ? (float) $settings['b2b_discount_low'] : 0;
+			$disc_high = isset( $settings['b2b_discount_high'] ) ? (float) $settings['b2b_discount_high'] : 0;
 
 			$discount_percent = ( $seats >= $threshold ) ? $disc_high : $disc_low;
 			$price_per_seat   = $b2b_price * ( 1 - ( $discount_percent / 100 ) );
